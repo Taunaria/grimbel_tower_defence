@@ -1,0 +1,11 @@
+{
+  "chatGPT-project": "Grimbel Tower Defence",
+  "codex-project": "Grimbel Tower Defence",
+  "ctf-projekt": {
+    "key": "GTD",
+    "name": "Grimbel Tower Defence"
+  },
+  "github": {
+    "repository_url": "https://github.com/Taunaria/grimbel_tower_defence"
+  }
+}
