@@ -1,0 +1,115 @@
+{
+  "manifest_version": 1,
+  "api": {
+    "provider": "tripo",
+    "version": "v3",
+    "base_url": "https://openapi.tripo3d.ai/v3"
+  },
+  "project": "GTD-Pilot",
+  "output_dir": "pilot-first",
+  "budget": {
+    "max_credits": 500,
+    "stop_if_estimate_unknown": true
+  },
+  "assets": [
+    {
+      "asset_id": "Worker",
+      "target_name": "Worker",
+      "stages": [
+        {
+          "id": "generate",
+          "op": "generation.image_to_model",
+          "input": {
+            "source_image": "references/GTD-Goblin-Referenz-01.png",
+            "model": "v3.1-20260211",
+            "texture": true,
+            "pbr": true,
+            "smart_low_poly": true,
+            "face_limit": 5000
+          }
+        },
+        {
+          "id": "wait",
+          "op": "common.task_wait",
+          "input": {
+            "input_task": "${stages.generate.task_id}"
+          }
+        },
+        {
+          "id": "download",
+          "op": "common.download_outputs",
+          "input": {
+            "input_task": "${stages.wait.task_id}",
+            "output_dir": "${run.asset_dir}/downloads"
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "Watchtower",
+      "target_name": "Watchtower",
+      "stages": [
+        {
+          "id": "generate",
+          "op": "generation.image_to_model",
+          "input": {
+            "source_image": "references/GTD-Wachturm-Referenz-01.png",
+            "model": "v3.1-20260211",
+            "texture": true,
+            "pbr": true,
+            "smart_low_poly": true,
+            "face_limit": 5000
+          }
+        },
+        {
+          "id": "wait",
+          "op": "common.task_wait",
+          "input": {
+            "input_task": "${stages.generate.task_id}"
+          }
+        },
+        {
+          "id": "download",
+          "op": "common.download_outputs",
+          "input": {
+            "input_task": "${stages.wait.task_id}",
+            "output_dir": "${run.asset_dir}/downloads"
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "Wall",
+      "target_name": "Wall",
+      "stages": [
+        {
+          "id": "generate",
+          "op": "generation.image_to_model",
+          "input": {
+            "source_image": "references/GTD-Mauer-Referenz-01.png",
+            "model": "v3.1-20260211",
+            "texture": true,
+            "pbr": true,
+            "smart_low_poly": true,
+            "face_limit": 5000
+          }
+        },
+        {
+          "id": "wait",
+          "op": "common.task_wait",
+          "input": {
+            "input_task": "${stages.generate.task_id}"
+          }
+        },
+        {
+          "id": "download",
+          "op": "common.download_outputs",
+          "input": {
+            "input_task": "${stages.wait.task_id}",
+            "output_dir": "${run.asset_dir}/downloads"
+          }
+        }
+      ]
+    }
+  ]
+}
