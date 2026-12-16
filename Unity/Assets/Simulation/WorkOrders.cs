@@ -1,0 +1,92 @@
+using System;
+
+namespace Grimbel.Simulation
+{
+    [Serializable]
+    public struct Materials
+    {
+        public int Stone, Wood;
+
+        public Materials(int stone, int wood = 0) { Stone = stone; Wood = wood; }
+        internal bool Valid => Stone >= 0 && Wood >= 0;
+        internal bool Empty => Stone == 0 && Wood == 0;
+        internal Materials Take(Materials limit) =>
+            new(Math.Min(Stone, limit.Stone), Math.Min(Wood, limit.Wood));
+        internal Materials Fraction(int work, int total) =>
+            new((int)((long)Stone * work / total), (int)((long)Wood * work / total));
+        public static Materials operator +(Materials a, Materials b) =>
+            new(checked(a.Stone + b.Stone), checked(a.Wood + b.Wood));
+        public static Materials operator -(Materials a, Materials b) =>
+            new(checked(a.Stone - b.Stone), checked(a.Wood - b.Wood));
+    }
+
+    public enum WorkAction { None, Add, Prioritize, Pause, Resume, Cancel, Shares, Block, Open }
+    public enum WorkKind { Delivery, Trench, Wall, TowerUpgrade }
+    public enum WorkState { Waiting, Walking, Working, Paused, Disabled, NoAccess, MissingMaterials, Cancelled, Done }
+
+    // One Add per section. The same positive OrderId groups sections for later commands.
+    [Serializable]
+    public struct WorkCommand
+    {
+        public WorkAction Action;
+        public int OrderId, Priority;
+        public bool Urgent;
+        public WorkKind Kind;
+        public int Cell, WorkSteps;
+        public Materials Cost;
+        public int Resources, Terrain, Buildings;
+
+        internal int Area => Kind == WorkKind.Delivery ? 0 : Kind == WorkKind.Trench ? 1 : 2;
+
+        internal bool IsValid() => Action switch
+        {
+            WorkAction.Add => OrderId > 0 && (uint)Cell < LastGap.Count && WorkSteps > 0 &&
+                Cost.Valid && Kind switch
+                {
+                    WorkKind.TowerUpgrade => LastGap.Site(Cell) == Plot.Tower,
+                    WorkKind.Trench or WorkKind.Wall => LastGap.Site(Cell) == Plot.None &&
+                        !LastGap.Wall(Cell) && !LastGap.Pond(Cell) && Cell != LastGap.Entrance,
+                    WorkKind.Delivery => Cost.Empty,
+                    _ => false
+                },
+            WorkAction.Shares => Resources >= 0 && Terrain >= 0 && Buildings >= 0 &&
+                (long)Resources + Terrain + Buildings == 100,
+            WorkAction.Block or WorkAction.Open => (uint)Cell < LastGap.Count && Cell != Construction.Home,
+            WorkAction.Prioritize or WorkAction.Pause or WorkAction.Resume or WorkAction.Cancel => OrderId > 0,
+            _ => false
+        };
+    }
+
+    [Serializable]
+    public sealed class WorkSection
+    {
+        public WorkCommand Order;
+        public WorkState State;
+        public int Progress;
+        public long WaitSteps;
+        public Materials Reserved;
+        public Materials Used => Order.Cost.Fraction(Progress, Order.WorkSteps);
+        internal Materials Missing => Order.Cost - Used - Reserved;
+        internal bool Closed => State == WorkState.Cancelled || State == WorkState.Done;
+        internal WorkSection Copy() => (WorkSection)MemberwiseClone();
+    }
+
+    [Serializable]
+    public struct Goblin
+    {
+        public int Cell, Section, NextCell, TravelLeft;
+    }
+
+    [Serializable]
+    public sealed class ConstructionSnapshot
+    {
+        public int Version;
+        public Materials Initial, Free;
+        public WorkSection[] Sections;
+        public Goblin[] Workers;
+        public int[] Shares;
+        public long[] Balance;
+        public bool[] Blocked;
+        public byte[] Map;
+    }
+}

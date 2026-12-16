@@ -11,6 +11,7 @@ namespace Grimbel.Simulation
         public string Author;
         public string Settlement;
         public string Focus;
+        public WorkCommand Work;
     }
 
     [Serializable]
@@ -28,5 +29,7 @@ namespace Grimbel.Simulation
         public bool Paused;
         public PlanCommand[] Plans;
         public PlanCommand[] Pending;
+        // Optional for planning-only games and their existing saves.
+        public ConstructionSnapshot Construction;
     }
 }

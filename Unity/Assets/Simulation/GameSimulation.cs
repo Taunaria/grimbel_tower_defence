@@ -10,12 +10,16 @@ namespace Grimbel.Simulation
         public long Step { get; }
         public uint RandomValue { get; }
         public IReadOnlyList<PlanCommand> PlanChanges { get; }
+        // Stable indices into ConstructionSnapshot.Sections, including across save/load.
+        public IReadOnlyList<int> CompletedSections { get; }
 
-        internal StepCompleted(long step, uint randomValue, IReadOnlyList<PlanCommand> changes)
+        internal StepCompleted(long step, uint randomValue, IReadOnlyList<PlanCommand> changes,
+            IReadOnlyList<int> completedSections)
         {
             Step = step;
             RandomValue = randomValue;
             PlanChanges = changes;
+            CompletedSections = completedSections;
         }
     }
 
@@ -34,6 +38,10 @@ namespace Grimbel.Simulation
         public uint Seed { get; }
         public long Step { get; private set; }
         public bool Paused { get; set; } = true;
+        public Construction Construction { get; private set; }
+
+        public static GameSimulation CreateLastGap(string ruleVersion, uint seed, Materials stock) =>
+            new(LastGap.Id, ruleVersion, seed) { Construction = new Construction(stock) };
 
         public GameSimulation(string mapId, string ruleVersion, uint seed)
         {
@@ -44,11 +52,13 @@ namespace Grimbel.Simulation
             Seed = randomState = seed;
         }
 
-        private static bool IsValid(PlanCommand command) =>
+        private bool IsValid(PlanCommand command) =>
             command.Step > 0 && command.Order >= 0 &&
             !string.IsNullOrWhiteSpace(command.Author) &&
             !string.IsNullOrWhiteSpace(command.Settlement) &&
-            !string.IsNullOrWhiteSpace(command.Focus);
+            (command.Work.Action == WorkAction.None
+                ? !string.IsNullOrWhiteSpace(command.Focus)
+                : Construction != null && command.Work.IsValid());
 
         public void Schedule(PlanCommand command)
         {
@@ -87,10 +97,12 @@ namespace Grimbel.Simulation
                 var command = pending.Min;
                 pending.Remove(command);
                 plans[command.Settlement] = command;
+                Construction?.Apply(command.Work);
                 (changes ??= new List<PlanCommand>()).Add(command);
             }
             return new StepCompleted(Step, randomState,
-                changes == null ? Array.Empty<PlanCommand>() : changes.AsReadOnly());
+                changes == null ? Array.Empty<PlanCommand>() : changes.AsReadOnly(),
+                Construction?.Tick() ?? Array.Empty<int>());
         }
 
         public SimulationSnapshot Capture() => new()
@@ -104,7 +116,8 @@ namespace Grimbel.Simulation
             RemainingTicks = remainingTicks,
             Paused = Paused,
             Plans = plans.Values.ToArray(),
-            Pending = pending.ToArray()
+            Pending = pending.ToArray(),
+            Construction = Construction?.Capture()
         };
 
         public static GameSimulation Restore(SimulationSnapshot snapshot, string expectedRuleVersion)
@@ -115,7 +128,8 @@ namespace Grimbel.Simulation
                 throw new InvalidDataException("Unsupported snapshot or rule version.");
             if (string.IsNullOrWhiteSpace(snapshot.MapId) || snapshot.Step < 0 ||
                 snapshot.RemainingTicks < 0 || snapshot.RemainingTicks >= StepTicks ||
-                snapshot.Plans == null || snapshot.Pending == null)
+                snapshot.Plans == null || snapshot.Pending == null ||
+                (snapshot.Construction != null && snapshot.MapId != LastGap.Id))
                 throw new InvalidDataException("Invalid simulation state.");
 
             var game = new GameSimulation(snapshot.MapId, snapshot.RuleVersion, snapshot.Seed)
@@ -123,13 +137,14 @@ namespace Grimbel.Simulation
                 Step = snapshot.Step,
                 remainingTicks = snapshot.RemainingTicks,
                 Paused = snapshot.Paused,
+                Construction = snapshot.Construction == null ? null : Construction.Restore(snapshot.Construction),
                 randomState = snapshot.RandomState
             };
             foreach (var plan in snapshot.Plans)
-                if (!IsValid(plan) || plan.Step > game.Step || !game.plans.TryAdd(plan.Settlement, plan))
+                if (!game.IsValid(plan) || plan.Step > game.Step || !game.plans.TryAdd(plan.Settlement, plan))
                     throw new InvalidDataException("Invalid active plan.");
             foreach (var command in snapshot.Pending)
-                if (!IsValid(command) || command.Step <= game.Step || !game.pending.Add(command))
+                if (!game.IsValid(command) || command.Step <= game.Step || !game.pending.Add(command))
                     throw new InvalidDataException("Invalid pending plan.");
             return game;
         }

@@ -48,6 +48,38 @@ Zeit während der Pause verfällt. `Capture()` hält auch angebrochene Schritte
 und ausstehende Befehle fest. Beim JSON-Export mit System.Text.Json
 `IncludeFields = true` setzen. `Restore` prüft Format und erwartete Regelversion.
 
+## Bauaufträge ohne Editor prüfen
+
+Nach dem Release-Build im Abschnitt „C# bauen und testen“ zeigt dieser
+Befehl die einzelnen Fälle für zwei Arbeitsgoblins auf „Die letzte Lücke“.
+
+```sh
+dotnet test DotNet/Grimbel.slnx -c Release --no-build --filter FullyQualifiedName~ConstructionTests --logger "console;verbosity=normal"
+```
+
+Bei `UrgentTransferSurvivesLoadingAndRepeatedCancellation` bleiben zwei
+Steine im Turm verbaut. Von vier reservierten Steinen gehen drei an die
+dringendere Mauer. Nach Laden und Abbruch beider Aufträge sind genau vier
+Steine frei. `ZeroShareStopsUrgentAssignmentBeforeAnyTransfer` prüft, dass
+bei 0 % weder Goblins wechseln noch Steine umgebucht werden.
+
+`GameSimulation.CreateLastGap("construction-1", 756, new Materials(6, 2))`
+startet die Testkarte mit sechs Steinen, zwei Holz und zwei Goblins an der
+Werkstatt. Pro Abschnitt einen `PlanCommand` mit `WorkAction.Add` im Feld
+`Work` einreihen. Die gleiche positive `OrderId` verbindet Abschnitte einer
+Art für Pause, Fortsetzung, Prioritätswechsel und Abbruch. Turmstufen folgen
+aufeinander. `WorkSteps` zählt Arbeitsschritte eines einzelnen Goblins.
+Ein Helfer leistet im Test einen weiteren Schritt pro Takt. Der Weg zum
+Arbeitsplatz kommt hinzu. Die Ressourcenaufgabe `Delivery` erprobt die
+Verteilung ohne Nachschub oder Produktionsketten.
+
+`Construction.Capture()` liefert die Abschnitte in Annahmereihenfolge.
+`StepCompleted.CompletedSections` meldet deren nullbasierte Indizes im
+Abschlusstakt. Für die aktuellen Übergänge `Construction.TravelCost` nutzen.
+Beim Speichern der ganzen Partie enthält `GameSimulation.Capture()` auch
+Karte, Material, Arbeitszeitbilanz und Laufwege. Die separate Kartenansicht
+im Editor steuert diese Simulation noch nicht.
+
 ## Unity öffnen und prüfen
 
 In Unity Hub den Ordner `Unity/` mit Editor 6000.3.21f1 öffnen. Beim ersten

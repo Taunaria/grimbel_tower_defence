@@ -1,0 +1,342 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace Grimbel.Simulation
+{
+    // One settlement on LastGap. All mutations run on GameSimulation's fixed step.
+    public sealed class Construction
+    {
+        public const int Home = 10 * LastGap.Width + 19;
+        private const int Speed = 5; // travel cost units per step
+        private readonly Materials initial;
+        private readonly List<WorkSection> sections = new();
+        private readonly Dictionary<int, WorkRoutes> routes = new();
+        private readonly bool[] walls = new bool[LastGap.Count];
+        private readonly bool[] blocked = new bool[LastGap.Count];
+        private readonly Goblin[] workers = { Idle(Home), Idle(Home) };
+        private readonly int[] shares = { 40, 30, 30 };
+        private readonly long[] balance = new long[3];
+        private LastGap map = new();
+
+        public Materials Free { get; private set; }
+        public bool IsWall(int cell) => LastGap.Wall(cell) || walls[cell];
+        public bool IsTrench(int cell) => map.IsTrench(cell);
+        public bool TowerUpgraded => sections.Any(s => s.Order.Kind == WorkKind.TowerUpgrade &&
+            s.State == WorkState.Done && !sections.Any(t => t.Order.OrderId == s.Order.OrderId &&
+                t.State != WorkState.Done));
+        internal bool Closed(int cell) => (uint)cell >= LastGap.Count || blocked[cell] || IsWall(cell) || LastGap.Pond(cell);
+        public int TravelCost(int from, int to) => Closed(from) || Closed(to) ? -1 : map.TravelCost(from, to);
+        // A goblin on a newly closed cell may leave it, but no one can enter it.
+        internal int ExitCost(int from, int to) => Closed(to) ? -1 : map.TravelCost(from, to);
+
+        internal Construction(Materials stock)
+        {
+            if (!stock.Valid) throw new ArgumentOutOfRangeException(nameof(stock));
+            initial = Free = stock;
+        }
+
+        private static Goblin Idle(int cell) => new() { Cell = cell, Section = -1, NextCell = -1 };
+
+        internal void Apply(WorkCommand command)
+        {
+            switch (command.Action)
+            {
+                case WorkAction.None: return;
+                case WorkAction.Shares:
+                    shares[0] = command.Resources;
+                    shares[1] = command.Terrain;
+                    shares[2] = command.Buildings;
+                    Array.Clear(balance, 0, balance.Length);
+                    return;
+                case WorkAction.Block:
+                case WorkAction.Open:
+                    blocked[command.Cell] = command.Action == WorkAction.Block;
+                    routes.Clear();
+                    return;
+                case WorkAction.Add:
+                    Add(command);
+                    return;
+            }
+
+            foreach (var section in sections)
+            {
+                if (section.Order.OrderId != command.OrderId || section.Closed) continue;
+                switch (command.Action)
+                {
+                    case WorkAction.Prioritize:
+                        section.Order.Priority = command.Priority;
+                        section.Order.Urgent = command.Urgent;
+                        break;
+                    case WorkAction.Pause: section.State = WorkState.Paused; break;
+                    case WorkAction.Resume: section.State = WorkState.Waiting; break;
+                    case WorkAction.Cancel:
+                        Free += section.Reserved;
+                        section.Reserved = default;
+                        section.State = WorkState.Cancelled;
+                        break;
+                }
+            }
+        }
+
+        private void Add(WorkCommand command)
+        {
+            // Resolve conflicting placements in command order, before reserving anything.
+            if (sections.Any(s => s.Order.OrderId == command.OrderId &&
+                (s.Order.Kind != command.Kind || s.Closed))) return;
+            if (command.Kind != WorkKind.Delivery)
+            {
+                foreach (var s in sections)
+                {
+                    if (s.Order.Cell != command.Cell || s.Order.Kind == WorkKind.Delivery ||
+                        s.State == WorkState.Cancelled) continue;
+                    if (command.Kind != WorkKind.TowerUpgrade) return;
+                    if (s.Order.OrderId != command.OrderId && (!s.Closed || TowerUpgraded)) return;
+                }
+            }
+            sections.Add(new WorkSection { Order = command });
+        }
+
+        private WorkRoutes Routes(int index)
+        {
+            if (!routes.TryGetValue(index, out var tree))
+                routes[index] = tree = new WorkRoutes(this, sections[index].Order);
+            return tree;
+        }
+
+        // Test the whole bill first. A failed request never takes even one unit from a donor.
+        private bool Reserve(WorkSection target, bool commit)
+        {
+            var need = target.Missing;
+            if (need.Empty) return true;
+            var stock = Free.Take(need);
+            need -= stock;
+            if (!need.Empty)
+            {
+                if (!target.Order.Urgent) return false;
+                var donors = sections.Where(s => !s.Reserved.Empty && s.Order.Priority < target.Order.Priority)
+                    .OrderBy(s => s.Order.Priority).ToArray();
+                var remaining = need;
+                foreach (var donor in donors) remaining -= donor.Reserved.Take(remaining);
+                if (!remaining.Empty) return false;
+                if (!commit) return true;
+                foreach (var donor in donors)
+                {
+                    var take = donor.Reserved.Take(need);
+                    if (take.Empty) continue;
+                    donor.Reserved -= take;
+                    target.Reserved += take;
+                    need -= take;
+                    Release(donor);
+                    if (need.Empty) break;
+                }
+            }
+            if (commit)
+            {
+                Free -= stock;
+                target.Reserved += stock;
+            }
+            return true;
+        }
+
+        private void Release(WorkSection section)
+        {
+            for (int i = 0; i < workers.Length; i++)
+                if (workers[i].Section >= 0 && sections[workers[i].Section] == section)
+                    workers[i] = Idle(workers[i].Cell);
+        }
+
+        private bool Enabled(WorkSection s) =>
+            !s.Closed && s.State != WorkState.Paused && shares[s.Order.Area] > 0;
+
+        private bool PreviousStagePending(int index)
+        {
+            var order = sections[index].Order;
+            if (order.Kind != WorkKind.TowerUpgrade) return false;
+            for (int j = 0; j < index; j++)
+                if (sections[j].Order.OrderId == order.OrderId && !sections[j].Closed) return true;
+            return false;
+        }
+
+        internal IReadOnlyList<int> Tick()
+        {
+            // Revalidate all assignments before letting either goblin spend work or material.
+            for (int i = 0; i < workers.Length; i++)
+            {
+                var w = workers[i];
+                if (w.Section < 0) continue;
+                var s = sections[w.Section];
+                if (!Enabled(s) || Routes(w.Section).Distance(w.Cell) == int.MaxValue)
+                    workers[i] = Idle(w.Cell);
+            }
+
+            for (int i = 0; i < workers.Length; i++) Assign(i);
+            List<int> completed = null;
+            for (int i = 0; i < workers.Length; i++) Advance(i, ref completed);
+            for (int i = 0; i < sections.Count; i++) UpdateState(i);
+            return completed == null ? Array.Empty<int>() : completed.AsReadOnly();
+        }
+
+        private void Assign(int worker)
+        {
+            var w = workers[worker];
+            var current = w.Section < 0 ? null : sections[w.Section];
+            int best = -1;
+            (bool urgent, long deficit, int priority, long wait, int proximity) rank = default;
+            for (int i = 0; i < sections.Count; i++)
+            {
+                var s = sections[i];
+                if (!Enabled(s) || PreviousStagePending(i)) continue;
+                var order = s.Order;
+                // Normal assignments last a whole section. Urgent work can interrupt between ticks.
+                if (current != null && (!order.Urgent ||
+                    (current.Order.Urgent && current.Order.Priority >= order.Priority))) continue;
+                int distance = Routes(i).Distance(w.Cell);
+                if (distance == int.MaxValue || !Reserve(s, false)) continue;
+
+                // Charge a provisional slot even on the way. Only actual work changes long-term credit.
+                long deficit = balance[order.Area] + shares[order.Area];
+                foreach (var other in workers)
+                    if (other.Section >= 0 && sections[other.Section].Order.Area == order.Area)
+                        deficit -= 100;
+                var candidate = (order.Urgent, order.Urgent ? 0L : deficit, order.Priority, s.WaitSteps, -distance);
+                if (best >= 0 && candidate.CompareTo(rank) <= 0) continue;
+                best = i;
+                rank = candidate;
+            }
+            if (best < 0) return;
+            Reserve(sections[best], true);
+            workers[worker] = Idle(w.Cell);
+            workers[worker].Section = best;
+        }
+
+        private void Advance(int index, ref List<int> completed)
+        {
+            ref var w = ref workers[index];
+            if (w.Section < 0) return;
+            var s = sections[w.Section];
+            var route = Routes(w.Section);
+            int distance = route.Distance(w.Cell);
+            if (distance == int.MaxValue)
+            {
+                w = Idle(w.Cell);
+                return;
+            }
+            if (distance > 0)
+            {
+                int next = route.Next(w.Cell);
+                if (w.NextCell != next)
+                {
+                    w.NextCell = next;
+                    w.TravelLeft = ExitCost(w.Cell, next);
+                }
+                w.TravelLeft -= Speed;
+                if (w.TravelLeft <= 0)
+                {
+                    w.Cell = next;
+                    w.NextCell = -1;
+                    w.TravelLeft = 0;
+                }
+                return;
+            }
+
+            w.NextCell = -1;
+            w.TravelLeft = 0;
+            var order = s.Order;
+            var before = s.Used;
+            s.Progress++;
+            s.Reserved -= s.Used - before;
+            for (int i = 0; i < shares.Length; i++) balance[i] += shares[i];
+            balance[order.Area] -= 100;
+            if (s.Progress < order.WorkSteps) return;
+
+            if (order.Kind == WorkKind.Wall) walls[order.Cell] = true;
+            if (order.Kind == WorkKind.Trench &&
+                (!map.Plan(order.Cell, Earthwork.Trench) || !map.Complete(order.Cell)))
+                throw new InvalidOperationException("Invalid trench section.");
+            s.State = WorkState.Done;
+            (completed ??= new List<int>()).Add(w.Section);
+            if (order.Kind == WorkKind.Wall || order.Kind == WorkKind.Trench) routes.Clear();
+            else routes.Remove(w.Section);
+            Release(s);
+        }
+
+        private void UpdateState(int index)
+        {
+            var s = sections[index];
+            if (s.Closed || s.State == WorkState.Paused) return;
+            if (!Enabled(s)) { s.State = WorkState.Disabled; return; }
+            if (PreviousStagePending(index)) { s.State = WorkState.Waiting; return; }
+            var tree = Routes(index);
+            bool accessible = false, walking = false;
+            foreach (var w in workers)
+            {
+                int distance = tree.Distance(w.Cell);
+                accessible |= distance < int.MaxValue;
+                if (w.Section != index) continue;
+                if (distance == 0) { s.State = WorkState.Working; return; }
+                walking = true;
+            }
+            if (walking) s.State = WorkState.Walking;
+            else if (!accessible) s.State = WorkState.NoAccess;
+            else if (!Reserve(s, false)) s.State = WorkState.MissingMaterials;
+            else { s.State = WorkState.Waiting; s.WaitSteps++; }
+        }
+
+        public ConstructionSnapshot Capture() => new()
+        {
+            Version = 1,
+            Initial = initial,
+            Free = Free,
+            Sections = sections.Select(s => s.Copy()).ToArray(),
+            Workers = (Goblin[])workers.Clone(),
+            Shares = (int[])shares.Clone(),
+            Balance = (long[])balance.Clone(),
+            Blocked = (bool[])blocked.Clone(),
+            Map = map.Save()
+        };
+
+        internal static Construction Restore(ConstructionSnapshot saved)
+        {
+            if (saved.Version != 1 || !saved.Initial.Valid || !saved.Free.Valid || saved.Sections == null ||
+                saved.Workers?.Length != 2 || saved.Shares?.Length != 3 || saved.Balance?.Length != 3 ||
+                saved.Blocked?.Length != LastGap.Count || saved.Blocked[Home] || saved.Map == null ||
+                saved.Shares.Any(x => x < 0) || saved.Shares.Sum(x => (long)x) != 100)
+                throw new InvalidDataException("Invalid construction snapshot.");
+
+            var board = new Construction(saved.Initial) { Free = saved.Free, map = LastGap.Load(saved.Map) };
+            saved.Workers.CopyTo(board.workers, 0);
+            saved.Shares.CopyTo(board.shares, 0);
+            saved.Balance.CopyTo(board.balance, 0);
+            saved.Blocked.CopyTo(board.blocked, 0);
+
+            long stone = saved.Free.Stone, wood = saved.Free.Wood;
+            foreach (var s in saved.Sections)
+            {
+                if (s == null || s.Order.Action != WorkAction.Add || !s.Order.IsValid() ||
+                    (uint)s.State > (uint)WorkState.Done || s.Progress < 0 || s.Progress > s.Order.WorkSteps ||
+                    (s.Progress == s.Order.WorkSteps) != (s.State == WorkState.Done) ||
+                    !s.Reserved.Valid || !s.Missing.Valid || (s.Closed && !s.Reserved.Empty))
+                    throw new InvalidDataException("Invalid section or material balance.");
+                stone += (long)s.Used.Stone + s.Reserved.Stone;
+                wood += (long)s.Used.Wood + s.Reserved.Wood;
+                board.sections.Add(s.Copy());
+                if (s.State == WorkState.Done && s.Order.Kind == WorkKind.Wall) board.walls[s.Order.Cell] = true;
+            }
+            if (stone != saved.Initial.Stone || wood != saved.Initial.Wood || board.map.Remaining != 0)
+                throw new InvalidDataException("Invalid construction totals.");
+
+            foreach (var w in board.workers)
+            {
+                if ((uint)w.Cell >= LastGap.Count || w.Section < -1 || w.Section >= board.sections.Count ||
+                    (w.Section >= 0 && (!board.Enabled(board.sections[w.Section]) ||
+                        !board.sections[w.Section].Missing.Empty)) ||
+                    (w.NextCell == -1 ? w.TravelLeft != 0 : w.Section < 0 || w.TravelLeft <= 0 ||
+                        (uint)w.NextCell >= LastGap.Count))
+                    throw new InvalidDataException("Invalid goblin assignment.");
+            }
+            return board;
+        }
+    }
+}
