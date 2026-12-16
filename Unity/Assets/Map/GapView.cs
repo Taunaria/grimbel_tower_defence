@@ -20,6 +20,9 @@ namespace Grimbel.Map
         private Earthwork tool;
         private float angle = -23;
         private bool grid;
+        public PilotView Pilot { get; private set; }
+        private LastGap previousMap;
+        private float previousAngle;
         private int hover = -1;
         private string notice = "";
         private string SavePath => Path.Combine(Application.persistentDataPath, Id + ".map");
@@ -68,7 +71,7 @@ namespace Grimbel.Map
 
         public void Display(LastGap map)
         {
-            var field = new GapSurface(map);
+            var field = new GapSurface(map, Pilot == null);
             var mesh = field.Build();
             var plants = field.Landscape();
             var old = land.sharedMesh;
@@ -76,6 +79,8 @@ namespace Grimbel.Map
             land.sharedMesh = surface.sharedMesh = mesh;
             scenery.sharedMesh = plants;
             Map = map;
+            terrain.SetFloat("_Pilot", Pilot == null ? 0 : 1);
+            paint.SetFloat("_Pilot", Pilot == null ? 0 : 1);
             Physics.SyncTransforms();
             Release(old);
             Release(oldPlants);
@@ -118,10 +123,41 @@ namespace Grimbel.Map
             if (Map.Complete(Map.Next)) Display(Map);
         }
 
+        public void TogglePilot()
+        {
+            if (Pilot == null)
+            {
+                previousMap = Map;
+                previousAngle = angle;
+                Pilot = new PilotView();
+                Display(new LastGap());
+                Pilot.FitTower(surface);
+                angle = 37;
+                Pilot.Frame(eye, angle);
+            }
+            else
+            {
+                Pilot.Dispose();
+                Pilot = null;
+                Display(previousMap);
+                previousMap = null;
+                SetAngle(previousAngle);
+            }
+        }
+
         private void Update()
         {
-            SetAngle(angle + (Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)
-                * Time.deltaTime * 75);
+            if (Input.GetKeyDown(KeyCode.P)) TogglePilot();
+            angle += (Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)
+                * Time.deltaTime * 75;
+            if (Pilot != null)
+            {
+                Pilot.Frame(eye, angle);
+                Pilot.Sample(Time.time);
+                if (Input.GetKeyDown(KeyCode.Space)) Pilot.ToggleGap();
+                return;
+            }
+            SetAngle(angle);
             var cursor = Input.mousePosition;
             Highlight(cursor.y > 68 && cursor.y < Screen.height-50 ? Pick(eye.ScreenPointToRay(cursor)) : -1);
             if (Input.GetMouseButton(0) && hover >= 0 && !Map.Planned(hover).HasValue)
@@ -160,6 +196,11 @@ namespace Grimbel.Map
         private void OnGUI()
         {
             if (Map == null) return;
+            if (Pilot != null)
+            {
+                GUI.Box(new Rect(12,10,520,28), "Modellvergleich    ·    Q/E drehen    ·    Leertaste Mauer    ·    P zurück");
+                return;
+            }
             foreach (int i in Sites)
             {
                 Vector3 p = eye.WorldToScreenPoint(new Vector3(i%Width+.5f, 1.5f, i/Width+.5f));
@@ -170,6 +211,7 @@ namespace Grimbel.Map
             GUILayout.BeginHorizontal();
             GUILayout.Label("<b>DIE LETZTE LÜCKE</b>     Q / E   Drehen    ·    Ziehen zum Planen");
             GUILayout.FlexibleSpace();
+            if (GUILayout.Button("Modellvergleich [P]")) TogglePilot();
             if (GUILayout.Button(grid ? "Raster aus [G]" : "Raster ein [G]")) ShowGrid(!grid);
             if (GUILayout.Button("Speichern")) FileAction(true);
             if (GUILayout.Button("Laden")) FileAction(false);
@@ -201,6 +243,7 @@ namespace Grimbel.Map
 
         private void OnDestroy()
         {
+            Pilot?.Dispose();
             foreach (var layer in new[] { land, scenery })
             {
                 if (!layer) continue;

@@ -12,11 +12,13 @@ namespace Grimbel.Map
     {
         private const int Samples = 3;
         private readonly LastGap map;
+        private readonly bool voxelWalls;
         private readonly float[,] columns = new float[Width * Samples, Depth * Samples];
 
-        public GapSurface(LastGap map)
+        public GapSurface(LastGap map, bool voxelWalls = true)
         {
             this.map = map;
+            this.voxelWalls = voxelWalls;
             // Interpolate across cell centres, retaining sharp trench cuts. Calculate
             // once per column rather than once for every density/normal query.
             for (int z = 0; z < Depth * Samples; z++)
@@ -38,7 +40,7 @@ namespace Grimbel.Map
             if (p.x < 0 || p.z < 0 || p.y < 0) return new FieldSample(-1);
             int i = Cell(p.x / Samples, p.z / Samples);
             if (i < 0) return new FieldSample(-1);
-            if (Wall(i) && p.y >= 6 && p.y <= (p.z % 3 == 1 ? 10 : 9))
+            if (voxelWalls && Wall(i) && p.y >= 6 && p.y <= (p.z % 3 == 1 ? 10 : 9))
                 return new FieldSample(1, 0, "wall", true);
             return new FieldSample(columns[p.x,p.z] - p.y - .5f);
         }

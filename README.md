@@ -136,3 +136,32 @@ grep 'GapCheck passed' Unity/gap-check.log
 Die Prüfung schreibt Kamerabilder ohne Bedienleiste und eine Testkarte
 unter `Unity/artifacts/755/`. Sie vergleicht vor und nach dem Laden die
 Höhen, Übergänge, vorgemerkten Abschnitte und das gerenderte Bild.
+
+## Modellvergleich auf der Hybridkarte
+
+Die drei FBX-Modelle und ihre Texturen unter `Unity/Assets/Resources/Pilot`
+benötigen Git LFS mit dem für dieses Repository vorgesehenen Taunaria-Endpunkt.
+Der Vergleich benötigt weder ein Tripo-Konto noch einen neuen Generierungslauf.
+
+In SampleScene mit **P** den Modellvergleich öffnen. Mit **Q/E** drehen und
+mit der **Leertaste** das mittlere Mauerstück ein- und ausblenden. Die beiden
+Arbeiter verwenden dasselbe Skelett und einen lokal in Blender animierten
+Gehzyklus. Die rote und die blaue Kapuze sollen aus Spielhöhe erkennbar sein.
+Die Mauer verläuft quer zum Weg. Der Turm steht für die Kontaktprüfung am
+Hang. Die Vorschau läuft auf einer eigenen Instanz von „Die letzte Lücke“.
+**P** kehrt zur bisherigen Karte einschließlich vorgemerkter Arbeiten zurück.
+Die Vorschau verändert weder Wegkosten noch Baufortschritt.
+
+Automatischer Vergleich mit Grafikgerät und dem oben angegebenen Editor
+bei geschlossenem Projekt, aus dem Repository-Stamm gestartet.
+
+```sh
+"$UNITY" -batchmode -quit -projectPath "$PWD/Unity" \
+  -executeMethod PilotCheck.Run -logFile "$PWD/Unity/pilot.log"
+grep 'PilotCheck passed' Unity/pilot.log
+```
+
+Der Test prüft Geometrie, drei Texturen pro Motiv, sichtbare Bildanteile,
+Bewegungsrichtung, Maueranschlüsse, Hangkontakt und die Rückkehr zur
+Ausgangskarte. Vergleichsbilder landen unter `Unity/artifacts/757/`.
+Die Dämmerung ist eine Beleuchtungsvariante im automatisierten Vergleich.

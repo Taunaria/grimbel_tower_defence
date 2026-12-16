@@ -5,6 +5,7 @@ Shader "Grimbel/Highland"
         _Cells ("Cells", 2D) = "black" {}
         _Grid ("Grid", Float) = 0
         _Scenery ("Scenery", Float) = 0
+        _Pilot ("Pilot lighting", Float) = 0
     }
     SubShader
     {
@@ -14,12 +15,14 @@ Shader "Grimbel/Highland"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_Cells);
             SAMPLER(sampler_Cells);
             float4 _Cells_TexelSize;
-            float _Grid, _Scenery;
+            float _Grid, _Scenery, _Pilot;
             float2 _Hover;
 
             struct Varyings
@@ -46,7 +49,7 @@ Shader "Grimbel/Highland"
                 return frac((p.x+p.y)*p.x);
             }
 
-            half4 frag(Varyings i) : SV_Target
+            half4 surfaceColor(Varyings i)
             {
                 float2 p = i.world.xz;
                 float y = i.world.y;
@@ -108,6 +111,16 @@ Shader "Grimbel/Highland"
                         .38 + .29*step(.5,frac(5*(p.x+p.y))));
                 }
                 return half4(color,1);
+            }
+            half4 frag(Varyings i) : SV_Target
+            {
+                half4 color = surfaceColor(i);
+                if (_Pilot > .5)
+                {
+                    Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
+                    color.rgb *= half3(.19,.24,.34) + .32 * sun.color * sun.shadowAttenuation;
+                }
+                return color;
             }
             ENDHLSL
         }
