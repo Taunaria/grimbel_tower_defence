@@ -15,12 +15,38 @@ dotnet build DotNet/Grimbel.slnx -c Release --no-restore
 dotnet test DotNet/Grimbel.slnx -c Release --no-build
 ```
 
-Der Test prüft, dass zehn Simulationsschritte genau eine Sekunde ergeben.
 Die Bibliothek für .NET Standard 2.1 kompiliert dieselben C#-Dateien aus
 `Unity/Assets/Simulation/` wie die Unity-Assembly `Grimbel.Simulation`.
 Neue Regeln gehören in diesen Ordner, Tests nach `DotNet/Simulation.Tests/`.
 Die Assembly-Definition schließt Engine-Verweise aus. Szenen und Editorcode
 bleiben außerhalb der Simulation.
+
+## Simulationsszenario wiederholen
+
+Nach dem Build lässt sich der Szenariotest einzeln starten.
+
+```sh
+dotnet test DotNet/Grimbel.slnx -c Release --no-build --filter FullyQualifiedName~ScenarioTests
+```
+
+`ScenarioTests.cs` enthält die Kartenkennung `die-letzte-luecke`, die
+Regelversion `planning-1`, den Startwert 754 und fünf Planungsbefehle.
+Der Test vergleicht alle 20 Schritte bei 30 und 144 simulierten Bildern pro
+Sekunde, jeweils mit und ohne Speichern und Laden nach Schritt 7. Bei einer
+Abweichung nennt er den ersten betroffenen Schritt und die Eingaben.
+
+`GameSimulation` startet pausiert. Mit `Schedule` lassen sich auch in der
+Pause Befehle für zukünftige Schritte einreihen. Pro Schritt muss `Order`
+über alle Urheber und Siedlungen hinweg eindeutig sein. Der zuletzt
+angewandte Befehl bestimmt den aktuellen Planungsschwerpunkt der Siedlung.
+Die Karte dient im Test als Kennung. Bauarbeiten und Wegfindung sind separat.
+
+Nach `Paused = false` verarbeitet `Advance(TimeSpan)` je 100 ms einen
+Schritt und liefert pro Schritt ein Ereignis mit den Planänderungen und
+einem reproduzierbaren Zufallswert. Der Aufrufer übergibt die Zeitdifferenz.
+Zeit während der Pause verfällt. `Capture()` hält auch angebrochene Schritte
+und ausstehende Befehle fest. Beim JSON-Export mit System.Text.Json
+`IncludeFields = true` setzen. `Restore` prüft Format und erwartete Regelversion.
 
 ## Unity öffnen und prüfen
 
