@@ -1,0 +1,6 @@
+{
+    "name": "Grimbel.Simulation",
+    "rootNamespace": "Grimbel.Simulation",
+    "overrideReferences": true,
+    "noEngineReferences": true
+}

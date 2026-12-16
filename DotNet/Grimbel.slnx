@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Simulation/Grimbel.Simulation.csproj" />
+  <Project Path="Simulation.Tests/Grimbel.Simulation.Tests.csproj" />
+</Solution>
