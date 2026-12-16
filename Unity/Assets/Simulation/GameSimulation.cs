@@ -12,14 +12,16 @@ namespace Grimbel.Simulation
         public IReadOnlyList<PlanCommand> PlanChanges { get; }
         // Stable indices into ConstructionSnapshot.Sections, including across save/load.
         public IReadOnlyList<int> CompletedSections { get; }
+        public MissionStep? Mission { get; }
 
         internal StepCompleted(long step, uint randomValue, IReadOnlyList<PlanCommand> changes,
-            IReadOnlyList<int> completedSections)
+            IReadOnlyList<int> completedSections, MissionStep? mission)
         {
             Step = step;
             RandomValue = randomValue;
             PlanChanges = changes;
             CompletedSections = completedSections;
+            Mission = mission;
         }
     }
 
@@ -39,6 +41,20 @@ namespace Grimbel.Simulation
         public long Step { get; private set; }
         public bool Paused { get; set; } = true;
         public Construction Construction { get; private set; }
+        public LastGapMission Mission { get; private set; }
+
+        public static GameSimulation CreateMission(uint seed, Materials stock, MissionRules rules = null)
+        {
+            var game = CreateLastGap(LastGapMission.Version, seed, stock);
+            game.Mission = new LastGapMission(game.Construction, rules ?? new MissionRules());
+            return game;
+        }
+
+        public GameSimulation RestartMission()
+        {
+            if (Mission == null) throw new InvalidOperationException("No mission to restart.");
+            return CreateMission(Seed, Construction.Initial, Mission.Rules);
+        }
 
         public static GameSimulation CreateLastGap(string ruleVersion, uint seed, Materials stock) =>
             new(LastGap.Id, ruleVersion, seed) { Construction = new Construction(stock) };
@@ -58,10 +74,12 @@ namespace Grimbel.Simulation
             !string.IsNullOrWhiteSpace(command.Settlement) &&
             (command.Work.Action == WorkAction.None
                 ? !string.IsNullOrWhiteSpace(command.Focus)
-                : Construction != null && command.Work.IsValid());
+                : Construction != null && command.Work.IsValid() &&
+                  (Mission == null || LastGapMission.Allows(command.Work)));
 
         public void Schedule(PlanCommand command)
         {
+            if (Mission?.Finished == true) throw new InvalidOperationException("Mission finished.");
             if (!IsValid(command) || command.Step <= Step)
                 throw new ArgumentException("Expected a complete plan for a future step.", nameof(command));
             if (!pending.Add(command))
@@ -74,7 +92,7 @@ namespace Grimbel.Simulation
         public IReadOnlyList<StepCompleted> Advance(TimeSpan elapsed)
         {
             if (elapsed < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(elapsed));
-            if (Paused) return Array.Empty<StepCompleted>();
+            if (Paused || Mission?.Finished == true) return Array.Empty<StepCompleted>();
 
             long ticks = checked(remainingTicks + elapsed.Ticks);
             int count = checked((int)(ticks / StepTicks));
@@ -82,7 +100,15 @@ namespace Grimbel.Simulation
             var events = new StepCompleted[count];
             remainingTicks = ticks % StepTicks;
             for (int i = 0; i < count; i++)
+            {
                 events[i] = RunStep();
+                if (Mission?.Finished == true)
+                {
+                    remainingTicks = 0;
+                    Array.Resize(ref events, i + 1);
+                    break;
+                }
+            }
             return events;
         }
 
@@ -100,9 +126,10 @@ namespace Grimbel.Simulation
                 Construction?.Apply(command.Work);
                 (changes ??= new List<PlanCommand>()).Add(command);
             }
+            var completed = Construction?.Tick() ?? Array.Empty<int>();
             return new StepCompleted(Step, randomState,
-                changes == null ? Array.Empty<PlanCommand>() : changes.AsReadOnly(),
-                Construction?.Tick() ?? Array.Empty<int>());
+                changes == null ? Array.Empty<PlanCommand>() : changes.AsReadOnly(), completed,
+                Mission?.Tick(Step, changes, completed.Count > 0));
         }
 
         public SimulationSnapshot Capture() => new()
@@ -117,7 +144,8 @@ namespace Grimbel.Simulation
             Paused = Paused,
             Plans = plans.Values.ToArray(),
             Pending = pending.ToArray(),
-            Construction = Construction?.Capture()
+            Construction = Construction?.Capture(),
+            Mission = Mission?.Capture()
         };
 
         public static GameSimulation Restore(SimulationSnapshot snapshot, string expectedRuleVersion)
@@ -140,6 +168,16 @@ namespace Grimbel.Simulation
                 Construction = snapshot.Construction == null ? null : Construction.Restore(snapshot.Construction),
                 randomState = snapshot.RandomState
             };
+            if (snapshot.Mission != null)
+            {
+                if (game.Construction == null || game.RuleVersion != LastGapMission.Version ||
+                    snapshot.Construction.Blocked.Any(b => b) ||
+                    snapshot.Construction.Sections.Any(s => !LastGapMission.Allows(s.Order)))
+                    throw new InvalidDataException("Mission requires the Last Gap board and rules.");
+                game.Mission = LastGapMission.Restore(game.Construction, snapshot.Mission, game.Step);
+                foreach (var command in snapshot.Mission.Commands)
+                    if (!game.IsValid(command)) throw new InvalidDataException("Invalid mission command.");
+            }
             foreach (var plan in snapshot.Plans)
                 if (!game.IsValid(plan) || plan.Step > game.Step || !game.plans.TryAdd(plan.Settlement, plan))
                     throw new InvalidDataException("Invalid active plan.");

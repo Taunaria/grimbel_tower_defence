@@ -4,7 +4,7 @@ using static Grimbel.Simulation.LastGap;
 
 namespace Grimbel.Simulation
 {
-    // One reverse shortest-path tree per section, shared by both workers until access changes.
+    // Reverse shortest-path tree shared by units with the same goal and movement rules.
     internal sealed class WorkRoutes
     {
         private static readonly int[] Directions = { -Width, -1, 1, Width };
@@ -13,11 +13,19 @@ namespace Grimbel.Simulation
         public int Distance(int cell) => distance[cell];
         public int Next(int cell) => next[cell];
 
+        public WorkRoutes(Construction board, bool climbing)
+        {
+            Build(new SortedSet<(int, int)> { (0, Goal) }, climbing ? board.ClimbCost : board.ExitCost);
+        }
+
         public WorkRoutes(Construction board, WorkCommand order)
         {
-            Array.Fill(distance, int.MaxValue);
             int site = order.Cell;
-            if (board.Closed(site)) return;
+            if (board.Closed(site))
+            {
+                Array.Fill(distance, int.MaxValue);
+                return;
+            }
 
             // Stand on the workshop side. Finishing the section must not cut off the return.
             var queue = new SortedSet<(int cost, int cell)>();
@@ -34,6 +42,12 @@ namespace Grimbel.Simulation
                 }
             }
 
+            Build(queue, board.ExitCost);
+        }
+
+        private void Build(SortedSet<(int cost, int cell)> queue, Func<int, int, int> travelCost)
+        {
+            Array.Fill(distance, int.MaxValue);
             foreach (var start in queue) distance[start.cell] = 0;
             while (queue.Count > 0)
             {
@@ -43,7 +57,7 @@ namespace Grimbel.Simulation
                 foreach (int d in Directions)
                 {
                     int from = cell + d;
-                    int edge = board.ExitCost(from, cell);
+                    int edge = travelCost(from, cell);
                     if (edge < 0 || distance[from] <= cost + edge) continue;
                     queue.Remove((distance[from], from));
                     distance[from] = cost + edge;

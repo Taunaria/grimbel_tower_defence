@@ -12,6 +12,7 @@ namespace Grimbel.Simulation
     {
         public const int Width = 22, Depth = 16, Count = Width * Depth;
         public const int Entrance = 7 * Width + 1, Goal = 7 * Width + 20, Gap = 7 * Width + 11;
+        public const int Tower = 4 * Width + 12;
         public const string Id = "die-letzte-luecke";
         private const int MinHeight = 2, MaxHeight = 20;
         private readonly int[] heights = new int[Count];
@@ -30,7 +31,7 @@ namespace Grimbel.Simulation
         {
             Goal => Plot.Cauldron,
             10 * Width + 19 => Plot.Workshop,
-            4 * Width + 12 => Plot.Tower,
+            Tower => Plot.Tower,
             _ => Plot.None
         };
 
@@ -61,13 +62,15 @@ namespace Grimbel.Simulation
         }
 
         // Orthogonal surface graph. A finished ditch is slower, but still crossable.
-        public int TravelCost(int from, int to)
+        public int TravelCost(int from, int to) => TravelCost(from, to, false);
+
+        internal int TravelCost(int from, int to, bool climbing)
         {
             if ((uint)from >= Count || (uint)to >= Count ||
                 Math.Abs(from % Width - to % Width) + Math.Abs(from / Width - to / Width) != 1 ||
-                Wall(from) || Wall(to) || Pond(from) || Pond(to)) return -1;
+                (!climbing && (Wall(from) || Wall(to))) || Pond(from) || Pond(to)) return -1;
             int rise = Math.Abs(heights[from] - heights[to]);
-            return rise > 4 ? -1 : (Road(to) ? 10 : 24) + rise + (trenches[to] ? 18 : 0);
+            return rise > 4 && !climbing ? -1 : (Road(to) ? 10 : 24) + rise + (trenches[to] ? 18 : 0);
         }
 
         private int Target(int cell, Earthwork work) => heights[cell] + (work switch

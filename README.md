@@ -80,6 +80,39 @@ Beim Speichern der ganzen Partie enthält `GameSimulation.Capture()` auch
 Karte, Material, Arbeitszeitbilanz und Laufwege. Die separate Kartenansicht
 im Editor steuert diese Simulation noch nicht.
 
+## Zwei Wellen ohne Grafik prüfen
+
+Nach „C# bauen und testen“ zeigt dieser Befehl für beide Bauentscheidungen
+den Bauabschluss, die Angriffsschritte, die Zahl der Schüsse und die
+verbleibenden Kesselpunkte.
+
+```sh
+dotnet test DotNet/Grimbel.slnx -c Release --no-build --filter FullyQualifiedName~MissionTests --logger "console;verbosity=detailed"
+```
+
+In `SameWavesExposeRouteAndDamageDifferences` starten beide Varianten mit
+demselben Vorrat, Startwert 758 und zwei Arbeitsgoblins. In Welle 1 kommt
+ein Fußgänger, in Welle 2 zusätzlich ein Kletterer. Die fertige Mauer
+lenkt die Fußgänger zum Wachturm um. Der Kletterer kommt durch und trifft
+den Kessel einmal. Mit dem Turmausbau bleibt die Lücke offen, aber der
+besetzte Turm trifft stärker. Erwartet sind zwei Siege mit **2 von 3**
+Kesselpunkten beim Mauerbau und **3 von 3** beim Turmausbau. Ohne Auftrag
+zerstört der dritte Treffer den Kessel. Die Werte dienen dem Regressionstest.
+
+`GameSimulation.CreateMission(758, new Materials(6, 2))` startet pausiert.
+Wie bei den Bauaufträgen Befehle mit `Schedule` einreihen und die Pause
+aufheben. `MissionRules` erlaubt unter anderem eine andere Aufbauzeit
+(Standard 45 Sekunden) und Erholung (5 Sekunden). Die Wellen beginnen
+jeweils am Ende dieser Frist. Ein überlebender Angreifer trifft einen
+Schritt nach Ankunft einmal und scheidet aus dem Angriff aus.
+
+`StepCompleted.Mission` liefert die Einheiten und den Kesselzustand je
+Schritt. `ShotTarget` ist der Index des getroffenen Gegners oder −1.
+`Capture()` speichert unter `Mission.Commands` alle verarbeiteten Befehle.
+`Pending` enthält die übrigen. Nach `Restore` mit `LastGapMission.Version`
+keine Befehle erneut einreihen. `RestartMission()` liefert eine neue
+pausierte Partie mit den ursprünglichen Regeln, Vorräten und leerem Protokoll.
+
 ## Unity öffnen und prüfen
 
 In Unity Hub den Ordner `Unity/` mit Editor 6000.3.21f1 öffnen. Beim ersten

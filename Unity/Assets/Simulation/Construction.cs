@@ -21,6 +21,7 @@ namespace Grimbel.Simulation
         private LastGap map = new();
 
         public Materials Free { get; private set; }
+        internal Materials Initial => initial;
         public bool IsWall(int cell) => LastGap.Wall(cell) || walls[cell];
         public bool IsTrench(int cell) => map.IsTrench(cell);
         public bool TowerUpgraded => sections.Any(s => s.Order.Kind == WorkKind.TowerUpgrade &&
@@ -30,6 +31,7 @@ namespace Grimbel.Simulation
         public int TravelCost(int from, int to) => Closed(from) || Closed(to) ? -1 : map.TravelCost(from, to);
         // A goblin on a newly closed cell may leave it, but no one can enter it.
         internal int ExitCost(int from, int to) => Closed(to) ? -1 : map.TravelCost(from, to);
+        internal int ClimbCost(int from, int to) => map.TravelCost(from, to, true);
 
         internal Construction(Materials stock)
         {
