@@ -1,5 +1,16 @@
 {
+  "scopedRegistries": [
+    {
+      "name": "Taunaria CTF Unity",
+      "url": "https://ctf.thegamby.de/unity/taunaria-unity",
+      "scopes": ["com.taunaria.voxelnexus.unity"]
+    }
+  ],
   "dependencies": {
+    "com.taunaria.voxelnexus.unity": "0.2.0-rc.1",
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
     "com.unity.render-pipelines.universal": "17.3.0"
   }
 }

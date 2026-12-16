@@ -1,0 +1,215 @@
+using System;
+using System.IO;
+using System.Linq;
+using Grimbel.Simulation;
+using UnityEngine;
+using static Grimbel.Simulation.LastGap;
+
+namespace Grimbel.Map
+{
+    [RequireComponent(typeof(Camera))]
+    public sealed class GapView : MonoBehaviour
+    {
+        [SerializeField] private Shader highland;
+        public LastGap Map { get; private set; }
+        private Camera eye;
+        private MeshFilter land, scenery;
+        private MeshCollider surface;
+        private Material terrain, paint;
+        private Texture2D cells;
+        private Earthwork tool;
+        private float angle = -23;
+        private bool grid;
+        private int hover = -1;
+        private string notice = "";
+        private string SavePath => Path.Combine(Application.persistentDataPath, Id + ".map");
+
+        private void Start() => Open();
+
+        public void Open()
+        {
+            eye = GetComponent<Camera>();
+            eye.orthographic = true;
+            eye.clearFlags = CameraClearFlags.SolidColor;
+            eye.backgroundColor = new Color(.069f, .125f, .145f);
+            terrain = new Material(highland);
+            paint = new Material(highland);
+            paint.SetFloat("_Scenery", 1);
+            cells = new Texture2D(Width, Depth, TextureFormat.RGBA32, false, true)
+                { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            terrain.SetTexture("_Cells", cells);
+            land = MakeLayer("Hochland", terrain);
+            scenery = MakeLayer("Fichten und Tümpel", paint);
+            surface = land.gameObject.AddComponent<MeshCollider>();
+            SetAngle(angle);
+            Display(new LastGap());
+        }
+
+        private static MeshFilter MakeLayer(string title, Material material)
+        {
+            var layer = new GameObject(title);
+            layer.AddComponent<MeshRenderer>().sharedMaterial = material;
+            return layer.AddComponent<MeshFilter>();
+        }
+
+        public void SetAngle(float degrees)
+        {
+            angle = degrees;
+            float sin = Mathf.Abs(Mathf.Sin(angle*Mathf.Deg2Rad));
+            float cos = Mathf.Abs(Mathf.Cos(angle*Mathf.Deg2Rad));
+            // Look down more steeply than the initial hill's steepest climb so
+            // the crest cannot hide the selected slope when orbiting.
+            const float pitch = 62;
+            eye.orthographicSize = Mathf.Max((Width*cos+Depth*sin+2)/eye.aspect,
+                (Width*sin+Depth*cos)*Mathf.Sin(pitch*Mathf.Deg2Rad)+3)*.57f;
+            transform.rotation = Quaternion.Euler(pitch, angle, 0);
+            transform.position = new Vector3(Width/2,1.8f,Depth/2) - transform.forward * 36;
+        }
+
+        public void Display(LastGap map)
+        {
+            var field = new GapSurface(map);
+            var mesh = field.Build();
+            var plants = field.Landscape();
+            var old = land.sharedMesh;
+            var oldPlants = scenery.sharedMesh;
+            land.sharedMesh = surface.sharedMesh = mesh;
+            scenery.sharedMesh = plants;
+            Map = map;
+            Physics.SyncTransforms();
+            Release(old);
+            Release(oldPlants);
+            UpdateOverlay();
+        }
+
+        public void ShowGrid(bool value)
+        {
+            grid = value;
+            terrain.SetFloat("_Grid", value ? 1 : 0);
+        }
+
+        public int Pick(Ray ray)
+        {
+            if (!surface.Raycast(ray, out var hit, 100)) return -1;
+            return Cell(Mathf.FloorToInt(hit.point.x), Mathf.FloorToInt(hit.point.z));
+        }
+
+        public void UpdateOverlay()
+        {
+            for (int i = 0; i < Count; i++)
+            {
+                var job = Map.Planned(i);
+                cells.SetPixel(i % Width, i / Width, new Color(Road(i) ? 1 : 0,
+                    Map.IsTrench(i) ? 1 : 0, Wall(i) ? 1 : Site(i) != Plot.None ? .5f : 0,
+                    job.HasValue ? (1+(int)job.Value)*.25f : 0));
+            }
+            cells.Apply(false);
+            Highlight(-1);
+        }
+
+        private void Highlight(int i)
+        {
+            hover = i;
+            terrain.SetVector("_Hover", new Vector4(i % Width, i / Width, 0, 0));
+        }
+
+        public void FinishSection()
+        {
+            if (Map.Complete(Map.Next)) Display(Map);
+        }
+
+        private void Update()
+        {
+            SetAngle(angle + (Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)
+                * Time.deltaTime * 75);
+            var cursor = Input.mousePosition;
+            Highlight(cursor.y > 68 && cursor.y < Screen.height-50 ? Pick(eye.ScreenPointToRay(cursor)) : -1);
+            if (Input.GetMouseButton(0) && hover >= 0 && !Map.Planned(hover).HasValue)
+            {
+                if (Map.Plan(hover,tool))
+                {
+                    notice = "";
+                    UpdateOverlay();
+                }
+                else notice = "Hier nicht möglich · Bauplatz, Weg oder Höhengrenze";
+            }
+            if (Input.GetKeyDown(KeyCode.G)) ShowGrid(!grid);
+            if (Input.GetKeyDown(KeyCode.Return)) FinishSection();
+        }
+
+        private void FileAction(bool save)
+        {
+            try
+            {
+                if (save)
+                {
+                    File.WriteAllBytes(SavePath + ".tmp", Map.Save());
+                    if (File.Exists(SavePath)) File.Replace(SavePath + ".tmp", SavePath, null);
+                    else File.Move(SavePath + ".tmp", SavePath);
+                }
+                else Display(LastGap.Load(File.ReadAllBytes(SavePath)));
+                notice = save ? "Gespeichert" : "Geladen";
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException ||
+                                       ex is UnauthorizedAccessException || ex is FormatException)
+            {
+                notice = "Dateifehler: " + ex.Message;
+            }
+        }
+
+        private void OnGUI()
+        {
+            if (Map == null) return;
+            foreach (int i in Sites)
+            {
+                Vector3 p = eye.WorldToScreenPoint(new Vector3(i%Width+.5f, 1.5f, i/Width+.5f));
+                GUI.Box(new Rect(p.x-40,Screen.height-p.y-35,80,22),
+                    Site(i) == Plot.Tower ? "Turm" : Site(i) == Plot.Workshop ? "Bauhütte" : "Kessel");
+            }
+            GUILayout.BeginArea(new Rect(12,10,Screen.width-24,36));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("<b>DIE LETZTE LÜCKE</b>     Q / E   Drehen    ·    Ziehen zum Planen");
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button(grid ? "Raster aus [G]" : "Raster ein [G]")) ShowGrid(!grid);
+            if (GUILayout.Button("Speichern")) FileAction(true);
+            if (GUILayout.Button("Laden")) FileAction(false);
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+
+            GUILayout.BeginArea(new Rect(12,Screen.height-61,Screen.width-24,60));
+            string info = hover < 0 ? "" : $"   Feld {hover%Width} / {hover/Width}   Höhe {Map.Height(hover)*.25f:0.00} m";
+            GUILayout.Label($"{Map.Remaining} geplant   ·   Stand {Map.Revision}   {info}     {notice}");
+            GUILayout.BeginHorizontal();
+            tool = (Earthwork)GUILayout.Toolbar((int)tool, Tools);
+            GUI.enabled = Map.Remaining > 0;
+            if (GUILayout.Button("Abschnitt abschließen [Enter]")) FinishSection();
+            if (GUILayout.Button("Plan verwerfen")) { Map.Cancel(); UpdateOverlay(); }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+        }
+
+        private static readonly string[] Tools = { "Abtragen", "Aufschütten", "Graben" };
+        private static readonly int[] Sites = Enumerable.Range(0,Count).Where(i => Site(i) != Plot.None).ToArray();
+
+        private static void Release(UnityEngine.Object item)
+        {
+            if (!item) return;
+            if (Application.isPlaying) Destroy(item);
+            else DestroyImmediate(item);
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var layer in new[] { land, scenery })
+            {
+                if (!layer) continue;
+                Release(layer.sharedMesh);
+                Release(layer.gameObject);
+            }
+            Release(terrain);
+            Release(paint);
+            Release(cells);
+        }
+    }
+}

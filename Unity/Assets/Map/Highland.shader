@@ -1,0 +1,115 @@
+Shader "Grimbel/Highland"
+{
+    Properties
+    {
+        _Cells ("Cells", 2D) = "black" {}
+        _Grid ("Grid", Float) = 0
+        _Scenery ("Scenery", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
+        Pass
+        {
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            TEXTURE2D(_Cells);
+            SAMPLER(sampler_Cells);
+            float4 _Cells_TexelSize;
+            float _Grid, _Scenery;
+            float2 _Hover;
+
+            struct Varyings
+            {
+                float4 position : SV_POSITION;
+                float3 world : TEXCOORD0;
+                float3 normal : TEXCOORD1;
+                float4 tint : COLOR;
+            };
+            Varyings vert(float3 position : POSITION, float3 normal : NORMAL, float4 tint : COLOR)
+            {
+                Varyings o;
+                o.position = TransformObjectToHClip(position);
+                o.world = TransformObjectToWorld(position);
+                o.normal = TransformObjectToWorldNormal(normal);
+                o.tint = tint;
+                return o;
+            }
+
+            float noise(float2 p)
+            {
+                p = frac(p * float2(.1031,.11369));
+                p += dot(p,p.yx + 19.19);
+                return frac((p.x+p.y)*p.x);
+            }
+
+            half4 frag(Varyings i) : SV_Target
+            {
+                float2 p = i.world.xz;
+                float y = i.world.y;
+                float3 normal = normalize(i.normal);
+                float light = .62 + .55 * saturate(dot(normal,normalize(float3(-.5,.9,.28))));
+                float grain = noise(floor(p*22));
+                if (_Scenery > .5)
+                {
+                    if (i.tint.a < .1)
+                    {
+                        float wave = sin(30*p.y + .7*sin(4*p.x) + sin(p.x*7+p.y));
+                        return half4(lerp(float3(.018,.28,.34),float3(.26,.86,.75),
+                            .21+.12*wave+.48*step(.97,wave)*step(.1,sin(p.x*6+p.y*4))),1);
+                    }
+                    return half4(i.tint.rgb * light,1);
+                }
+
+                float2 cell = floor(p);
+                float2 local = frac(p) - .5;
+                float4 data = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5)*_Cells_TexelSize.xy);
+                float patchiness = .45+.23*sin(p.x*2+p.y)+.17*cos(p.y*3-p.x)+.15*grain;
+                float3 color = lerp(float3(.12,.27,.055),float3(.46,.61,.12),patchiness);
+                float3 soil = lerp(float3(.105,.042,.032),float3(.42,.21,.08),saturate(y*.65));
+                soil *= .87+.15*sin(y*13+.4*sin(p.x*2+p.y));
+                color = lerp(soil,color,smoothstep(.35,.8,normal.y)*smoothstep(.85,1.46,y));
+                if (data.r > .5)
+                {
+                    float2 offset = step(0,local)*2-1;
+                    float east = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5+float2(offset.x,0))*_Cells_TexelSize.xy).r;
+                    float north = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5+float2(0,offset.y))*_Cells_TexelSize.xy).r;
+                    float width = length(local*(1-float2(east,north)))+.05*sin(5*p.x+3*p.y)+.07*grain;
+                    color = lerp(color,float3(.72,.42,.18),(.88+.1*grain)*(1-smoothstep(.35,.52,width)));
+                }
+                if (data.g > .5) color = soil*.71;
+                if (i.tint.r > .5)
+                {
+                    float course = y*4;
+                    float2 tile = frac(float2((p.x+p.y)*1.8+.5*floor(course),course));
+                    float mortar = step(.075,min(tile.x,tile.y));
+                    if (abs(normal.y) > .6) mortar = .85;
+                    color = lerp(float3(.09,.065,.09),float3(.38,.34,.32),mortar);
+                }
+                else if (data.b > .1 && data.b < .9)
+                {
+                    float radius = length(local);
+                    color = lerp(color,float3(.08,.115,.105),1-smoothstep(.42,.46,radius));
+                    if (abs(radius-.37)<.029 || abs(local.x)+abs(local.y)<.13)
+                        color = float3(1,.7,.18);
+                }
+                color *= light * (.9+.16*grain);
+                float edge = max(abs(local.x),abs(local.y));
+                float gridLine = smoothstep(.5-max(.017,fwidth(edge)),.5,edge);
+                color = lerp(color,float3(.94,.89,.54),gridLine*_Grid*.62*smoothstep(.15,.55,normal.y));
+                if (data.a > .1 || all(cell == _Hover))
+                {
+                    float3 ink = data.a < .1 ? float3(1,.98,.69) : data.a < .4 ?
+                        float3(1,.28,.06) : data.a < .7 ? float3(.35,.99,.33) : float3(.04,.91,1);
+                    color = lerp(color,ink,edge > .44 ? 1 : data.a < .1 ? .23 :
+                        .38 + .29*step(.5,frac(5*(p.x+p.y))));
+                }
+                return half4(color,1);
+            }
+            ENDHLSL
+        }
+    }
+}

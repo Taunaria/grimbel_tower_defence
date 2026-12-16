@@ -1,5 +1,12 @@
 {
   "dependencies": {
+    "com.taunaria.voxelnexus.unity": {
+      "version": "0.2.0-rc.1",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {},
+      "url": "https://ctf.thegamby.de/unity/taunaria-unity"
+    },
     "com.unity.burst": {
       "version": "1.8.30",
       "depth": 2,
@@ -120,9 +127,15 @@
         "com.unity.modules.imgui": "1.0.0"
       }
     },
+    "com.unity.modules.imageconversion": {
+      "version": "1.0.0",
+      "depth": 0,
+      "source": "builtin",
+      "dependencies": {}
+    },
     "com.unity.modules.imgui": {
       "version": "1.0.0",
-      "depth": 3,
+      "depth": 0,
       "source": "builtin",
       "dependencies": {}
     },
@@ -134,7 +147,7 @@
     },
     "com.unity.modules.physics": {
       "version": "1.0.0",
-      "depth": 2,
+      "depth": 0,
       "source": "builtin",
       "dependencies": {}
     },
