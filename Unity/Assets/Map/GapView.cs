@@ -28,7 +28,22 @@ namespace Grimbel.Map
         private string notice = "";
         private string SavePath => Path.Combine(Application.persistentDataPath, Id + ".map");
 
-        private void Start() => Open();
+        public MissionView Mission { get; private set; }
+
+        private void Start()
+        {
+            Open();
+            StartMission();
+        }
+
+        public void StartMission()
+        {
+            Mission?.Dispose();
+            Mission = new MissionView(this, eye);
+            Mission.Restart();
+        }
+
+        public void Aim(int cell) => Highlight(cell);
 
         public void Open()
         {
@@ -72,16 +87,17 @@ namespace Grimbel.Map
 
         public void Display(LastGap map)
         {
-            var field = new GapSurface(map, Pilot == null);
+            var field = new GapSurface(map, Pilot == null && Mission == null);
             var mesh = field.Build();
-            var plants = field.Landscape();
+            var plants = field.Landscape(Mission != null);
             var old = land.sharedMesh;
             var oldPlants = scenery.sharedMesh;
             land.sharedMesh = surface.sharedMesh = mesh;
             scenery.sharedMesh = plants;
             Map = map;
-            terrain.SetFloat("_Pilot", Pilot == null ? 0 : 1);
-            paint.SetFloat("_Pilot", Pilot == null ? 0 : 1);
+            float lighting = Pilot == null && Mission == null ? 0 : 1;
+            terrain.SetFloat("_Pilot", lighting);
+            paint.SetFloat("_Pilot", lighting);
             Physics.SyncTransforms();
             Release(old);
             Release(oldPlants);
@@ -148,6 +164,23 @@ namespace Grimbel.Map
 
         private void Update()
         {
+            if (Input.GetKeyDown(KeyCode.F2) && Pilot == null && kit == null)
+            {
+                if (Mission == null) StartMission();
+                else
+                {
+                    Mission.Dispose();
+                    Mission = null;
+                    Display(new LastGap());
+                    ShowGrid(false);
+                }
+                return;
+            }
+            if (Mission != null)
+            {
+                Mission.Update();
+                return;
+            }
             if (Pilot == null && Input.GetKeyDown(KeyCode.M))
             {
                 if (kit == null) kit = new KitView();
@@ -202,7 +235,7 @@ namespace Grimbel.Map
 
         private void OnGUI()
         {
-            if (Map == null) return;
+            if (Map == null || Mission != null) return;
             if (kit != null) { kit.Draw(); return; }
             if (Pilot != null)
             {
@@ -251,6 +284,7 @@ namespace Grimbel.Map
 
         private void OnDestroy()
         {
+            Mission?.Dispose();
             kit?.Dispose();
             Pilot?.Dispose();
             foreach (var layer in new[] { land, scenery })

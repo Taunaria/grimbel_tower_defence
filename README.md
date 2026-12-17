@@ -139,7 +139,42 @@ kontrolliert die Assembly-Verweise. Die Bildausgabe wird dabei nicht bewertet.
 
 ## Die letzte Lücke
 
-Im Play-Modus startet die Kartenansicht in `SampleScene`. Mit Q/E drehen
+Im Play-Modus von `SampleScene` startet die Mission mit angehaltener Uhr.
+Q/E dreht die Kamera, das Mausrad zoomt, G schaltet das Raster um.
+Mauer oder Turmausbau wählen und über „Lücke schließen“ oder „Balliste bauen“
+beauftragen. Auch ein Klick auf die markierte Zelle erteilt den Auftrag. Beide kosten jeweils den ganzen Startvorrat
+(6 Stein und 2 Holz). Ein Graben kostet nur Zeit. Mit gedrückter linker
+Maustaste über freie Zellen ziehen. In der Testkarte braucht ein Feld
+80 Arbeitsschritte. Die Rauten zeigen den aktuellen Weg für Fußgänger
+(türkis) und Kletterer (gold). Die weiße Vorschau zeigt den erwarteten
+Fußweg nach dem geplanten Bau.
+
+Mit den Pfeilen durch die Aufträge blättern. Vorrang, Pause, Weiter und
+Abbruch gelten jeweils für den gewählten Auftrag einschließlich aller
+Grabenfelder. Ein dringender Auftrag kann reservierte, noch unverbaute
+Vorräte übernehmen. Fehlende Materialien können den Wechsel verhindern.
+Die Leertaste startet den Aufbau. Beide Wellen überstehen, um zu gewinnen.
+R startet mit leeren Aufträgen neu. Für den Vergleich aus #758 einmal nur
+die Mauer schließen und einmal nur die Balliste bauen.
+
+Automatischer Editorvergleich bei geschlossenem Projekt mit Grafikgerät
+und der oben gesetzten Unity-Variablen.
+
+```sh
+"$UNITY" -batchmode -quit -projectPath "$PWD/Unity" \
+  -executeMethod MissionCheck.Run -logFile "$PWD/Unity/mission.log"
+grep 'MissionCheck passed' Unity/mission.log
+```
+
+Der Test spielt beide Varianten mit 30 und 60 simulierten Bildern pro
+Sekunde ab, vergleicht jeden Schritt mit dem Spielkern und speichert
+Kamerabilder unter `Unity/artifacts/760/`.
+
+### Separates Kartenwerkzeug
+
+F2 verlässt die Mission und verwirft den Lauf. Erneut F2 startet eine
+frische Mission. Die Modellvergleiche P und M sind aus dem Kartenwerkzeug
+erreichbar. Mit Q/E drehen
 und mit G das Raster einblenden. Die goldenen Kreise markieren die drei
 Bauplätze. Vom Start links führt der kurze Weg durch die Mauerlücke zum
 Kessel. Der längere Weg passiert den Turmplatz.

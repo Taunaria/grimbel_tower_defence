@@ -61,7 +61,7 @@ namespace Grimbel.Map
         }
 
         // Combine the small decorative meshes in one draw. No colliders or gameplay.
-        public Mesh Landscape()
+        public Mesh Landscape(bool mission)
         {
             var vertices = new List<Vector3>();
             var colors = new List<Color>();
@@ -102,6 +102,8 @@ namespace Grimbel.Map
                     continue;
                 }
                 if (Road(i) || Wall(i) || Site(i) != Plot.None) continue;
+                // Keep the workshop door and the two starting workers in view.
+                if (mission && x >= 18 && z >= 9 && z <= 12) continue;
                 var root = new Vector3(x+.5f, map.Height(i)*.25f-.06f, z+.5f);
                 bool edge = x <= 1 || x >= Width-2 || z <= 1 || z >= Depth-2;
                 // Stable decoration even when a trench removes a neighbouring tree.
