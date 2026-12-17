@@ -198,3 +198,46 @@ Der Test prüft Geometrie, drei Texturen pro Motiv, sichtbare Bildanteile,
 Bewegungsrichtung, Maueranschlüsse, Hangkontakt und die Rückkehr zur
 Ausgangskarte. Vergleichsbilder landen unter `Unity/artifacts/757/`.
 Die Dämmerung ist eine Beleuchtungsvariante im automatisierten Vergleich.
+
+## Grimbel-Modelle und Bewegungen
+
+In der Kartenansicht von SampleScene öffnet **M** die Modellbühne. **M**
+führt zur Karte zurück. **Tab** wechselt zwischen Übersicht, Arbeit,
+Gegnern und Turm. Mit **Q/E** drehen, mit **T** zwischen Hammer und
+Schaufel wechseln, mit **Leertaste** die Balliste aufsetzen oder abnehmen.
+**Links/Rechts** zeigt nacheinander Arbeit, Stehen, Gehen, Rennen,
+Treffer, Fallen und Klettern. Die Clips laufen zur Begutachtung in
+Schleifen. Der Gehzyklus bewegt die Figur auf der Bühne auf der Stelle.
+
+Die 16 Spielmodelle liegen unter `Unity/Assets/Resources/Grimbel`.
+`Showcase` ist der Sockel für die Vorschau. Die Figuren teilen sich
+das geprüfte Skelett und die Texturen des Piloten. `GrimbelActor.Sample`
+erwartet die Aktion und ihren Fortschritt von 0 bis 1. Die Simulation
+bestimmt Position und Zeitpunkt. Für die Balliste am Anschluss `Upgrade`
+die lokale Skalierung auf eins setzen, da der Turm den Maßstab vorgibt.
+
+Mit geschlossenem Unity-Projekt und einem Grafikgerät führt dieser Befehl
+die Import-, Material-, Bewegungs- und Anschlussprüfungen aus. Vergleichsbilder
+entstehen in `Unity/artifacts/759/`.
+
+```sh
+"$UNITY" -batchmode -quit -projectPath "$PWD/Unity" \
+  -executeMethod KitCheck.Run -logFile "$PWD/Unity/kit.log"
+grep 'KitCheck passed' Unity/kit.log
+```
+
+Nur für die Neugenerierung mit Blender 5.3 aus dem Repository-Stamm
+die folgenden Schritte ausführen. Die ersten beiden Befehle überschreiben
+die entsprechenden FBX-Dateien. Danach in Unity **Grimbel → Rebuild model
+prefabs** aufrufen und KitCheck erneut ausführen. Der dritte Befehl rendert
+den Blender-Vergleich. Kein Zugang zur Tripo-API erforderlich.
+
+```sh
+BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+"$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 \
+  -P Tools/GrimbelSet/models.py -- Unity/Assets/Kit/Models
+"$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 \
+  -P Tools/GrimbelSet/motion.py -- Unity/Assets/Kit/Models
+"$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 \
+  -P Tools/GrimbelSet/compare.py -- Unity/Assets Unity/artifacts/759/Blender.jpg
+```

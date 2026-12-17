@@ -21,6 +21,7 @@ namespace Grimbel.Map
         private float angle = -23;
         private bool grid;
         public PilotView Pilot { get; private set; }
+        private KitView kit;
         private LastGap previousMap;
         private float previousAngle;
         private int hover = -1;
@@ -147,6 +148,12 @@ namespace Grimbel.Map
 
         private void Update()
         {
+            if (Pilot == null && Input.GetKeyDown(KeyCode.M))
+            {
+                if (kit == null) kit = new KitView();
+                else { kit.Dispose(); kit = null; SetAngle(angle); }
+            }
+            if (kit != null) { kit.Update(eye); return; }
             if (Input.GetKeyDown(KeyCode.P)) TogglePilot();
             angle += (Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)
                 * Time.deltaTime * 75;
@@ -196,6 +203,7 @@ namespace Grimbel.Map
         private void OnGUI()
         {
             if (Map == null) return;
+            if (kit != null) { kit.Draw(); return; }
             if (Pilot != null)
             {
                 GUI.Box(new Rect(12,10,520,28), "Modellvergleich    ·    Q/E drehen    ·    Leertaste Mauer    ·    P zurück");
@@ -209,7 +217,7 @@ namespace Grimbel.Map
             }
             GUILayout.BeginArea(new Rect(12,10,Screen.width-24,36));
             GUILayout.BeginHorizontal();
-            GUILayout.Label("<b>DIE LETZTE LÜCKE</b>     Q / E   Drehen    ·    Ziehen zum Planen");
+            GUILayout.Label("<b>DIE LETZTE LÜCKE</b>     ·     Modelle [M]     Q / E   Drehen    ·    Ziehen zum Planen");
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Modellvergleich [P]")) TogglePilot();
             if (GUILayout.Button(grid ? "Raster aus [G]" : "Raster ein [G]")) ShowGrid(!grid);
@@ -243,6 +251,7 @@ namespace Grimbel.Map
 
         private void OnDestroy()
         {
+            kit?.Dispose();
             Pilot?.Dispose();
             foreach (var layer in new[] { land, scenery })
             {
