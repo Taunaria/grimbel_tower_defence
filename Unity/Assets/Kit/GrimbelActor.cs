@@ -11,6 +11,15 @@ namespace Grimbel.Map
         public GameObject hammer, shovel;
         public AnimationClip[] clips;
 
+        private void Awake()
+        {
+            // The player needs an Animator on the target of generic clip sampling.
+            // No controller advances the animation independently of the simulation.
+            if (!rig.TryGetComponent<Animator>(out var animator))
+                animator = rig.AddComponent<Animator>();
+            animator.enabled = true;
+        }
+
         public void Sample(Action action, float progress)
         {
             var clip = clips[(int)action];

@@ -170,6 +170,54 @@ Der Test spielt beide Varianten mit 30 und 60 simulierten Bildern pro
 Sekunde ab, vergleicht jeden Schritt mit dem Spielkern und speichert
 Kamerabilder unter `Unity/artifacts/760/`.
 
+### Lokaler Mac-Spieltest
+
+Bei geschlossenem Projekt nach den .NET-Tests mit Unity 6000.3.21f1
+und dem oben gesetzten `UNITY` aus dem Repository-Stamm bauen.
+Die Ausgabe unter `Unity/Builds/Grimbel.app` ist für den lokalen Test.
+Ein erneuter Build ersetzt diese Ausgabe.
+
+```sh
+"$UNITY" -batchmode -quit -projectPath "$PWD/Unity" \
+  -executeMethod MacPlaytest.Run -logFile "$PWD/Unity/mac-build.log"
+```
+
+**Zwei Runden spielen.** Öffne Grimbel.app im Finder. In der Planung
+steht die Uhr. Wähle Mauer → Lücke schließen oder Turmausbau → Balliste
+bauen. Starte mit der Leertaste. Beobachte die beiden Arbeiter und die
+farbigen Wege bis zum Ergebnis. Wähle „Neu starten“. Die Uhr sollte
+wieder bei 45 Sekunden stehen, der Kessel bei 3/3, der Vorrat bei
+6 Stein und 2 Holz. Die Auftragsliste sollte leer und die Lücke offen
+sein. Spiele jetzt die andere Variante. Ein Start ohne Auftrag dient
+als zusätzliche Kontrolle für eine Niederlage.
+
+Erst nach beiden Runden besprechen
+
+- Warum haben die Goblins ihren ersten Auftrag gewählt?
+- Wann hat sich welcher Weg geändert oder blieb gleich? Woran war das erkennbar?
+- Was hat dich zu einem zweiten Versuch motiviert oder davon abgehalten?
+  Was wolltest du anders machen?
+
+**Automatischer Vergleich.** Nur mit `-checkLastGap` spielt die App
+Mauer, Balliste und die Kontrolle ohne Auftrag selbständig durch.
+Der Test braucht ein Grafikgerät. Lass das Fenster unverändert und
+benutze währenddessen keine Spielsteuerung. Die Spielzeit läuft mit
+einem Simulationsschritt pro Bild. Die gemessenen Sekunden sind Spielzeit.
+
+```sh
+APP="$PWD/Unity/Builds/Grimbel.app"
+EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")
+"$APP/Contents/MacOS/$EXE" -checkLastGap -screen-fullscreen 0 \
+  -screen-width 1440 -screen-height 900 -logFile "$PWD/Unity/Builds/playtest.log" &&
+  grep 'PlaytestCheck passed' Unity/Builds/playtest.log
+```
+
+Erwartet werden Exitcode 0, die Bestätigung im Log und neun Bilder in
+`Unity/Builds/LastGap/`. Die Mauer lenkt Fußgänger erst nach Fertigstellung
+um. Der Kletterer kommt durch. Mit Balliste bleibt der kurze Weg offen.
+Am Ende bleiben 2/3 bzw. 3/3 Kesselpunkte, ohne Auftrag 0/3.
+Nach jedem Ergebnis prüft die App den Neustart gegen den ersten Spielstand.
+
 ### Separates Kartenwerkzeug
 
 F2 verlässt die Mission und verwirft den Lauf. Erneut F2 startet eine

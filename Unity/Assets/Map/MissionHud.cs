@@ -269,6 +269,7 @@ namespace Grimbel.Map
 
         public void Dispose()
         {
+            if (!canvas) return;
             canvas.gameObject.SetActive(false);
             if (Application.isPlaying) UnityEngine.Object.Destroy(canvas.gameObject);
             else UnityEngine.Object.DestroyImmediate(canvas.gameObject);

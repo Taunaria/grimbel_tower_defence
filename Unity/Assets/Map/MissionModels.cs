@@ -153,6 +153,7 @@ namespace Grimbel.Map
 
         private static void Release(GameObject obj)
         {
+            if (!obj) return;
             obj.SetActive(false);
             if (Application.isPlaying) Object.Destroy(obj);
             else Object.DestroyImmediate(obj);
