@@ -1,14 +1,19 @@
 """Prepare the isolated 779 consumer from the 776 and 778 handoffs."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
 import shutil
-import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parents[2]
-kit, maps = (Path(arg).resolve() for arg in sys.argv[1:])
+parser = argparse.ArgumentParser()
+parser.add_argument('kit', type=Path)
+parser.add_argument('maps', type=Path)
+parser.add_argument('--benchmark', action='store_true', help='build the shared #812 editor/player test')
+args = parser.parse_args()
+kit, maps = args.kit.resolve(), args.maps.resolve()
 version = '0.2.0-v4.776.gf9eb5ba.0fa33fad'
 package = 'com.taunaria.voxelnexus.unity'
 archive = kit / 'unity' / f'{package}-{version}.tgz'
@@ -43,12 +48,13 @@ if data['dependencies'][package] != '0.2.0-rc.1':
     raise ValueError('Expected rc.1 baseline')
 data['dependencies'][package] = 'file:' + archive.as_posix()
 manifest.write_text(json.dumps(data, indent=2) + '\n')
-editor = project / 'Assets/Editor/Trench'
-editor.mkdir()
+target = project / ('Assets/Trench' if args.benchmark else 'Assets/Editor/Trench')
+target.mkdir()
 for name in ('LandscapeWorld.cs', 'LandscapeSurface.cs', 'LocalSurface.cs'):
-    shutil.copy2(root / 'Tests/Landscape/Editor' / name, editor)
-shutil.copy2(content, editor)
-shutil.copy2(Path(__file__).with_name('TrenchCheck.cs'), editor)
+    shutil.copy2(root / 'Tests/Landscape/Editor' / name, target)
+shutil.copy2(content, target)
+for name in ('TrenchCheck.cs', 'TrenchBenchmark.cs' if args.benchmark else 'Trench779.cs'):
+    shutil.copy2(Path(__file__).with_name(name), target)
 
 # Delete only from a new, private negative fixture. Keep both exports pristine.
 for name in ('start', 'edited'):

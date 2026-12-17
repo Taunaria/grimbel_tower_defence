@@ -34,6 +34,17 @@ public static partial class LandscapeCheck
         readonly HashSet<(int x,int z)> pending=new();
         readonly int owner=Thread.CurrentThread.ManagedThreadId;
         int requested;
+        // A loaded game may have exactly the same section/revision numbers.
+        // Jobs from a retired binding must neither publish nor drain its successor.
+        object binding = new();
+        bool rebuilding;
+
+        void RetireBinding()
+        {
+            binding = new object();
+            pending.Clear();
+            rebuilding = false;
+        }
 
         public void Invalidate(IEnumerable<(int x,int z)> columnsChanged,bool building)
         {
@@ -100,6 +111,15 @@ public static partial class LandscapeCheck
 
         public async Task Rebuild(Metrics stats,Clock segment,Action supersede=null)
         {
+            Check(owner==Thread.CurrentThread.ManagedThreadId && !rebuilding, "one rebuild per binding");
+            rebuilding = true;
+            var active = binding;
+            try { await BuildPending(active, stats, segment, supersede); }
+            finally { if (binding == active) rebuilding = false; }
+        }
+
+        async Task BuildPending(object active, Metrics stats, Clock segment, Action supersede)
+        {
             while(true)
             {
                 Check(owner==Thread.CurrentThread.ManagedThreadId,"capture thread");
@@ -130,6 +150,11 @@ public static partial class LandscapeCheck
                 stats.mesh+=result.ms;
                 stats.tiles+=keys.Length;
                 stats.triangles+=result.parts.Sum(p=>p.Indices.Count/3);
+                if (active != binding)
+                {
+                    stats.discarded++;
+                    return;
+                }
                 if(revision!=requested)
                 {
                     stats.discarded++;

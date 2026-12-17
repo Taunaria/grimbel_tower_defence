@@ -13,7 +13,8 @@ using GroundGrid = taunaria.voxelnexus.core.chunk.LandscapeGridChunk<byte>;
 public static partial class LandscapeCheck
 {
     const string Rules = "T1-779-v1";
-    const string SaveDir = "artifacts/779/";
+    static string DataRoot = ".";
+    static string SaveDir => Path.Combine(DataRoot, "artifacts/779/");
     static readonly TerrainBounds Area = new(new int3(-48, 0, -48), new int3(48, 128, 48));
     static readonly (int x, int z)[] MapTiles = { (-1,-1), (-1,0), (0,-1), (0,0) };
     static int WorkCell(int section) => LastGap.Cell(12 + section, 8);
@@ -25,7 +26,7 @@ public static partial class LandscapeCheck
         var clock = Clock.StartNew();
         var codec = new VoxelCodec<ulong>("SFDI", 1, 8, (w,v) => w.Write(v), r => r.ReadUInt64());
         var target = new ContentTarget("gtd", "1", "OSXPlayer", "6000.3.21f1", "builtin");
-        var level = RuntimeExport<ulong>.Load(Path.GetFullPath(path), "gtd", target, codec).Level;
+        var level = RuntimeExport<ulong>.Load(Path.GetFullPath(Path.Combine(DataRoot, path)), "gtd", target, codec).Level;
         Check(level.Profile.LevelId == "T1" && level.Profile.LevelVersion == "1" &&
               level.Layout.ProfileId == "full-cells" && level.Layout.ProfileVersion == "1" &&
               level.Layout.TileSize.Equals(TileSize) && level.Layout.Origin.Equals(Area.Min) &&
@@ -123,12 +124,12 @@ public static partial class LandscapeCheck
         public int[] Journal = new int[4];
         public int Next, TargetY = 29;
 
-        public void Confirm(int id)
+        public TerrainCommitResult<byte> Confirm(int id)
         {
             var section = Game.Construction.Capture().Sections[id];
             Check(section.Order.OrderId == 779 && section.Order.Cell == WorkCell(id) &&
                   section.State == WorkState.Done, "unconfirmed section");
-            if (Journal[id] != 0) return;
+            if (Journal[id] != 0) return null;
             Check(id == Next, "out-of-order completion");
             int x = -6 + id * 3;
             // Re-capture after restore. A relative excavation would lower
@@ -142,6 +143,7 @@ public static partial class LandscapeCheck
             Journal[id] = checked((int)result.Materials.Single().Removed);
             Next++;
             Debug.Log($"779 section={id} tick={Game.Step} removed={Journal[id]} commitMs={clock.Elapsed.TotalMilliseconds:F3}");
+            return result;
         }
 
         public void Save()
@@ -159,7 +161,7 @@ public static partial class LandscapeCheck
         static string MapHash()
         {
             using var sha = System.Security.Cryptography.SHA256.Create();
-            return Convert.ToBase64String(sha.ComputeHash(File.ReadAllBytes("start/export.xml")));
+            return Convert.ToBase64String(sha.ComputeHash(File.ReadAllBytes(Path.Combine(DataRoot, "start/export.xml"))));
         }
 
         static string TileFile((int x,int z) key) => $"{SaveDir}{key.x}_{key.z}.iff";
@@ -209,9 +211,9 @@ public static partial class LandscapeCheck
         }
     }
 
-    static void CancelBranch()
+    static void CancelBranch(Job branch = null)
     {
-        var branch = Job.Load();
+        branch ??= Job.Load();
         branch.Game.Schedule(new PlanCommand {
             Step = branch.Game.Step + 1, Author = "GTD", Settlement = "T1",
             Work = new WorkCommand { OrderId = 779, Action = WorkAction.Cancel }
@@ -222,87 +224,4 @@ public static partial class LandscapeCheck
         VerifyCells(branch.Site, 2);
     }
 
-    [UnityEditor.MenuItem("Grimbel/Trench 779")]
-    public static void Trench779()
-    {
-        var total = Clock.StartNew();
-        var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(VoxelNexus.Unity.HybridMesher).Assembly);
-        Check(package.version == "0.2.0-v4.776.gf9eb5ba.0fa33fad", "expected V4");
-        ProjectCheck.Run();
-        Directory.CreateDirectory(SaveDir);
-        Directory.CreateDirectory("artifacts/770");
-        try
-        {
-            Import("missing");
-            throw new InvalidOperationException("missing tile accepted");
-        }
-        catch (InvalidDataException e) when (e.Message.Contains("(0, 0)"))
-        {
-            Debug.Log("779 missing (0, 0) rejected before simulation");
-        }
-
-        var job = new Job { Site = Import("start"), Game = StartJob() };
-        var baseline = StartJob();
-        var reference = Import("edited");
-        VerifyCells(reference, 4);
-        using var display = new Surface(true);
-        using var expected = new Surface(false);
-        display.Refresh(job.Site, true);
-        var before = display.Costs;
-        var preview = Plan(job.Site.Ground, new TerrainOperation.Trench(new[]{(-6,0),(6,0)}, 3, 3));
-        Check(preview.Materials.Single() == (1,0L,108L) && preview.Partition((x,z) => (x+6)/3).Count == 4,
-              "T1 preview");
-        VerifyCells(job.Site, 0);
-        CheckPaths(job, display);
-        display.Frame("779-start", 25);
-        while (job.Next < 4 && job.Game.Step < 500)
-        {
-            var tick = job.Game.Advance(SimulationTime.StepDuration).Single();
-            var control = baseline.Advance(SimulationTime.StepDuration).Single();
-            Check(tick.CompletedSections.SequenceEqual(control.CompletedSections) &&
-                  tick.RandomValue == control.RandomValue, "control diverged");
-            if (tick.Step == 1)
-            {
-                display.Frame("779-pan", -40);
-                Check(job.Game.Construction.Capture().Workers.All(w => w.Section == 0) &&
-                      job.Next == 0 && job.Journal.Sum() == 0 && before.SequenceEqual(display.Costs),
-                      "changed during approach");
-                VerifyCells(job.Site, 0);
-            }
-            foreach (int id in tick.CompletedSections)
-            {
-                job.Confirm(id);
-                VerifyCells(job.Site, job.Next);
-                double ms = display.Refresh(job.Site);
-                CheckPaths(job, display);
-                Debug.Log($"779 step={job.Next} meshColliderMs={ms:F2} rebuilt={display.Rebuilt}");
-                if (job.Next != 2) continue;
-                display.Frame("779-half", 25);
-                job.Save();
-                CancelBranch();
-                job = Job.Load();
-                job.Confirm(id);
-                Check(job.Journal.Sum() == 54 && job.Next == 2, "duplicate posting");
-                VerifyCells(job.Site, 2);
-                display.Refresh(job.Site, true);
-                CheckPaths(job, display);
-                Debug.Log("779 cancel, reload and repeated confirmation passed");
-            }
-        }
-        Check(job.Next == 4 && job.Journal.Sum() == 108 && job.Journal.Sum()/36d == 3,
-              "T1 final balance");
-        Compare(job.Site.Ground, reference.Ground, "T1");
-        expected.Refresh(reference, true);
-        display.Match(expected, "T1");
-        display.Frame("779-final", 25);
-        Debug.Log("779 T1 -108 = 3 m3, 16384 costs, geometry and 4096 rays passed");
-
-        var fresh = Import("start");
-        VerifyCells(fresh, 0);
-        var plateau = Plan(fresh.Ground, new TerrainOperation.Plateau((-2,-2),(2,2),34));
-        var result = fresh.Ground.CreateTerrainEditor().TryCommit(plateau.Whole());
-        Check(result.Status == TerrainStatus.Applied && result.Materials.Single() == (1,32L,0L), "T2");
-        VerifyCells(fresh, 0, true);
-        Debug.Log($"779 passed T2 +32, totalMs={total.Elapsed.TotalMilliseconds:F2} peakRSS={System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64}");
-    }
 }

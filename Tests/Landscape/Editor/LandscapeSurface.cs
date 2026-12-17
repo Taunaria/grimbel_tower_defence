@@ -98,6 +98,8 @@ public static partial class LandscapeCheck
 
         public double Refresh(Site next,bool all=false,bool buildingChanged=false,Metrics stats=null)
         {
+            if (all) RetireBinding();
+            else Check(!rebuilding && pending.Count == 0, "overlapping synchronous refresh");
             stats ??= new Metrics();
             var phase=Clock.StartNew();
             site=next;
@@ -195,7 +197,7 @@ public static partial class LandscapeCheck
             }
         }
 
-        public void Frame(string name,float yaw)
+        public void Frame(string name,float yaw,string directory = "artifacts/770")
         {
             var eye=Camera.main;
             var old=RenderTexture.active;
@@ -213,7 +215,7 @@ public static partial class LandscapeCheck
                 image.ReadPixels(new Rect(0,0,960,640),0,0);
                 image.Apply();
                 Check(image.GetPixels32().Distinct().Take(8).Count()==8,"empty frame");
-                File.WriteAllBytes("artifacts/770/"+name+".png",image.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(directory, name+".png"),image.EncodeToPNG());
             }
             finally
             {
@@ -226,6 +228,7 @@ public static partial class LandscapeCheck
 
         public void Dispose()
         {
+            RetireBinding();
             foreach(var col in parts.Values) Object.DestroyImmediate(col.sharedMesh);
             Object.DestroyImmediate(root);
             if(material) Object.DestroyImmediate(material);

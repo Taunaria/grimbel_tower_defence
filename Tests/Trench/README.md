@@ -50,3 +50,83 @@ ohne Stufe über die Kachelgrenze und ist doppelt so lang wie in half.
   und Collider gegen den komplett neu aufgebauten Editor-Export. T2 beginnt
   wieder auf start. Die Zeiten im Log sind Editor-Millisekunden. gridBytes
   schätzt das erweiterte Raster, peakRSS erfasst den gesamten Editorprozess.
+
+## #812 · Lokaler Neuaufbau für den V4-Graben
+
+Nach dem Referenzlauf oben eine eigene Kopie für Editor und macOS-Player
+erstellen. Die Variablen `V`, `G` und `UNITY` aus dem ersten Block gelten
+weiter. Beide Varianten verwenden den V4-Stand aus #776 und den T1-Export
+aus #778. Beide Messreihen auf demselben Mac nacheinander laufen lassen.
+Die asynchrone Editormethode beendet Unity selbst, daher dort kein `-quit`.
+
+```sh
+set -e
+B=$(python3 Tests/Trench/prepare.py --benchmark "$V" "$G")
+echo "$B"
+"$UNITY" -batchmode -quit -projectPath "$B" -executeMethod MissionCheck.Run -logFile "$B/mission.log"
+grep 'MissionCheck passed' "$B/mission.log"
+"$UNITY" -batchmode -projectPath "$B" -executeMethod LandscapeCheck.Trench812 -logFile "$B/editor.log"
+grep '^812 passed' "$B/editor.log"
+"$UNITY" -batchmode -quit -projectPath "$B" -executeMethod MacPlaytest.Run -logFile "$B/build.log"
+grep 'MacPlaytest built' "$B/build.log"
+APP="$B/Builds/Grimbel.app"
+EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")
+GAME="$APP/Contents/MacOS/$EXE"
+"$GAME" -checkLastGap -screen-fullscreen 0 -screen-width 1440 -screen-height 900 -logFile "$B/play.log"
+grep 'PlaytestCheck passed' "$B/play.log"
+"$GAME" -trench812 "$B" -screen-fullscreen 0 -screen-width 1440 -screen-height 900 -logFile "$B/player.log"
+grep '^812 passed' "$B/player.log"
+python3 Tests/Trench/summarize.py "$B/editor.log" "$B/player.log"
+```
+
+Der Player braucht den absoluten Pfad der Testkopie für Karten, Bilder
+und Spielstand. Die unvollständige Kopie muss vor der Simulation scheitern.
+Bei anderen Fehlern die erste Ausnahme im betreffenden Log prüfen.
+Die .NET-Tests für beide Wellen stehen im Haupt-README.
+
+### Was geprüft wird
+
+* Import und Laden prüfen vor dem Aufbau das gesamte Volumen auf
+  durchgehend gefüllte binäre Säulen mit Höhe 1 bis 34. Bei Hohlräumen,
+  Überhängen oder ungeeigneter Höhe bricht der Test vor der Buchung ab.
+  Beide Aufbaupfade teilen dieses Höhenmodell. Einziger Schreiber ist
+  die Testsimulation mit absoluten Zielhöhen 29 und 34.
+* Für jeden Versuch entstehen eigene Kopien des eingelesenen Starts.
+  Vier Goblinabschlüsse buchen je 27 Zellen. Nach dem zweiten wird
+  gespeichert, geladen und die letzte Bestätigung wiederholt. Jeder
+  übernommene Stand wird mit einem vollständigen Aufbau verglichen.
+  Die Referenz verwendet denselben Mesher, für Zwischenstände ein
+  unabhängiges Vollraster, für das Ende den Export `edited`.
+* Die lokale Variante übernimmt nur tatsächlich bestätigte Änderungen.
+  Sie berücksichtigt drei Abtastpunkte in jede Richtung einschließlich
+  der Diagonalen. Der Hintergrund liest eine private Höhenkopie.
+  Netz, Kollision und Wegkosten wechseln zusammen auf dem Hauptthread.
+  Schnelle Folgeaufträge werden ohne Wartezeit gebucht. Der erste
+  überholte Aufbau rechnet zu Ende, nur die vereinigte Änderung wird
+  übernommen. Laden und Abbruch verwerfen die alte Berechnung und
+  stellen den bestätigten Stand mit 54 entfernten Zellen vollständig her.
+  T2 prüft vier Eckkacheln auf frischem Boden.
+* Für die spätere Sichtprüfung im veröffentlichten Teststand unter
+  `artifacts/770` die Bilder mit Präfix `812-OSXPlayer-` vergleichen.
+  In `start` und `pan` bleibt der Boden eben. In `half`, `reload` und
+  `cancel` endet der Graben an derselben Stelle in der Mitte. In `final`
+  ist er doppelt so lang und überquert die Naht ohne Stufe oder Riss.
+
+### Messgrenzen
+
+Runde 0 wärmt beide Varianten auf und erzeugt die Bilder. Danach folgen
+zehn Paare in wechselnder Reihenfolge. Jede Zeile `812 row` enthält einen
+abgeschlossenen Abschnitt. `block` ist der längste zusammenhängende
+Hauptthreadabschnitt, `main` die Summe aktiver Abschnitte. `latency` reicht
+vom Bestätigen einschließlich Planung und Buchung bis zur gemeinsamen
+Übernahme in Millisekunden. Vollvergleiche, Initialisierung, Speichern,
+Laden, Bilder und die gesonderten Fehlerfälle liegen außerhalb der Messung.
+Die Teilzeiten können sich überlappen. Das Skript meldet je Abschnitt
+Median, p95 und Maximum. Bei zehn Werten fällt p95 nach der aufgerundeten
+Rangmethode mit dem Maximum zusammen.
+
+`gridBytes` schätzt den Rasterbedarf. `meshBytes` erfasst die aktiven
+Unity-Netze, bei fehlendem Zähler erscheint `n/a`. `snapshotBytes` zählt
+nur die kopierten Höhenbytes. `peakRSS` ist der bisherige Spitzenwert
+des Gesamtprozesses einschließlich Referenzen und beider Varianten.
+Der Test misst weder Bildrate noch die Kosten einer V5-Spielintegration.
