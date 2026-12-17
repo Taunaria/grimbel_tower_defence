@@ -100,6 +100,29 @@ public static partial class LandscapeCheck
         }
     }
 
+    static IEnumerable<Edit> Trench(byte[,] heights)
+    {
+        for(int x=8;x<=55;x++) yield return new Edit(x,8,heights[x,8]-3);
+        for(int z=9;z<=40;z++) yield return new Edit(55,z,heights[55,z]-3);
+    }
+
+    // Independent dense path. No stage, dirty regions or loading policy.
+    static (int removed,int added) ApplyDense(Grid dense,Edit[] edits)
+    {
+        int removed=0,added=0;
+        foreach(var e in edits)
+        for(int z=3*e.Z;z<3*e.Z+3;z++)
+        for(int x=3*e.X;x<3*e.X+3;x++)
+        for(int y=0;y<Height;y++)
+        {
+            byte value=(byte)(y<e.Top?1:0);
+            if(value==dense[x,y,z]) continue;
+            if(value==0) removed++; else added++;
+            dense[x,y,z]=value;
+        }
+        return (removed,added);
+    }
+
     sealed class Site
     {
         public readonly Grid Ground;
@@ -109,7 +132,7 @@ public static partial class LandscapeCheck
 
         // All views and publication run on the editor thread. No callback or
         // rendering occurs between the last revision check and publication.
-        public void Commit(string name,Edit[] edits,Action beforeCheck=null)
+        public HashSet<(int x,int z)> Commit(string name,Edit[] edits,Action beforeCheck=null)
         {
             var time=Clock.StartNew();
             var versions=new Dictionary<Key,WorldRevision>();
@@ -163,6 +186,7 @@ public static partial class LandscapeCheck
             Removed+=removed; Added+=added; Steps++;
             time.Stop();
             Debug.Log(FormattableString.Invariant($"770 {name} planMs={planning:F3} commitMs={time.Elapsed.TotalMilliseconds:F3} stagedTiles={versions.Count} snapshotCalls={2*versions.Count} stagedBytes={stageBytes} removed={removed} added={added} processPeak={System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64}"));
+            return changes.Select(c=>(c.pos.x+Half,c.pos.z+Half)).ToHashSet();
         }
     }
 

@@ -13,7 +13,7 @@ public static partial class LandscapeCheck
 {
     // Mesher input uses absolute sample coordinates in the view. GTD owns
     // path costs. Camera, physics and frame callbacks have no write path.
-    sealed class Surface : IResolvedField, IDisposable
+    sealed partial class Surface : IResolvedField, IDisposable
     {
         readonly Dictionary<Key,MeshCollider> parts=new();
         readonly int[] tops=new int[64*64];
@@ -23,7 +23,7 @@ public static partial class LandscapeCheck
         readonly Texture2D marks;
         // Only this test profile is a solid column below a single surface.
         // Store the upper edge once per sample for repeated gradient queries.
-        readonly byte[,] columns=new byte[Side,Side];
+        byte[,] columns=new byte[Side,Side];
         Site site;
         public int[] Costs => (int[])costs.Clone();
 
@@ -68,15 +68,48 @@ public static partial class LandscapeCheck
             return 24+rise+(dest<31?18:0);
         }
 
-        public double Refresh(Site next,bool all=false,bool buildingChanged=false)
+        const int Halo=3;
+
+        static SurfacePart BuildPart(Key key,IResolvedField field,byte[,] columns,bool gate)
         {
+            int x=(key.Item1+2)*Tile, z=(key.Item2+2)*Tile;
+            // Include the neighbouring columns along both axes. The gate
+            // reaches Y=40. The map bottom is deliberately open.
+            int low=34,high=0;
+            for(int j=Math.Max(0,z-Halo);j<Math.Min(Side,z+Tile+Halo);j++)
+            for(int i=Math.Max(0,x-Halo);i<Math.Min(Side,x+Tile+Halo);i++)
+            {
+                low=Math.Min(low,columns[i,j]);
+                high=Math.Max(high,columns[i,j]);
+            }
+            if(gate && x<=98 && x+Tile>=93 && z<=95 && z+Tile>=93)
+                high=41;
+            var part=new HybridMesher(field).BuildRegion(new Vector3Int(x,low-1,z),
+                new Vector3Int(Tile,high-low+1,Tile))[0];
+            for(int i=0;i<part.Vertices.Count;i++)
+            {
+                Vector3 p=part.Vertices[i], n=part.Normals[i];
+                part.Colors[i]=part.Sources[i/3]==null?Color.black:Color.red;
+                part.Vertices[i]=new Vector3((p.x+.5f)/3,(p.y+.5f)/4,(p.z+.5f)/3);
+                part.Normals[i]=new Vector3(n.x*3,n.y*4,n.z*3).normalized;
+            }
+            return part;
+        }
+
+        public double Refresh(Site next,bool all=false,bool buildingChanged=false,Metrics stats=null)
+        {
+            stats ??= new Metrics();
+            var phase=Clock.StartNew();
             site=next;
             var dirty=new HashSet<Key>(site.Ground.TakeInvalidated());
+            stats.raw+=dirty.Count;
             if(buildingChanged) { dirty.Add((-1,-1)); dirty.Add((0,-1)); }
             // HybridMesher needs a three-sample halo. Conservatively include
             // every adjacent tile, including diagonals, in a single batch.
             var changed=Keys.Where(k=>all || dirty.Any(d=>
                 Math.Abs(d.Item1-k.Item1)<=1 && Math.Abs(d.Item2-k.Item2)<=1)).ToArray();
+            stats.select+=phase.Elapsed.TotalMilliseconds;
+            stats.tiles+=changed.Length;
             var timer=Clock.StartNew();
             // Populate the entire dirty set before sampling across any seam.
             foreach(var (tx,tz) in changed)
@@ -87,33 +120,20 @@ public static partial class LandscapeCheck
                 while(top>0 && site.Ground[x,top-1,z]==0) top--;
                 columns[x,z]=(byte)top;
             }
+            stats.field+=timer.Elapsed.TotalMilliseconds;
             var meshTimer=new Clock();
             foreach(var key in changed)
             {
                 meshTimer.Start();
-                int x=(key.Item1+2)*Tile, z=(key.Item2+2)*Tile;
-                // Include the neighbouring columns along both axes. The gate
-                // reaches Y=40. The map bottom is deliberately open.
-                int low=34,high=0;
-                for(int j=Math.Max(0,z-3);j<Math.Min(Side,z+Tile+3);j++)
-                for(int i=Math.Max(0,x-3);i<Math.Min(Side,x+Tile+3);i++)
-                {
-                    low=Math.Min(low,columns[i,j]);
-                    high=Math.Max(high,columns[i,j]);
-                }
-                if(site.Master.Instances.Count>0 && x<=98 && x+Tile>=93 && z<=95 && z+Tile>=93)
-                    high=41;
-                var part=new HybridMesher(this).BuildRegion(new Vector3Int(x,low-1,z),
-                    new Vector3Int(Tile,high-low+1,Tile))[0];
-                for(int i=0;i<part.Vertices.Count;i++)
-                {
-                    Vector3 p=part.Vertices[i], n=part.Normals[i];
-                    part.Colors[i]=part.Sources[i/3]==null?Color.black:Color.red;
-                    part.Vertices[i]=new Vector3((p.x+.5f)/3,(p.y+.5f)/4,(p.z+.5f)/3);
-                    part.Normals[i]=new Vector3(n.x*3,n.y*4,n.z*3).normalized;
-                }
+                phase.Restart();
+                var part=BuildPart(key,this,columns,site.Master.Instances.Count>0);
+                stats.mesh+=phase.Elapsed.TotalMilliseconds;
+                stats.triangles+=part.Indices.Count/3;
+                phase.Restart();
                 Mesh mesh=part.ToMesh(key.ToString());
                 meshTimer.Stop();
+                stats.upload+=phase.Elapsed.TotalMilliseconds;
+                phase.Restart();
                 if(!parts.TryGetValue(key,out var col))
                 {
                     var obj=new GameObject(key.ToString());
@@ -125,9 +145,22 @@ public static partial class LandscapeCheck
                 var old=col.sharedMesh;
                 col.sharedMesh=col.GetComponent<MeshFilter>().sharedMesh=mesh;
                 if(old) Object.DestroyImmediate(old);
+                stats.collider+=phase.Elapsed.TotalMilliseconds;
             }
+            phase.Restart();
             Physics.SyncTransforms();
+            stats.collider+=phase.Elapsed.TotalMilliseconds;
             timer.Stop();
+            phase.Restart();
+            UpdatePaths(changed);
+            stats.paths+=phase.Elapsed.TotalMilliseconds;
+            MeshMs=meshTimer.Elapsed.TotalMilliseconds;
+            Rebuilt=changed.Length;
+            return timer.Elapsed.TotalMilliseconds;
+        }
+
+        void UpdatePaths(IEnumerable<Key> changed)
+        {
             foreach(var (tx,tz) in changed)
             for(int z=(tz+2)*16;z<(tz+3)*16;z++)
             for(int x=(tx+2)*16;x<(tx+3)*16;x++) tops[x+64*z]=Top(x,z);
@@ -137,9 +170,6 @@ public static partial class LandscapeCheck
                 costs[4*i]=Cost(i,x-1,z); costs[4*i+1]=Cost(i,x+1,z);
                 costs[4*i+2]=Cost(i,x,z-1); costs[4*i+3]=Cost(i,x,z+1);
             }
-            MeshMs=meshTimer.Elapsed.TotalMilliseconds;
-            Rebuilt=changed.Length;
-            return timer.Elapsed.TotalMilliseconds;
         }
 
         public double MeshMs {get; private set;}

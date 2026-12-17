@@ -1,9 +1,13 @@
 """Create a disposable project on the same volume. Never edit the source project."""
+import argparse
 import json
 from pathlib import Path
 import shutil
 import tempfile
 
+parser = argparse.ArgumentParser()
+parser.add_argument('--benchmark', action='store_true', help='include the 783 driver in the standalone player')
+args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
 out = root / 'artifacts'
 out.mkdir(exist_ok=True)
@@ -18,5 +22,11 @@ if data['dependencies'][package] != '0.2.0-rc.1':
     raise SystemExit('Expected rc.1 as the baseline')
 data['dependencies'][package] = '0.2.0-rc.2'
 manifest.write_text(json.dumps(data, indent=2) + '\n')
-shutil.copytree(Path(__file__).parent / 'Editor', project / 'Assets/Editor/Landscape')
+source = Path(__file__).parent / 'Editor'
+if args.benchmark:
+    # The 770 suite depends on other Editor-only classes. The benchmark shares
+    # its field, fixtures and full reference, with a separate runtime entry.
+    shutil.copytree(source, project / 'Assets/Landscape', ignore=shutil.ignore_patterns('LandscapeCheck.cs'))
+else:
+    shutil.copytree(source, project / 'Assets/Editor/Landscape', ignore=shutil.ignore_patterns('LandscapeBenchmark.cs'))
 print(project)

@@ -9,29 +9,6 @@ using Grid = taunaria.voxelnexus.core.chunk.LandscapeGridChunk<byte>;
 
 public static partial class LandscapeCheck
 {
-    static IEnumerable<Edit> Trench(byte[,] heights)
-    {
-        for(int x=8;x<=55;x++) yield return new Edit(x,8,heights[x,8]-3);
-        for(int z=9;z<=40;z++) yield return new Edit(55,z,heights[55,z]-3);
-    }
-
-    // Independent dense path. No stage, dirty regions or loading policy.
-    static (int removed,int added) ApplyDense(Grid dense,Edit[] edits)
-    {
-        int removed=0,added=0;
-        foreach(var e in edits)
-        for(int z=3*e.Z;z<3*e.Z+3;z++)
-        for(int x=3*e.X;x<3*e.X+3;x++)
-        for(int y=0;y<Height;y++)
-        {
-            byte value=(byte)(y<e.Top?1:0);
-            if(value==dense[x,y,z]) continue;
-            if(value==0) removed++; else added++;
-            dense[x,y,z]=value;
-        }
-        return (removed,added);
-    }
-
     // Batch entry point. Reload SampleScene between independent checks.
     public static void Suite()
     {
