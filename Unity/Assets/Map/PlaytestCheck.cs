@@ -152,13 +152,7 @@ namespace Grimbel.Map
             Capture("Pressed");
             view.Hud.TestPointer=null;
             yield return rendered;
-            Click(256,65);
-            yield return rendered;
-            Capture("Help");
-            Require(view.Hud.Modal && view.HandleHud(Vector3.zero,true),"book click-through");
-            Click(610,Screen.height/(2*Mathf.Min(Screen.width/1220f,Screen.height/720f))-88);
-            yield return rendered;
-            Require(!view.Hud.Modal && initial==JsonUtility.ToJson(view.Game.Capture()),"book close");
+            yield return CheckFieldBook(initial);
             void Key(KeyCode key,KeyCode modifier=KeyCode.None) =>
                 view.Hud.ReadKeys(k=>k==key,k=>k==modifier);
             Key(KeyCode.Tab);
@@ -207,6 +201,12 @@ namespace Grimbel.Map
                 {
                     Click(wall ? 480 : 575, 72);
                     yield return rendered;
+                    view.Hud.BookKey(KeyCode.F1);
+                    yield return rendered;
+                    Click(810,41);
+                    Require(view.Game.Capture().Pending.Length==0,"confirm through book");
+                    view.Hud.BookKey(KeyCode.Escape);
+                    yield return rendered;
                     Click(810, 41);
                     yield return rendered;
                     Require(view.Game.Step == 0 && view.Game.Capture().Pending.Single().Work.Kind == kind, "plan");
@@ -244,7 +244,18 @@ namespace Grimbel.Map
                             Click(1100,72);
                         }
                         if (tick>=212 && tick<216) CheckToggle();
-                        if (tick == 470) Capture(kind + "-Wave");
+                        if (tick == 470)
+                        {
+                            Capture(kind + "-Wave");
+                            view.Hud.BookKey(KeyCode.F1);
+                        }
+                        if (tick == 471) view.Hud.BookKey(KeyCode.RightArrow);
+                        if (tick == 475)
+                        {
+                            view.Hud.CheckBook(2,Mathf.Min(Screen.width/1220f,Screen.height/720f)<.95f ? 0 : 1);
+                            view.Hud.BookKey(KeyCode.LeftArrow);
+                            view.Hud.BookKey(KeyCode.Escape);
+                        }
                     }
                     bool closed = wall && finish > 0;
                     Require(mission.NextCell(fork, AttackerKind.Walker) == (closed ? fork - Width : fork + 1)
@@ -318,6 +329,12 @@ namespace Grimbel.Map
                 float scale=Mathf.Min(Screen.width/1220f,Screen.height/720f);
                 Require(land.Ground.HandleHud(new Vector3(Screen.width/2f+(x-610)*scale,y*scale),true),"ground control");
             }
+            GroundClick(256,65);
+            yield return rendered;
+            land.Ground.Hud.CheckBook(1,0);
+            Capture("GroundBook");
+            land.Ground.Hud.BookKey(KeyCode.Escape);
+            yield return rendered;
             GroundClick(902,88);
             yield return rendered;
             Capture("Brushes");

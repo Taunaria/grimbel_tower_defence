@@ -15,6 +15,9 @@ namespace Grimbel.Map
         readonly GapView land;
         readonly MissionModels models=new();
         readonly MissionHud hud;
+#if GRIMBEL_PLAYTEST
+        internal MissionHud Hud => hud;
+#endif
         readonly string savePath=Path.Combine(Application.persistentDataPath,"last-gap-ground-1.json");
         internal readonly GroundSurface Surface;
         internal GroundSession Session { get; private set; }

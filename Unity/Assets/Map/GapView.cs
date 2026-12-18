@@ -215,7 +215,7 @@ namespace Grimbel.Map
             }
             if (Ground!=null) { Ground.Update(); return; }
 #endif
-            if (comparison && Input.GetKeyDown(KeyCode.F2) && Pilot == null && kit == null)
+            if (comparison && Mission?.Hud.Modal!=true && Input.GetKeyDown(KeyCode.F2) && Pilot == null && kit == null)
             {
                 if (Mission == null) StartMission();
                 else

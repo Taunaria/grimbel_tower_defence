@@ -301,6 +301,35 @@ namespace Grimbel.Map
             yield return rendered;
             Require(view.Hud.Diagnostic==host,"diagnostic crossed connection");
             if (host) view.Hud.ToggleDiagnostic();
+            yield return rendered;
+            string initial=Fingerprint();
+            var hud=view.Hud;
+            bool visitor=session.Visit && !host;
+            if (visitor)
+            {
+                float scale=Mathf.Min(Screen.width/1220f,Screen.height/720f);
+                view.HandleHud(new Vector3(Screen.width/2f+570*scale,Screen.height-30*scale),true);
+                yield return rendered;
+                view.HandleHud(new Vector3(Screen.width/2f+120*scale,Screen.height/2f+54*scale),true);
+            }
+            else hud.BookKey(KeyCode.F1);
+            yield return rendered;
+            hud.CheckBook(session.Visit ? 1 : 2,0,visitor);
+            if (session.ThawStep>0)
+            {
+                hud.BookKey(KeyCode.RightArrow);
+                yield return rendered;
+                hud.CheckBook(2,1);
+            }
+            Require(view.HandleHud(Vector3.zero,true) && Fingerprint()==initial,"book changed game");
+            yield return Evidence("book",initial);
+            hud.BookKey(KeyCode.Escape);
+            yield return rendered;
+            Require(hud.HasBookFocus && hud.Modal==visitor,"book return");
+            if (visitor) hud.BookKey(KeyCode.Escape);
+            yield return rendered;
+            Require(!hud.Modal,"book menu");
+            Debug.Log($"Field book passed {role} {Screen.width}x{Screen.height}");
             if (session.Visit)
             {
                 yield return VisitCheck();

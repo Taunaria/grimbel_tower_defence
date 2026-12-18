@@ -69,8 +69,10 @@ namespace Grimbel.Map
             Paint(Art.Werkbank,left,dock,1220,128);
             DrawBuilder();
             Paint(Art.Pilze,left,dock+81,61,46);
+            if (bookFocus && !Modal) FocusFrame(new Rect(left+157,dock+2,166,125));
             Paint(Art.Feldbuch,left+157,dock+2,166,125);
             Label(left+233,dock+39,75,"Feldbuch",15,Ink,true,true);
+            Label(left+233,dock+61,75,"F1",14,Ink,true,true);
             buttons.Add((new Rect(left+157,dock+2,166,125),OpenBook));
         }
 
@@ -207,6 +209,7 @@ namespace Grimbel.Map
             var board=view.Board;
             bool home=game.IsHome,guest=coop is { Host:false };
             Header(game,board,grid,toggle,home ? "Heimatdorf" : "Die letzte Lücke");
+            BookContext(home ? BookMode.Home : BookMode.Classic,coop,board.Initial);
             Connection(coop,home,view.SaveOrLoad);
             if (home)
             {
@@ -214,7 +217,10 @@ namespace Grimbel.Map
                 if (!guest) Button(left+510,10,212,37,"Zur Mission   H",view.SwitchVillage);
                 else
                 {
-                    menuItems+=()=>Option(1,"Feldbuch",OpenBook);
+                    menuItems+=()=>{
+                        if (bookFocus) FocusFrame(new Rect(width/2+2,height/2-77,240,49));
+                        Option(1,"Feldbuch   F1",()=>OpenBook(true));
+                    };
                     Sign(left+365,dock+48,490,50);
                     Label(left+379,dock+60,462,"Q / E drehen     ·     Mausrad zoomen",18,Paper,true,true);
                     Overlay(game,true);
@@ -266,6 +272,7 @@ namespace Grimbel.Map
             Action next,long last,Action toggle,bool grid,Action<bool> saveOrLoad)
         {
             Header(game,board,grid,toggle,"Wetterprobe");
+            BookContext(BookMode.Weather,coop,board.Initial);
             Connection(coop,false,saveOrLoad);
             Bench();
             bool ice=game.Construction.CrossingState==Crossing.Ice;

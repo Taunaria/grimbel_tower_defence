@@ -26,6 +26,7 @@ namespace Grimbel.Map
             var bill=view.Bill;
             var live=game.Construction;
             Header(game,board,view.Grid,view.ToggleGrid,"Die letzte Lücke");
+            BookContext(BookMode.Ground,null,board.Initial);
             keys.Refresh(game,board,"Solo");
             menuItems+=()=>{
                 Option(2,"Sichern   F5",()=>view.SaveFile(true));

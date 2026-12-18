@@ -21,6 +21,7 @@ namespace Grimbel.Map
 
         public void ReadKeys(Func<KeyCode,bool> down=null,Func<KeyCode,bool> heldKey=null)
         {
+            if (Modal) return;
             keys.Read(n=>{
                 if (n>shortcuts.Length || shortcuts[n-1]==null) return;
                 keyboardSlot=n;
@@ -181,7 +182,7 @@ namespace Grimbel.Map
         public bool Input(Vector3 mouse, bool pressed)
         {
             held=UnityEngine.Input.GetMouseButton(0);
-            if (pressed) keyboardSlot=0;
+            if (pressed) { keyboardSlot=0; bookFocus=false; }
             var previous=cursor;
             cursor=new Vector2(mouse.x/scale,height-mouse.y/scale);
 #if GRIMBEL_PLAYTEST
@@ -207,6 +208,7 @@ namespace Grimbel.Map
         public void Reset()
         {
             Dismiss();
+            bookFocus=false;
             ResetMotion();
             ForgetReactions();
             keyboardSlot=0;
@@ -225,7 +227,26 @@ namespace Grimbel.Map
         {
             down ??= UnityEngine.Input.GetKeyDown;
             if (down(KeyCode.F3)) ToggleDiagnostic();
-            if (!Modal) return false;
+            if (book)
+            {
+                ReadBook(down);
+                return true;
+            }
+            if (!Modal && (down(KeyCode.F1) || bookFocus && down(KeyCode.Return)))
+            {
+                OpenBook();
+                return true;
+            }
+            if (menu && bookFocus && down(KeyCode.Return))
+            {
+                OpenBook();
+                return true;
+            }
+            if (!Modal)
+            {
+                if (UnityEngine.Input.anyKeyDown) bookFocus=false;
+                return false;
+            }
             if (down(KeyCode.Escape)) Dismiss();
             return true;
         }
@@ -268,6 +289,11 @@ namespace Grimbel.Map
             // Hide underlying type as the canvas pools all text above the pictures.
             for (int i=0;i<texts;i++) labels[i].enabled=false;
             Box(0,0,width,height,new Color(0,0,0,.62f));
+            if (book)
+            {
+                DrawBook();
+                return;
+            }
             float x=width/2-270,y=height/2-120;
             Panel(x,y,540,240);
             if (menu || more)
@@ -277,19 +303,6 @@ namespace Grimbel.Map
                 else menuItems?.Invoke();
                 if (menu) Option(6,Speech ? "Sprüche ausschalten" : "Sprüche einschalten",ToggleSpeech);
                 Button(menu ? x+275 : x+155,y+185,230,41,"Zurück   Esc",Dismiss);
-            }
-            else if (book)
-            {
-                TurnPage();
-                Label(x+24,y+12,490,"Feldbuch   ·   Die letzte Lücke",23,Gold,true);
-                Label(x+24,y+56,490,"Den Kessel zwei Wellen lang schützen.",18,Paper,true);
-                Label(x+24,y+90,490,"Q/E drehen   ·   Mausrad zoomen   ·   G Raster",16,Soft);
-                if (!visitor)
-                {
-                    Label(x+24,y+120,490,"Werkzeug wählen, Ziel prüfen und Bau bestätigen.",16,Soft);
-                    Label(x+24,y+148,490,"Tab blättert · Strg + Ziffer belegt · Alt + Ziffer wählt",16,Soft);
-                }
-                Button(x+155,y+190,230,36,"Zurück   Esc",Dismiss);
             }
             else
             {
@@ -398,6 +411,7 @@ namespace Grimbel.Map
             if (!canvas) return;
             canvas.gameObject.SetActive(false);
             Application.focusChanged-=FocusChanged;
+            foreach (var picture in pictures.Values) if (picture) GapView.Release(picture);
             foreach (var pose in poses) if (pose) GapView.Release(pose);
             foreach (var sprite in sprites) GapView.Release(sprite);
             if (Application.isPlaying) UnityEngine.Object.Destroy(canvas.gameObject);

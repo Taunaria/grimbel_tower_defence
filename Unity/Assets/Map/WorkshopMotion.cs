@@ -83,13 +83,6 @@ namespace Grimbel.Map
             PlayerPrefs.Save();
         }
 
-        void OpenBook()
-        {
-            book=true;
-            openedAt=Now;
-            pressedSlot=-1;
-        }
-
         void TurnPage()
         {
             float t=(float)(Now-openedAt)/.32f;
