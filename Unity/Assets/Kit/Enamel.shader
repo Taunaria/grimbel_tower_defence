@@ -10,7 +10,7 @@ Shader "Grimbel/Enamel"
             #pragma vertex vert
             #pragma fragment frag
             #include_with_pragmas "Assets/Map/BoardLight.hlsl"
-            float _Bend;
+            float _Bend, _Release;
             struct View
             {
                 float4 clip : SV_POSITION;
@@ -21,6 +21,18 @@ Shader "Grimbel/Enamel"
             View vert(float3 p : POSITION, float3 n : NORMAL, half4 paint : COLOR)
             {
                 View o;
+                // Ballista FBX: +Y points back along the stock. The ivory
+                // string runs from the brass tips to the centre of the rail.
+                if (_Release > 0)
+                {
+                    // Undo the FBX child's scale to use the kit coordinates
+                    // from Tools/GrimbelSet/models.py (nock at 0, .64, .59).
+                    float3 kit = p * 100;
+                    float tip = smoothstep(.27, 1.21, abs(kit.x));
+                    bool nock = all(abs(kit - float3(0,.64,.59)) < .023);
+                    p.y -= .01 * _Release * (.24 * tip + (nock ? .72 : 0));
+                    p.x *= 1 + .09 * tip * _Release;
+                }
                 o.world = TransformObjectToWorld(p);
                 // Only the two village trees set _Bend. Roots and low branches stay fixed.
                 float height = o.world.y - TransformObjectToWorld(float3(0,0,0)).y;

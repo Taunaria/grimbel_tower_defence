@@ -268,7 +268,8 @@ namespace Grimbel.Map
 
         public void Advance(TimeSpan elapsed)
         {
-            if (Game.Paused || Game.Mission?.Finished == true) return;
+            if (Game.Paused) return;
+            if (Game.Mission?.Finished==true) { models.FinishEffects(elapsed); return; }
             if (Coop is { Host: false })
             {
                 // A guest may interpolate up to the latest host position, never past it.

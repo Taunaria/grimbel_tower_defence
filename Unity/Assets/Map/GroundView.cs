@@ -191,7 +191,8 @@ namespace Grimbel.Map
         public void Toggle() { if(Game.Mission.Finished) AskRestart(); else Game.Paused=!Game.Paused; }
         public void Advance(TimeSpan span)
         {
-            if(Game.Paused || Game.Mission.Finished) return;
+            if (Game.Paused) return;
+            if (Game.Mission?.Finished==true) { models.FinishEffects(span); return; }
             elapsed+=span.Ticks;
             var step=SimulationTime.StepDuration;
             while(elapsed>=step.Ticks && !Game.Mission.Finished)

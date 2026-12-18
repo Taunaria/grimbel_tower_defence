@@ -18,6 +18,9 @@ namespace Grimbel.Map
         public GameObject Upgrade { get; }
         public int ShotTarget { get; private set; } = -1;
         public Vector3 Target => enemies[ShotTarget].Position;
+        readonly MissionEffects effects;
+        ConstructionSnapshot prior;
+        float tail;
         private long lastShot, lastStep = -1;
         private readonly float wallHeight;
         private readonly Renderer oakWest, oakEast;
@@ -33,6 +36,7 @@ namespace Grimbel.Map
             Upgrade.transform.SetParent(tower.transform.Find("Upgrade"),false);
             Upgrade.transform.localPosition = Vector3.zero;
             Upgrade.transform.localScale = Vector3.one;
+            effects=new MissionEffects(root.transform,Upgrade.transform);
             Place("Workshop",Construction.Home,205,.74f).transform.position += Vector3.forward*1.35f;
             var kettle=Place("Cauldron",Goal,150);
             foam=BubbleMesh();
@@ -136,6 +140,9 @@ namespace Grimbel.Map
             bubble.gameObject.SetActive(false);
             ShotTarget=-1;
             lastStep=-1;
+            prior=null;
+            tail=0;
+            effects.Reset();
             foreach (var actor in workers) actor.Reset();
             foreach (var actor in enemies) actor.Reset();
             foreach (var item in sites.Values) Release(item);
@@ -168,7 +175,28 @@ namespace Grimbel.Map
         public void Pose(ConstructionSnapshot board, GameSimulation game, LastGap map, int shot)
         {
             if (lastStep==game.Step) return;
+            // The first pose after loading is a snapshot, not an event.
+            bool continuous=lastStep>=0 && game.Step==lastStep+1;
             lastStep=game.Step;
+            if (!continuous)
+            {
+                effects.Reset();
+                shot=-1;
+            }
+            else
+            {
+                for (int i=0;i<board.Sections.Length;i++)
+                {
+                    var job=board.Sections[i];
+                    if (job.State!=WorkState.Done || i<prior.Sections.Length && prior.Sections[i].State==WorkState.Done)
+                        continue;
+                    if (job.Order.Kind==WorkKind.Wall)
+                        effects.Emit(MissionEffects.Kind.Board,lastStep,Point(job.Order.Cell,map)+Vector3.up*wallHeight);
+                    else if (job.Order.Kind==WorkKind.TowerUpgrade)
+                        effects.Emit(MissionEffects.Kind.Board,lastStep,Upgrade.transform.parent.position);
+                }
+            }
+            prior=board;
             var live=game.Construction;
             bool flooded=live.CrossingState!=Crossing.Dry;
             Vector3 Surface(int cell) => Point(cell, flooded && cell==Gap ? null : map);
@@ -204,6 +232,7 @@ namespace Grimbel.Map
                     board.Sections[actor.Section].State==WorkState.Done;
                 actor.Assign(w.Section,done,game.Step);
                 actor.Move(pos,facing,action,progress,ice:flooded && (w.Cell==Gap || w.NextCell==Gap));
+                if (continuous) actor.Contact(lastStep,effects);
             }
 
             if (shot>=0) { ShotTarget=shot; lastShot=game.Step; }
@@ -236,9 +265,16 @@ namespace Grimbel.Map
                 actor.Move(pos,facing,Motion.Walk,progress,height*wallHeight,
                     flooded && (a.Cell==Gap || a.NextCell==Gap),
                     a.Cell==Goal ? 1 : a.NextCell==Goal ? progress : 0);
+                if (continuous && a.Struck && actor.Approaching)
+                    effects.Emit(MissionEffects.Kind.Strike,lastStep,Surface(Goal)+Vector3.up+.32f*(i==0 ? Vector3.back : Vector3.forward));
                 actor.Striking=a.Struck;
                 actor.Approaching=a.Active && a.Cell==Goal;
-                if (shot==i) actor.Hit(game.Step);
+                if (shot==i)
+                {
+                    actor.Hit(game.Step);
+                    actor.Render(lastStep,0);
+                    effects.Emit(MissionEffects.Kind.Bolt,lastStep,actor.Position+Vector3.up*.6f);
+                }
             }
         }
 
@@ -247,6 +283,15 @@ namespace Grimbel.Map
             if (lastStep<0) return;
             foreach (var actor in workers) actor.Render(lastStep,fraction);
             foreach (var actor in enemies) actor.Render(lastStep,fraction);
+            effects.Render(lastStep,fraction+tail);
+        }
+
+        // Let the final hit expire after the game clock has stopped.
+        internal void FinishEffects(TimeSpan elapsed)
+        {
+            if (tail>=4) return;
+            tail=Mathf.Min(4,tail+(float)(elapsed.TotalSeconds/SimulationTime.StepDuration.TotalSeconds));
+            effects.Render(lastStep,1+tail);
         }
 
         private static void Release(GameObject obj)
@@ -259,6 +304,7 @@ namespace Grimbel.Map
 
         public void Dispose()
         {
+            effects.Dispose();
             Release(root);
             if (Application.isPlaying) Object.Destroy(foam);
             else Object.DestroyImmediate(foam);

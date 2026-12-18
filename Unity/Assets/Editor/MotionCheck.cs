@@ -26,6 +26,8 @@ public static class MotionCheck
         land.Open();
         land.StartMission();
         var view=land.Mission;
+        var effects=GameObject.Find("Bau und Treffer").GetComponent<MeshRenderer>();
+        var mesh=effects.GetComponent<MeshFilter>().sharedMesh;
         var scenery=GameObject.Find("Fichten und Tümpel").GetComponent<Renderer>().sharedMaterial;
         var bubble=GameObject.Find("Die letzte Lücke").transform.Find("Cauldron/Kesselblase");
         var trees=Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
@@ -111,15 +113,26 @@ public static class MotionCheck
         var hammer=workers.OrderBy(Height).First();
         var point=hammer.hammer.transform.TransformPoint(Vector3.up*.36f);
         Require(point.x<MissionModels.Point(Gap).x+.5f,"missed hammer contact");
+        Require(effects.enabled && mesh.vertexCount==32 && Vector3.Distance(mesh.bounds.center,point)<.2f,
+            "four chips at hammer");
+        var frozenChips=mesh.vertices;
+        view.Game.Paused=true;
+        Tick(20);
+        view.Models.Pose(view.Board,view.Game,land.Map,-1);
+        view.Models.Render(0);
+        Require(frozenChips.SequenceEqual(mesh.vertices),"pause or repeated contact");
+        view.Begin();
         var saved=view.Game.Capture();
         var grip=hand.position;
         view.Models.Reset();
         var copy=GameSimulation.Restore(saved,view.Game.RuleVersion);
         view.Models.Pose(copy.Construction.Capture(),copy,land.Map,-1);
         view.Models.Render(0);
+        Require(!effects.enabled,"load replayed contact");
         Require(Vector3.Distance(grip,hand.position)<.001f,"load lost work cycle");
         view.Change(WorkAction.Cancel);
         Tick(1);
+        Require(!effects.enabled,"cancel emitted chips");
         Require(workers.All(w=>!w.hammer.activeSelf),"cancel");
         view.Place(WorkKind.Trench,Gap);
         Tick(2);
@@ -128,15 +141,20 @@ public static class MotionCheck
         float depth=workers.Min(w=>w.shovel.transform.TransformPoint(Vector3.up*.64f).y-w.transform.position.y);
         Debug.Log($"MotionCheck dig contact {depth:F3}");
         Require(depth<0 && depth>-.24f,"shovel contact");
+        Require(effects.enabled && mesh.vertexCount==32,"earth");
         view.Restart();
+        Require(!effects.enabled,"restart retained earth");
         view.Place(WorkKind.Wall,Gap);
         view.Begin();
         Tick(326);
+        Require(effects.enabled && mesh.bounds.max.y>view.Models.Gate.GetComponentInChildren<Renderer>().bounds.max.y,
+            "last board");
         var arm=Bone(a,"RightArm");
         var idle=arm.localRotation;
         Tick(3);
         Require(Quaternion.Angle(idle,arm.localRotation)>40,"completion");
         Tick(10);
+        Require(!effects.enabled,"lingering dust");
         Require(Quaternion.Angle(idle,arm.localRotation)<12,"repeating celebration");
         Tick(111);
         bool hit=false,over=false,down=false;
@@ -145,6 +163,8 @@ public static class MotionCheck
             Tick(1);
             if (!hit && view.Models.ShotTarget>=0)
             {
+                Require(effects.enabled && mesh.vertexCount==72 &&
+                    mesh.bounds.Contains(view.Models.Target+Vector3.up*.6f),"shot and impact");
                 var target=Actors().Single(w=>w.name=="Walker");
                 var spine=Bone(target,"Spine");
                 var before=spine.localRotation;
@@ -166,6 +186,40 @@ public static class MotionCheck
         Require(attacker.parent.position==MissionModels.Point(Goal) &&
             attacker.position.y-attacker.parent.position.y>.8f,"goal or visible strike");
         Require(hit && over && down && view.Game.Mission.Cauldron==2,"crossing, hit or damage");
-        Debug.Log("MotionCheck passed: anchors, planted foot, pause, stagger, restore, cancel, replacement, completion, climb, hit");
+        Tick(5);
+        Require(!effects.enabled,"last strike still visible");
+        view.Restart();
+        view.Place(WorkKind.TowerUpgrade,Tower);
+        view.Begin();
+        Tick(450);
+        while (!view.Game.Mission.Finished && view.Models.ShotTarget<0) Tick(1);
+        var weapon=view.Models.Upgrade.transform;
+        Require(effects.enabled && weapon.localPosition.magnitude>.2f,"release");
+        var bow=weapon.GetComponentInChildren<MeshRenderer>();
+        var tension=new MaterialPropertyBlock();
+        bow.GetPropertyBlock(tension);
+        var bounds=bow.GetComponent<MeshFilter>().sharedMesh.bounds;
+        Require(Mathf.Abs(bounds.extents.x*100-1.3f)<.03f && tension.GetFloat("_Release")==1,
+            "bow scale or release");
+        Tick(2);
+        bow.GetPropertyBlock(tension);
+        Require(weapon.localPosition.magnitude<.03f && tension.GetFloat("_Release") is >0 and <1,
+            "rebound and draw");
+        while (!view.Game.Mission.Finished) Tick(1);
+        Require(effects.enabled && view.Game.Mission.Cauldron==3,"last bolt");
+        Tick(5);
+        bow.GetPropertyBlock(tension);
+        Require(!effects.enabled && weapon.localPosition==Vector3.zero && tension.GetFloat("_Release")==0,
+            "final recoil");
+
+        // Both surviving attackers reach the goal together in an undefended game.
+        view.Restart();
+        view.Begin();
+        while (!view.Game.Mission.Finished) Tick(1);
+        Require(view.Game.Mission.Cauldron==0 && effects.enabled && mesh.vertexCount==96,
+            "two simultaneous strikes");
+        view.Restart();
+        Require(!effects.enabled && effects.GetComponent<MeshFilter>().sharedMesh==mesh,"pool reuse");
+        Debug.Log("MotionCheck passed: anchors, planted foot, pause, stagger, restore, cancel, replacement, completion, climb, hit, fragments, recoil, two strikes");
     }
 }

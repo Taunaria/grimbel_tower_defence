@@ -109,6 +109,19 @@ namespace Grimbel.Map
 
         // Wind up, accelerate to the bottom of the baked arc, then spend most of
         // the cycle following through and recovering. Contact is at 3/8 of a cycle.
+        int SwingTick(long step) => (int)((step+index*4)%8);
+
+        public void Contact(long step,MissionEffects effects)
+        {
+            if (SwingTick(step)!=3 || action is not (Motion.Hammer or Motion.Dig)) return;
+            // Pose the actual tool even if the frame spans several simulation ticks.
+            Render(step,0);
+            bool dig=action==Motion.Dig;
+            var tip=(dig ? Actor.shovel : Actor.hammer).transform.TransformPoint(Vector3.up*(dig ? .64f : .36f));
+            tip.y=Mathf.Max(tip.y,model.position.y+.06f);
+            effects.Emit(dig ? MissionEffects.Kind.Earth : MissionEffects.Kind.Wood,step,tip);
+        }
+
         static float Swing(float phase)
         {
             if (phase<.2f) return 0;
@@ -143,14 +156,14 @@ namespace Grimbel.Map
             else if (walking)
                 Actor.Sample(action,stride);
             else if (action is Motion.Dig or Motion.Hammer)
-                Actor.Sample(action,Swing(((step+index*4)%8+fraction)/8));
+                Actor.Sample(action,Swing((SwingTick(step)+fraction)/8));
             else
                 Actor.Sample(Motion.Idle,Mathf.Repeat((step%20+fraction)/20+index*.37f,1));
 
             var side=-model.forward;
             if (action is Motion.Hammer or Motion.Dig)
             {
-                float phase=((step+index*4)%8+fraction)/8;
+                float phase=(SwingTick(step)+fraction)/8;
                 float windup=Mathf.Sin(Mathf.PI*Mathf.Clamp01(phase/.32f));
                 float contact=Mathf.Sin(Mathf.PI*Mathf.Clamp01((phase-.25f)/.25f));
                 arm.Rotate(side,24*windup+(action==Motion.Dig ? 18*contact : 0),Space.World);

@@ -371,10 +371,6 @@ namespace Grimbel.Map
                     cell=forecast.NextCell(cell,AttackerKind.Walker);
                 }
             }
-            if (models.ShotTarget>=0)
-                for (int n=0;n<12;n++)
-                    Dot(Vector3.Lerp(MissionModels.Point(Tower)+Vector3.up*2.7f,
-                        models.Target+Vector3.up*.6f,n/12f),Gold,3);
             int target=game.IsHome || tool==WorkKind.Trench ? hover : tool==WorkKind.Wall ? Gap : Tower;
             if (stroke.Count>0) target=stroke[0];
             if (game.Mission?.Finished!=true && target>=0 && (stroke.Count>0 || available(tool,target) || hover==target))
