@@ -22,7 +22,8 @@ Shader "Grimbel/Pilot"
             TEXTURE2D(_Normal);
             TEXTURE2D(_ORM);
             float _Blue, _Timber;
-            float4 _EarPivot, _EarBend, _Smudge;
+            #include "Assets/Map/ModelPosition.hlsl"
+            float4 _Smudge;
             struct Varyings
             {
                 float4 position : SV_POSITION;
@@ -35,15 +36,7 @@ Shader "Grimbel/Pilot"
             Varyings vert(float3 p : POSITION, float3 n : NORMAL, float4 t : TANGENT, float2 uv : TEXCOORD0)
             {
                 Varyings o;
-                o.world = TransformObjectToWorld(p);
-                // The pilot has rigid ears with no separate bones. Only the two
-                // outer tips above the neck follow the nod with a short delay.
-                if (_EarBend.w != 0)
-                {
-                    float3 offset = o.world - _EarPivot.xyz;
-                    float tip = smoothstep(.19,.32,abs(dot(offset,_EarBend.xyz)));
-                    o.world.y -= _EarBend.w * tip * smoothstep(.03,.13,offset.y);
-                }
+                o.world = PilotWorld(p);
                 o.position = TransformWorldToHClip(o.world);
                 o.uv = uv;
                 VertexNormalInputs v = GetVertexNormalInputs(n,t);

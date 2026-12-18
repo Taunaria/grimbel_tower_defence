@@ -195,9 +195,10 @@ namespace Grimbel.Map
                 view.Game.Construction.Free.Equals(new Materials(6, 2)), "initial state");
 
             bool pp3 = Environment.GetCommandLineArgs().Contains("-pp3");
-            if (pp3 || Environment.GetCommandLineArgs().Contains("-pp1"))
+            bool pp2 = Environment.GetCommandLineArgs().Contains("-pp2");
+            if (pp2 || pp3 || Environment.GetCommandLineArgs().Contains("-pp1"))
             {
-                yield return CompareLooks(pp3);
+                yield return CompareLooks(pp3,pp2);
                 Application.Quit(0);
                 yield break;
             }

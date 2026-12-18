@@ -453,11 +453,11 @@ namespace Grimbel.Map
 
         SummerLook look;
 
-        internal void SelectLook(Look preset, Focus focus = Focus.Sharp)
+        internal void SelectLook(Look preset, Focus focus = Focus.Sharp, Contours contours = Contours.Off)
         {
             if (session!=null || (look==null && preset==Look.A)) return;
             look ??= land.CreateLook();
-            look.Select(preset,focus);
+            look.Select(preset,focus,contours,models);
             hud.SeparateUI(preset!=Look.A);
         }
 
@@ -534,9 +534,18 @@ namespace Grimbel.Map
                 return;
             }
             bool focus = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            if (Input.GetKeyDown(KeyCode.F6)) SelectLook(focus ? Look.C : Look.A);
-            if (Input.GetKeyDown(KeyCode.F7)) SelectLook(focus ? Look.C : Look.B,focus ? Focus.Light : Focus.Sharp);
-            if (Input.GetKeyDown(KeyCode.F8)) SelectLook(Look.C,focus ? Focus.Strong : Focus.Sharp);
+            bool outline = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            if (Input.GetKeyDown(KeyCode.F6)) SelectLook(focus || outline ? Look.C : Look.A);
+            if (Input.GetKeyDown(KeyCode.F7))
+            {
+                if (outline) SelectLook(Look.C,contours:Contours.All);
+                else SelectLook(focus ? Look.C : Look.B,focus ? Focus.Light : Focus.Sharp);
+            }
+            if (Input.GetKeyDown(KeyCode.F8))
+            {
+                if (outline) SelectLook(Look.C,contours:Contours.Selective);
+                else SelectLook(Look.C,focus ? Focus.Strong : Focus.Sharp);
+            }
             if (focus && Input.GetKeyDown(KeyCode.F10)) SelectLook(Look.C,Focus.Mask);
             bool modal=hud.ReadOverlay();
             if (Coop != null)

@@ -11,6 +11,8 @@ namespace Grimbel.Map
     public sealed class MissionModels : IDisposable
     {
         private readonly GameObject root = new("Die letzte Lücke");
+        // Register each placed model once, before effects and upgrades are attached.
+        internal readonly Dictionary<GameObject,Renderer[]> Silhouettes = new();
         private readonly Dictionary<int,GameObject> sites = new();
         private readonly MissionActor[] workers = new MissionActor[2], enemies = new MissionActor[2];
         private readonly MaterialPropertyBlock tint = new();
@@ -84,6 +86,7 @@ namespace Grimbel.Map
             model.name=name;
             model.transform.localScale*=scale;
             model.transform.SetPositionAndRotation(Point(cell),Quaternion.Euler(0,yaw,0));
+            Silhouettes.Add(model,model.GetComponentsInChildren<Renderer>(true));
             return model;
         }
 
@@ -372,9 +375,10 @@ namespace Grimbel.Map
             effects.Render(lastStep,1+tail);
         }
 
-        private static void Release(GameObject obj)
+        private void Release(GameObject obj)
         {
             if (!obj) return;
+            Silhouettes.Remove(obj);
             obj.SetActive(false);
             if (Application.isPlaying) Object.Destroy(obj);
             else Object.DestroyImmediate(obj);

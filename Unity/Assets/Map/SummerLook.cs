@@ -19,6 +19,7 @@ namespace Grimbel.Map
         readonly MeshFilter surface, overlay, scenery;
         readonly Material paint;
         DioramaPass diorama;
+        ContourPass outline;
         readonly Material terrain, lines;
         internal Look Current { get; private set; }
 
@@ -67,9 +68,11 @@ namespace Grimbel.Map
             renderer.receiveShadows = false;
         }
 
-        internal void Select(Look look, Focus focus)
+        internal void Select(Look look, Focus focus, Contours contours, MissionModels models)
         {
             Current = look;
+            if (contours != Contours.Off) outline ??= new ContourPass(ink,world,scenery,paint,models);
+            if (outline != null) outline.Mode = contours;
             if (focus != Focus.Sharp) diorama ??= new DioramaPass(ink,scenery,paint);
             if (diorama != null) diorama.Mode = focus;
             bool separate = look != Look.A;
@@ -104,6 +107,7 @@ namespace Grimbel.Map
             if (data && ink) data.cameraStack.Remove(ink);
             if (volume) volume.enabled = false;
             diorama?.Dispose();
+            outline?.Dispose();
             GapView.Release(lines);
             foreach (var component in profile.components) GapView.Release(component);
             if (overlay) GapView.Release(overlay.gameObject);

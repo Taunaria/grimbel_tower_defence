@@ -12,12 +12,16 @@ namespace Grimbel.Map
     {
         readonly Look[] presets = { Look.A, Look.B, Look.C };
 
-        IEnumerator CompareLooks(bool pp3)
+        IEnumerator CompareLooks(bool pp3,bool pp2)
         {
-            string run = pp3 ? "PP3" : "PP1";
+            string run = pp3 ? "PP3" : pp2 ? "PP2" : "PP1";
             void Select(Look preset)
             {
-                if (!pp3) view.SelectLook(preset);
+                if (pp2) view.SelectLook(Look.C,contours:preset switch
+                {
+                    Look.B => Contours.All, Look.C => Contours.Selective, _ => Contours.Off
+                });
+                else if (!pp3) view.SelectLook(preset);
                 else view.SelectLook(Look.C,preset switch
                 {
                     Look.B => Focus.Light, Look.C => Focus.Strong, _ => Focus.Sharp
@@ -138,7 +142,7 @@ namespace Grimbel.Map
                     if (back) Require(original.SequenceEqual(png), motif+" A return");
                     else if (preset==Look.A) original = png;
                     else if (preset==Look.B) graded = png;
-                    else if (motif=="UI") Require(graded.SequenceEqual(png) && (!pp3 || original.SequenceEqual(png)),"UI affected");
+                    else if (motif=="UI") Require(graded.SequenceEqual(png) && (!(pp2 || pp3) || original.SequenceEqual(png)),"UI affected");
                     else
                         Require(!original.SequenceEqual(graded) && !graded.SequenceEqual(png),motif+" missing effect");
                     for (int n=0; n<6; n++) yield return rendered;
@@ -168,13 +172,23 @@ namespace Grimbel.Map
             view.Frame();
             yield return rendered;
             Image("Raster");
-            if (pp3)
+            if (pp2 || pp3)
             {
-                for (int n=0;n<=32;n++)
+                foreach (var mode in pp2 ? presets : new[]{Look.C})
                 {
-                    view.FrameLook(-12+n,1-n/160f);
-                    yield return rendered;
-                    Require(view.Game.Paused && view.Game.Step==0,"PP3 paused orbit");
+                    Select(mode);
+                    for (int n=0;n<=32;n++)
+                    {
+                        view.FrameLook(-12+n,1-n/160f);
+                        // Align SSAO across the three camera sweeps.
+                        if (pp2) for (int j=0;j<6;j++) yield return rendered;
+                        var state = UnityEngine.Random.state;
+                        if (pp2) UnityEngine.Random.InitState(758);
+                        yield return rendered;
+                        if (pp2) UnityEngine.Random.state = state;
+                        Require(view.Game.Paused && view.Game.Step==0,run+" paused orbit");
+                        if (pp2) Image($"Orbit-{n:00}-{mode}");
+                    }
                 }
                 yield return Series("Raster-Zoom",true);
             }

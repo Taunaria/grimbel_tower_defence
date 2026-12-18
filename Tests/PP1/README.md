@@ -124,3 +124,37 @@ Gegners auf. Im isolierten UI-Vergleich müssen A, B und C übereinstimmen.
 Für die Beurteilung von Säumen und fließenden Übergängen im Spiel drehen,
 zoomen und pausieren. Die Tannenkronen sollen innen weicher werden, ohne
 dass die Kanten der Spielfiguren, Warnungen oder Bauhilfen verschwimmen.
+
+## PP2 · Farbige Innenkonturen
+
+Im klassischen Einzelspiel **Option/Alt** halten und F6 (A, PP1-C), F7
+(B, alle Modelle) oder F8 (C, selektiv) drücken. Alle drei Varianten
+deaktivieren die Unschärfe. Der Spielstart bleibt unverändert.
+
+B und C zeichnen nach Farbkorrektur und Bloom eine Maske mit der erhaltenen
+Welttiefe. Nur sichtbare Modellpixel mit abweichenden Nachbarn werden innen
+abgedunkelt. Die lokale lineare RGB-Farbe bleibt zu mindestens 62 Prozent
+erhalten. Bei 720p wirkt ein Pixel, bei 1080p ein zweiter mit halbem Gewicht.
+Körper und Ausrüstung teilen eine Kennung. B umfasst auch die Vegetation
+des Landschaftsmeshs, Laubbäume, Karren und Fels. C beschränkt sich auf
+Figuren, Bauwerke, Baustellen, Balliste und Kessel. Gelände, Wasser und
+kurzlebige Partikel bleiben außen vor. Raster und Oberfläche folgen danach.
+Der Vergleich benötigt wie PP3 ein Zwischenbild ohne MSAA.
+
+Für den automatischen Mac-Vergleich oben ein eigenes OUT anlegen,
+`-pp1` durch `-pp2` ersetzen, die Logzeilen mit PP2 prüfen und beim
+Swift-Aufruf `-pp2` anhängen. Zusätzlich im Repository ausführen
+(Python 3 mit Pillow).
+
+```sh
+python3 Tests/PP1/check_contours.py "$OUT/LastGap"
+```
+
+Der Player nimmt zusätzlich die Drehung mit Raster in Pause bei 33 Posen
+von −12° bis 20° und Zoom 1 bis 0,8 auf. Der Bildtest prüft die isolierte
+Oberfläche, die Rückkehr zu A, unerwartete Aufhellungen und die Anzahl
+abgedunkelter Pixel je Pose. Die Detailtafel zeigt unskalierte Ausschnitte
+von Schritt 470. Für die menschliche Abnahme die Figuren beim Angriff
+beobachten, mit Q/E drehen, mit dem Mausrad zoomen und pausieren. Auf
+Flimmern, Säume und verdeckte Einheiten achten. Raster (G), Werkbank,
+Feldbuch (F1), Warnungen und Texte sollen klar bleiben.
