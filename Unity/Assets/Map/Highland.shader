@@ -6,7 +6,8 @@ Shader "Grimbel/Highland"
         _Cells ("Cells", 2D) = "black" {}
         _Grid ("Grid", Float) = 0
         _Scenery ("Scenery", Float) = 0
-        _Frozen ("Frozen crossing", Float) = 0
+        [HideInInspector] _VillageTime ("Village seconds", Float) = 0
+        _Frozen ("Crossing (0 water, 1 ice, 2 thaw warning)", Float) = 0
         _Pilot ("Pilot lighting", Float) = 0
     }
     SubShader
@@ -22,7 +23,7 @@ Shader "Grimbel/Highland"
             TEXTURE2D(_Cells);
             SAMPLER(sampler_Cells);
             float4 _Cells_TexelSize;
-            float _Grid, _Scenery, _Pilot, _Frozen;
+            float _Grid, _Scenery, _Pilot, _Frozen, _VillageTime;
             float2 _Hover;
 
             struct Varyings
@@ -32,9 +33,11 @@ Shader "Grimbel/Highland"
                 float3 normal : TEXCOORD1;
                 float4 tint : COLOR;
             };
-            Varyings vert(float3 position : POSITION, float3 normal : NORMAL, float4 tint : COLOR)
+            Varyings vert(float3 position : POSITION, float3 normal : NORMAL, float4 tint : COLOR, float2 wind : TEXCOORD0)
             {
                 Varyings o;
+                if (_Scenery > .5 && wind.x > 0)
+                    position.x += wind.x * sin(1.65*_VillageTime + wind.y);
                 o.position = TransformObjectToHClip(position);
                 o.world = TransformObjectToWorld(position);
                 o.normal = TransformObjectToWorldNormal(normal);
@@ -115,15 +118,64 @@ Shader "Grimbel/Highland"
                 return color;
             }
 
-            float3 waterColor(float2 p, float grain, float frozen)
+            // The green channel encodes meadow (0), pond (.25) and trench (1).
+            float bank(float2 cell)
             {
-                float wave = sin(30*p.y + .7*sin(4*p.x) + sin(p.x*7+p.y));
-                float3 water = lerp(float3(.007,.16,.28),float3(.065,.65,.79),
-                    .21+.12*wave+.48*step(.97,wave)*step(.1,sin(p.x*6+p.y*4)));
-                float seam = abs(frac(p.x*2.7 + p.y*1.6 + .09*sin(p.y*14)) - .5);
-                float3 ice = lerp(float3(.41,.78,1),float3(.97,1,1),
-                    .3*grain + .7*(1-smoothstep(.01,.08,seam)));
-                return lerp(water, ice, frozen);
+                float g = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5)*_Cells_TexelSize.xy).g;
+                return step(.12,abs(g-.25));
+            }
+
+            float3 waterColor(float2 p, bool crossing)
+            {
+                float2 local = frac(p)-.5;
+                float2 side = step(0,local)*2-1;
+                float2 edge = abs(local);
+                if (!crossing)
+                {
+                    edge *= float2(bank(floor(p)+float2(side.x,0)),bank(floor(p)+float2(0,side.y)));
+                    edge = max(edge,bank(floor(p))*.5);
+                }
+                float rim = max(edge.x,edge.y);
+                float2 q = p - _VillageTime*float2(.18,.045);
+                float row = q.y*3.4 + .12*sin(q.x*4+q.y*2);
+                float lane = floor(row);
+                float along = q.x*.83 + lane*.37;
+                float lengthMix = noise(float2(floor(along),lane));
+                float lineDistance = abs(frac(row)-.5);
+                float aa = max(.01,fwidth(row)*.55);
+                float shine = (1-smoothstep(.08-aa,.08+aa,lineDistance)) *
+                    (1-smoothstep(.09+.26*lengthMix,.16+.26*lengthMix,abs(frac(along)-.5)));
+                float3 base = lerp(float3(.005,.20,.32),float3(.018,.40,.53),field(p*1.35));
+                float3 water = lerp(base,float3(.21,.76,.88),shine*.77*(1-smoothstep(.27,.44,rim)));
+                return lerp(water,float3(.065,.48,.56),smoothstep(.41,.5,rim));
+            }
+
+            float segment(float2 p, float2 a, float2 b)
+            {
+                float2 d = b-a;
+                return length(p-a-d*saturate(dot(p-a,d)/dot(d,d)));
+            }
+
+            float3 iceColor(float2 p)
+            {
+                float2 tile = p*float2(2,3) + float2(p.y*.8,p.x*.23);
+                float facet = noise(floor(tile)+step(frac(tile).x,frac(tile).y)*.41);
+                float3 ice = lerp(float3(.24,.63,.94),float3(.96,1,1),facet);
+                float edge = max(abs(p.x-.5),abs(p.y-.5));
+                ice = lerp(ice,float3(.85,1,1),smoothstep(.42,.48,edge));
+                if (_Frozen < 1.5) return ice;
+
+                float2 a = float2(.31,.28), b = float2(.6,.52), c = float2(.77,.74);
+                float crack = min(segment(p,float2(.1,0),a),segment(p,a,float2(0,.39)));
+                crack = min(crack,segment(p,a,float2(.52,.35)));
+                crack = min(crack,segment(p,float2(.52,.35),b));
+                crack = min(crack,segment(p,b,float2(.95,.31)));
+                crack = min(crack,segment(p,b,c));
+                crack = min(crack,segment(p,c,float2(1,.79)));
+                crack = min(crack,segment(p,c,float2(.64,1)));
+                float aa = max(.004,fwidth(p.x)*.55);
+                ice = lerp(ice,float3(1,.51,.19),smoothstep(.41,.47,edge));
+                return lerp(float3(.012,.065,.13),ice,smoothstep(.016-aa,.016+aa,crack));
             }
 
             half4 frag(Varyings i) : SV_Target
@@ -135,7 +187,11 @@ Shader "Grimbel/Highland"
                 if (_Scenery <= .5)
                     return half4(groundColor(i,light),1);
                 if (i.tint.a < .1)
-                    return half4(waterColor(i.world.xz,field(i.world.xz*2.7),_Frozen * step(.02,i.tint.a)) * light,1);
+                {
+                    bool crossing = i.tint.a > .02;
+                    if (crossing && _Frozen > .5) return half4(iceColor(frac(i.world.xz))*light,1);
+                    return half4(waterColor(i.world.xz,crossing)*light,1);
+                }
                 return half4(i.tint.rgb * light,1);
             }
             ENDHLSL

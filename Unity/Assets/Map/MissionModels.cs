@@ -20,6 +20,11 @@ namespace Grimbel.Map
         public Vector3 Target => enemies[ShotTarget].Position;
         private long lastShot, lastStep = -1;
         private readonly float wallHeight;
+        private readonly Renderer oakWest, oakEast;
+        private readonly MaterialPropertyBlock breeze = new();
+        private readonly Transform bubble;
+        private readonly Mesh foam;
+        private float villageTime = -1;
 
         public MissionModels()
         {
@@ -29,10 +34,17 @@ namespace Grimbel.Map
             Upgrade.transform.localPosition = Vector3.zero;
             Upgrade.transform.localScale = Vector3.one;
             Place("Workshop",Construction.Home,205,.74f).transform.position += Vector3.forward*1.35f;
-            Place("Cauldron",Goal,150);
+            var kettle=Place("Cauldron",Goal,150);
+            foam=BubbleMesh();
+            var bead=new GameObject("Kesselblase",typeof(MeshFilter),typeof(MeshRenderer));
+            bead.GetComponent<MeshFilter>().sharedMesh=foam;
+            bead.GetComponent<MeshRenderer>().sharedMaterial=kettle.GetComponentInChildren<Renderer>().sharedMaterial;
+            bubble=bead.transform;
+            bubble.SetParent(kettle.transform,false);
+            bead.SetActive(false);
             Place("Barrow",Cell(20,12),120);
-            Place("Tree",Cell(19,13),32);
-            Place("Tree",Cell(2,12),117);
+            oakEast=Place("Tree",Cell(19,13),32).GetComponentInChildren<Renderer>();
+            oakWest=Place("Tree",Cell(2,12),117).GetComponentInChildren<Renderer>();
             Place("Boulder",Cell(3,3),75);
             // The kit module is two cells wide. Match the single-cell opening exactly.
             for (int i=0; i<Count; i++)
@@ -66,8 +78,62 @@ namespace Grimbel.Map
             return model;
         }
 
+        // A small faceted bubble in the kit's vertex colours. No collider or particle clock.
+        private static Mesh BubbleMesh()
+        {
+            const int sides=10;
+            var points=new Vector3[sides*3+2];
+            var colors=new Color[points.Length];
+            var faces=new List<int>();
+            points[0]=Vector3.down;
+            points[^1]=Vector3.up;
+            colors[0]=new Color(.35f,.64f,.02f);
+            colors[^1]=new Color(.98f,1,.5f);
+            for (int row=1; row<=3; row++)
+            for (int col=0; col<sides; col++)
+            {
+                float a=col*2*Mathf.PI/sides, b=(row-2)*Mathf.PI/4;
+                int i=1+(row-1)*sides+col;
+                points[i]=new Vector3(Mathf.Cos(b)*Mathf.Cos(a),Mathf.Sin(b),Mathf.Cos(b)*Mathf.Sin(a));
+                colors[i]=Color.Lerp(colors[0],colors[^1],row*.25f);
+                int next=1+(row-1)*sides+(col+1)%sides;
+                if (row==1) faces.AddRange(new[]{0,i,next});
+                if (row==3) faces.AddRange(new[]{i,points.Length-1,next});
+                else faces.AddRange(new[]{i,i+sides,next, next,i+sides,next+sides});
+            }
+            return new Mesh {name="Kesselschaum", vertices=points, normals=points,
+                colors=colors, triangles=faces.ToArray()};
+        }
+
+        internal void Village(GapView land,GameSimulation game,long remainder,bool warning)
+        {
+            // Derive the pose from the current snapshot, also on load and on guests.
+            float seconds=(float)(game.Step*SimulationTime.StepDuration.TotalSeconds +
+                remainder/(double)TimeSpan.TicksPerSecond);
+            if (villageTime==seconds) return;
+            villageTime=seconds;
+            land.ShowVillage(seconds,game.Construction.CrossingState,warning);
+            void Bend(Renderer tree,float phase)
+            {
+                breeze.SetFloat("_Bend",.075f*Mathf.Sin(1.65f*seconds+phase));
+                tree.SetPropertyBlock(breeze);
+            }
+            Bend(oakWest,.4f);
+            Bend(oakEast,2.1f);
+
+            float cycle=seconds%6;
+            bool second=cycle>3;
+            float age=(cycle-(second ? 4.1f : 1.15f))/.7f;
+            bubble.gameObject.SetActive(age>=0 && age<1);
+            if (!bubble.gameObject.activeSelf) return;
+            bubble.localPosition=new Vector3(second ? .15f : -.19f,1.04f+.51f*age,.09f);
+            bubble.localScale=Vector3.one*((second ? .1f : .14f)*Mathf.Sin(Mathf.PI*age));
+        }
+
         public void Reset()
         {
+            villageTime=-1;
+            bubble.gameObject.SetActive(false);
             ShotTarget=-1;
             lastStep=-1;
             foreach (var actor in workers) actor.Reset();
@@ -191,6 +257,11 @@ namespace Grimbel.Map
             else Object.DestroyImmediate(obj);
         }
 
-        public void Dispose() => Release(root);
+        public void Dispose()
+        {
+            Release(root);
+            if (Application.isPlaying) Object.Destroy(foam);
+            else Object.DestroyImmediate(foam);
+        }
     }
 }

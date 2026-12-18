@@ -265,6 +265,7 @@ namespace Grimbel.Map
             models.Sites(board,land.Map,Game.Construction);
             models.Pose(board,Game,land.Map,-1);
             models.Render(Game.Mission.Finished ? 1 : elapsed/(float)SimulationTime.StepDuration.Ticks);
+            models.Village(land,Game,elapsed,false);
             hud.GroundPanel(this,board,land.Map,models);
         }
 

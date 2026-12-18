@@ -66,6 +66,8 @@ namespace Grimbel.Map
             var vertices = new List<Vector3>();
             var colors = new List<Color>();
             var triangles = new List<int>();
+            var wind = new List<Vector2>();
+            Vector2 sway = default;
             var random = new System.Random(755);
             float Roll() => (float)random.NextDouble();
             void Face(Vector3 a, Vector3 b, Vector3 c, Color color)
@@ -73,6 +75,7 @@ namespace Grimbel.Map
                 int i = vertices.Count;
                 vertices.Add(a); vertices.Add(b); vertices.Add(c);
                 colors.Add(color); colors.Add(color); colors.Add(color);
+                wind.Add(sway); wind.Add(sway); wind.Add(sway);
                 triangles.Add(i); triangles.Add(i+1); triangles.Add(i+2);
             }
 
@@ -127,8 +130,13 @@ namespace Grimbel.Map
                 {
                     Crown(root, .17f, size, new Color(.28f,.105f,.04f));
                     for (int j = 0; j < 3; j++)
+                    {
+                        // Only the three needle layers move. Keep the trunk and roots anchored.
+                        sway = new Vector2(size*(.018f+j*.018f), x*.72f+z*.43f);
                         Crown(root + Vector3.up * size * (.22f + j*.39f), size * (.58f-j*.1f),
                             size, Color.Lerp(new Color(.014f,.12f,.09f), new Color(.12f,.44f,.13f), j*.42f));
+                    }
+                    sway = default;
                 }
                 else if (Roll() < (edge ? .58f : .23f))
                 {
@@ -145,6 +153,7 @@ namespace Grimbel.Map
             var mesh = new Mesh { name = "Ufer und Tannen" };
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
+            mesh.SetUVs(0,wind);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
             return mesh;

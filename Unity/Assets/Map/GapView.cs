@@ -74,7 +74,11 @@ namespace Grimbel.Map
             Mission.Restart();
         }
 
-        public void ShowCrossing(Crossing phase) => paint.SetFloat("_Frozen", phase == Crossing.Ice ? 1 : 0);
+        internal void ShowVillage(float seconds, Crossing phase, bool warning)
+        {
+            paint.SetFloat("_VillageTime",seconds);
+            paint.SetFloat("_Frozen",phase == Crossing.Ice ? (warning ? 2 : 1) : 0);
+        }
 
         public void Aim(int cell) => Highlight(cell);
 
@@ -90,6 +94,7 @@ namespace Grimbel.Map
             cells = new Texture2D(Width, Depth, TextureFormat.RGBA32, false, true)
                 { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
             terrain.SetTexture("_Cells", cells);
+            paint.SetTexture("_Cells", cells);
             land = MakeLayer("Hochland", terrain);
             scenery = MakeLayer("Fichten und Tümpel", paint);
             surface = land.gameObject.AddComponent<MeshCollider>();
@@ -155,7 +160,7 @@ namespace Grimbel.Map
             {
                 var job = Map.Planned(i);
                 cells.SetPixel(i % Width, i / Width, new Color(Road(i) ? 1 : 0,
-                    Map.IsTrench(i) ? 1 : 0, Wall(i) ? 1 : Site(i) != Plot.None ? .5f : 0,
+                    Map.IsTrench(i) ? 1 : Pond(i) ? .25f : 0, Wall(i) ? 1 : Site(i) != Plot.None ? .5f : 0,
                     job.HasValue ? (1+(int)job.Value)*.25f : 0));
             }
             cells.Apply(false);

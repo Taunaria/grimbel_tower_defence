@@ -10,6 +10,7 @@ Shader "Grimbel/Enamel"
             #pragma vertex vert
             #pragma fragment frag
             #include_with_pragmas "Assets/Map/BoardLight.hlsl"
+            float _Bend;
             struct View
             {
                 float4 clip : SV_POSITION;
@@ -21,6 +22,9 @@ Shader "Grimbel/Enamel"
             {
                 View o;
                 o.world = TransformObjectToWorld(p);
+                // Only the two village trees set _Bend. Roots and low branches stay fixed.
+                float height = o.world.y - TransformObjectToWorld(float3(0,0,0)).y;
+                o.world.x += _Bend * smoothstep(.8,2.9,height);
                 o.clip = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(n);
                 o.paint = SRGBToLinear(paint.rgb);

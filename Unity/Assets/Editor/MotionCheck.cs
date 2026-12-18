@@ -26,6 +26,34 @@ public static class MotionCheck
         land.Open();
         land.StartMission();
         var view=land.Mission;
+        var scenery=GameObject.Find("Fichten und Tümpel").GetComponent<Renderer>().sharedMaterial;
+        var bubble=GameObject.Find("Die letzte Lücke").transform.Find("Cauldron/Kesselblase");
+        var trees=Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+            .Where(r=>r.transform.parent && r.transform.parent.name=="Tree").ToArray();
+        float Bend(Renderer tree)
+        {
+            var block=new MaterialPropertyBlock();
+            tree.GetPropertyBlock(block);
+            return block.GetFloat("_Bend");
+        }
+        Require(trees.Length==2 && !bubble.gameObject.activeSelf,"village start");
+        var root=trees[0].transform.position;
+        var initial=Bend(trees[0]);
+        view.Begin();
+        view.Advance(TimeSpan.FromMilliseconds(1525));
+        view.Frame();
+        float wind=Bend(trees[0]);
+        Require(bubble.gameObject.activeSelf && wind!=initial && wind!=Bend(trees[1]) &&
+            trees[0].transform.position==root,"village motion");
+        view.Game.Paused=true;
+        var bead=bubble.position;
+        view.Advance(TimeSpan.FromSeconds(2));
+        view.Frame();
+        Require(bubble.position==bead && bubble.gameObject.activeSelf && wind==Bend(trees[0]) &&
+            Mathf.Approximately(scenery.GetFloat("_VillageTime"),1.525f),"village pause");
+        view.Restart();
+        Require(!bubble.gameObject.activeSelf && Bend(trees[0])==initial &&
+            scenery.GetFloat("_VillageTime")==0,"village reset");
         var workers=Actors().Where(a=>a.hammer).ToArray();
         Require(workers.Length==2,"crew");
         var a=workers[0];

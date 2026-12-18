@@ -235,6 +235,9 @@ namespace Grimbel.Map
                     var workers = view.Board.Workers;
                     var phase = game.Construction.CrossingState;
                     bool ice = step >= MissionRules.FrostStep && step < thaw;
+                    var scenery=GameObject.Find("Fichten und Tümpel").GetComponent<Renderer>().sharedMaterial;
+                    Require(scenery.GetFloat("_Frozen")==(!ice ? 0 : step==thaw-1 ? 2 : 1),
+                        "crossing display " + step);
                     Require((phase == Crossing.Ice) == ice && unit.Active && workers.Length == 2 &&
                         job.Order.OrderId == 1 && job.State != WorkState.Cancelled &&
                         view.Board.Free.Equals(new Materials(6,2)), "lost state " + step);

@@ -242,14 +242,13 @@ namespace Grimbel.Map
                 end ? "R" : "Leertaste",start);
         }
 
-        public void DrawWeather(GameSimulation game,ConstructionSnapshot board,CoopSession coop,
+        public void DrawWeather(GameSimulation game,ConstructionSnapshot board,CoopSession coop,bool soon,
             Action next,long last,Action toggle,bool grid,Action<bool> saveOrLoad)
         {
             Header(game,board,grid,toggle,"Wetterprobe");
             Connection(coop,false,saveOrLoad);
             Bench();
             bool ice=game.Construction.CrossingState==Crossing.Ice;
-            bool soon=ice && coop.ThawStep-game.Step<=1;
             string status=soon ? "!  Eis taut gleich" : ice ? "Eis trägt" :
                 game.Step>=coop.ThawStep ? "!  Getaut · gesperrt" : "Wasser · gesperrt";
             var p=Project(MissionModels.Point(Gap));

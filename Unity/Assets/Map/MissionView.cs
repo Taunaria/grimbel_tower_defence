@@ -496,10 +496,11 @@ namespace Grimbel.Map
         public void Frame()
         {
             hud.FrameCamera(angle,zoom);
+            bool warning=Game.Construction.CrossingState==Crossing.Ice && Coop?.ThawStep==Game.Step+1;
+            models.Village(land,Game,elapsedTicks,warning);
             if (Coop is { ThawStep: > 0 })
             {
-                land.ShowCrossing(Game.Construction.CrossingState);
-                hud.DrawWeather(Game, Board, Coop, WeatherAction, WeatherSteps.Last(),ToggleGrid,grid,SaveOrLoad);
+                hud.DrawWeather(Game, Board, Coop, warning, WeatherAction, WeatherSteps.Last(),ToggleGrid,grid,SaveOrLoad);
                 return;
             }
             var jobs = Board.Sections.Where(s=>s.State!=WorkState.Cancelled).GroupBy(s=>s.Order.OrderId).ToArray();
