@@ -14,22 +14,47 @@ namespace Grimbel.Map
         private const int MaxBytes = 4 * 1024 * 1024;
         private readonly TcpListener listener;
         private TcpClient peer;
+        private TcpClient connecting;
+        private Task attempt;
+        private readonly Func<IPAddress, bool> local;
+        private readonly int limit;
         private Task<string> receive;
         private Task send = Task.CompletedTask;
 
         public bool Connected => peer != null;
 
-        public CoopLink(bool host)
+        public CoopLink(bool host, Func<IPAddress, bool> local = null)
         {
+            this.local = local;
+            limit = host && local != null ? 16384 : MaxBytes;
             if (!host) return;
-            listener = new TcpListener(IPAddress.Loopback, Port);
-            listener.Start(1);
+            listener = new TcpListener(local == null ? IPAddress.Loopback : IPAddress.Any, Port);
+            listener.Start(4);
+        }
+
+        public void Dial(IPAddress address)
+        {
+            connecting = new TcpClient(AddressFamily.InterNetwork);
+            attempt = connecting.ConnectAsync(address, Port);
         }
 
         public void Connect()
         {
             if (listener != null && !listener.Pending()) return;
-            peer = listener != null ? listener.AcceptTcpClient() : new TcpClient("127.0.0.1", Port);
+            if (attempt != null)
+            {
+                if (!attempt.IsCompleted) return;
+                attempt.GetAwaiter().GetResult();
+                attempt = null;
+                peer = connecting;
+                connecting = null;
+            }
+            else peer = listener != null ? listener.AcceptTcpClient() : new TcpClient("127.0.0.1", Port);
+            if (local != null && !local(((IPEndPoint)peer.Client.RemoteEndPoint).Address))
+            {
+                Disconnect();
+                return;
+            }
             peer.NoDelay = true;
             receive = Read(peer.GetStream());
         }
@@ -45,12 +70,12 @@ namespace Grimbel.Map
             }
         }
 
-        private static async Task<string> Read(NetworkStream stream)
+        private async Task<string> Read(NetworkStream stream)
         {
             var header = new byte[4];
             await Fill(stream, header).ConfigureAwait(false);
             int length = BitConverter.ToInt32(header, 0);
-            if (length <= 0 || length > MaxBytes) throw new InvalidDataException("Koop frame size");
+            if (length <= 0 || length > limit) throw new InvalidDataException("Koop frame size");
             var data = new byte[length];
             await Fill(stream, data).ConfigureAwait(false);
             return Encoding.UTF8.GetString(data);
@@ -59,12 +84,29 @@ namespace Grimbel.Map
         public string Poll()
         {
             if (listener != null && listener.Pending())
-                listener.AcceptTcpClient().Dispose();
+            {
+                var extra = listener.AcceptTcpClient();
+                if (local != null) _ = RejectFull(extra);
+                else extra.Dispose();
+            }
             if (send.IsCompleted) send.GetAwaiter().GetResult();
             if (!receive.IsCompleted) return null;
             string message = receive.GetAwaiter().GetResult();
             receive = Read(peer.GetStream());
             return message;
+        }
+
+        private static async Task RejectFull(TcpClient extra)
+        {
+            using (extra)
+            {
+                try
+                {
+                    byte[] reply = { 4, 0, 0, 0, 70, 85, 76, 76 }; // framed FULL
+                    await extra.GetStream().WriteAsync(reply, 0, reply.Length).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is IOException or SocketException or InvalidOperationException) { }
+            }
         }
 
         public bool TrySend(string message)
@@ -82,6 +124,9 @@ namespace Grimbel.Map
 
         public void Disconnect()
         {
+            connecting?.Close();
+            connecting = null;
+            attempt = null;
             peer?.Close();
             peer = null;
             receive = null;

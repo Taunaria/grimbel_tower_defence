@@ -1,0 +1,343 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using LanInput = UnityEngine.Input;
+
+namespace Grimbel.Map
+{
+    internal sealed partial class MissionHud
+    {
+        // The approved illustrations are also the source atlas. Reuse the blank wood,
+        // parchment and enamel beside the example strings for live, scalable type.
+        readonly Dictionary<(string, Rect), Sprite> networkArt = new();
+        readonly List<(string key, Rect area, Action run)> controls = new();
+        LanPage? lastPage;
+        string active, edit, draft, firstRoomId;
+        bool details;
+        int offset;
+        float unit, ox, oy;
+        double clock;
+
+        Rect Area(float x, float y, float w, float h) => new(ox+x*unit,oy+y*unit,w*unit,h*unit);
+
+        WorkshopImage ArtPart(string source, Rect region, Rect destination)
+        {
+            if (!networkArt.TryGetValue((source,region),out var sprite))
+            {
+                var tex=Resources.Load<Texture2D>("A2/Lan"+source);
+                var rect=new Rect(region.x*tex.width/960,(540-region.yMax)*tex.height/540,
+                    region.width*tex.width/960,region.height*tex.height/540);
+                sprite=Sprite.Create(tex,rect,Vector2.one*.5f,100,0,SpriteMeshType.FullRect);
+                networkArt.Add((source,region),sprite);
+            }
+            var pic=Element(panels,images++,destination,Color.white);
+            pic.sprite=sprite;
+            return pic;
+        }
+
+        void TypeAt(float x,float y,float w,string value,int size,Color tint,bool title=false,bool center=true)
+        {
+            int pixels=Mathf.RoundToInt(unit*size);
+            Label(ox+x*unit,oy+y*unit-4,w*unit,value,pixels,tint,title,center);
+        }
+
+        void Plate(Art art,float x,float y,float w,float h)
+        {
+            var r=Area(x,y,w,h);
+            Paint(art,r.x,r.y,r.width,r.height);
+        }
+
+        void Hit(string id,Rect rect,Action action)
+        {
+            controls.Add((id,rect,action));
+            buttons.Add((rect,()=>{active=id; action();}));
+        }
+
+        void Command(string id,string label,float x,float y,float w,float h,Action action,Art style=Art.Schild,int size=19)
+        {
+            Plate(style,x,y,w,h);
+            TypeAt(x+7,y+(h-size)/2,w-14,label,size,style==Art.Aktion ? Ink : Paper);
+            if (action!=null) Hit(id,Area(x,y,w,h),action);
+        }
+
+        void Heading(string label,float x,float y,float w,float h)
+        {
+            Plate(Art.Schild,x,y,w,h);
+            TypeAt(x+18,y+(h-39)/2,w-36,label,39,Paper,true);
+        }
+
+        void Back(LanRoom room,Action close)
+        {
+            if (edit is "name" or "alias") { edit=null; return; }
+            switch (room.Page)
+            {
+                case LanPage.Menu: lastPage=null; close(); break;
+                case LanPage.Address:
+                case LanPage.Connecting:
+                case LanPage.Lost when !room.Host: room.Search(Now); break;
+                default: room.Menu(); break;
+            }
+        }
+
+        void Cycle(int step)
+        {
+            if (controls.Count==0) return;
+            int index=controls.FindIndex(c=>c.key==active);
+            active=controls[(index+step+controls.Count)%controls.Count].key;
+        }
+
+        void Activate() => controls.Find(c=>c.key==active).run?.Invoke();
+
+        internal void NetworkInput(LanRoom room,Action close)
+        {
+            if (lastPage!=room.Page) return;
+            if (LanInput.GetKeyDown(KeyCode.Escape)) { Back(room,close); return; }
+            if (LanInput.GetKeyDown(KeyCode.Tab) || LanInput.GetKeyDown(KeyCode.RightArrow) || LanInput.GetKeyDown(KeyCode.DownArrow))
+                Cycle(LanInput.GetKey(KeyCode.LeftShift) ? -1 : 1);
+            else if (LanInput.GetKeyDown(KeyCode.UpArrow) || LanInput.GetKeyDown(KeyCode.LeftArrow)) Cycle(-1);
+            else if (LanInput.GetKeyDown(KeyCode.Return) || LanInput.GetKeyDown(KeyCode.KeypadEnter) ||
+                edit==null && LanInput.GetKeyDown(KeyCode.Space)) Activate();
+            else if (edit!=null)
+            {
+                foreach (char c in LanInput.inputString)
+                {
+                    if (c=='\b' && draft.Length>0) draft=draft.Substring(0,draft.Length-1);
+                    else if (draft.Length<(edit=="ip" ? 15 : 24) &&
+                        (edit=="ip" ? char.IsDigit(c) || c=='.' : LanRoom.Valid("a"+c))) draft+=c;
+                }
+            }
+            if (room.Page==LanPage.Search && LanInput.mouseScrollDelta.y!=0)
+            {
+                offset+=LanInput.mouseScrollDelta.y>0 ? -1 : 1;
+                firstRoomId=null;
+            }
+            if (lastPage==room.Page) Input(LanInput.mousePosition,LanInput.GetMouseButtonDown(0));
+        }
+
+        void Ambient(string scene)
+        {
+            var art=ArtPart(scene,new Rect(0,0,960,540),Area(0,0,960,540));
+            if (Reduced) return;
+            float t=(float)clock;
+            float look=scene=="Search" ? Pulse(clock-found) : 0;
+            float nod=scene=="Lobby" ? Pulse(clock-changed) : 0;
+            art.AnimateScene(scene,t,look+nod);
+            for (int i=0;i<12;i++)
+            {
+                float x=(i%2==0 ? 44 : 914)+31*Mathf.Sin(.47f*t+i*7);
+                float y=40+i*36+16*Mathf.Cos(.58f*t+i*13);
+                Glow(x,y,5+2*Mathf.Sin(t*2+i),Gold);
+            }
+            float lamp=23+2*Mathf.Sin(7*t)+2*Mathf.Cos(13*t);
+            if (scene=="Menu") { Glow(60,200,lamp,Gold); Glow(154,190,lamp,Gold); }
+            if (scene=="Search") { Glow(42,221,lamp,Gold); Glow(935,239,lamp,Gold); }
+            if (scene=="Lobby") { Glow(45,161,lamp,Gold); Glow(863,64,lamp,Gold); }
+        }
+
+        double found,changed;
+        static float Pulse(double age) => age>=0 && age<.85 ? Mathf.Sin((float)age*3.696f) : 0;
+        void Glow(float x,float y,float radius,Color color)
+        {
+            var r=Area(x-radius,y-radius,radius*2,radius*2);
+            Element(panels,images++,r,color).Pose(WorkshopImage.Layer.Glow);
+        }
+
+        internal void DrawNetwork(LanRoom room,Action close)
+        {
+            Layout();
+            BeginFrame();
+            controls.Clear();
+            if (lastPage!=room.Page)
+            {
+                active=edit=firstRoomId=null;
+                details=false;
+                offset=0;
+                lastPage=room.Page;
+                if (room.Page==LanPage.Address) { edit="ip"; draft=room.Address; }
+            }
+            unit=Mathf.Min(width/960,height/540);
+            ox=(width-960*unit)/2;
+            oy=(height-540*unit)/2;
+            clock=Now;
+            found=room.Discovery?.FoundAt ?? double.NegativeInfinity;
+            changed=room.ChangedAt;
+            Box(0,0,width,height,new Color32(15,35,34,255));
+            void Return() => Back(room,close);
+            switch (room.Page)
+            {
+                case LanPage.Menu:
+                    Ambient("Menu");
+                    Heading("Netzwerkspiel",237,8,490,93);
+                    for (int i=0;i<2;i++)
+                    {
+                        bool host=i==0;
+                        float x=105+392*i;
+                        ArtPart("Menu",new Rect(118,346,26,28),Area(x+11,342,334,36));
+                        TypeAt(x+10,347,337,host ? "Eröffne eine eigene Partie." : "Finde deine Freunde im Netzwerk.",21,Ink);
+                        Plate(Art.Aktion,x+23,381,314,72);
+                        TypeAt(x+32,400,295,host ? "Spiel bereitstellen" : "Spiel beitreten",27,Ink);
+                        Hit(host ? "host" : "search",Area(x-10,108,380,365),host ? room.Open : ()=>room.Search(Now));
+                    }
+                    void Alias()
+                    {
+                        if (edit==null) { edit="alias"; draft=""; }
+                        else { room.SetAlias(draft); edit=null; }
+                    }
+                    Command("alias",edit=="alias" ? draft+"|" : room.Alias ?? "Spielername ändern",
+                        711,478,235,54,Alias,Art.Schild,17);
+                    Command("back","Zurück",14,478,157,54,Return);
+                    if (room.Error!=null) Command("",room.Error,174,478,532,54,null);
+                    break;
+                case LanPage.Search:
+                    Search(room,Return);
+                    break;
+                case LanPage.Lobby:
+                    Lobby(room,Return);
+                    break;
+                case LanPage.Address:
+                case LanPage.Connecting:
+                case LanPage.Lost:
+                    Ambient("Search");
+                    Heading("Spiel beitreten",248,20,421,105);
+                    ArtPart("Search",new Rect(323,438,275,49),Area(112,160,737,337));
+                    Plate(Art.Tafel,99,140,770,375);
+                    if (room.Page==LanPage.Address)
+                    {
+                        TypeAt(150,185,665,"Adresse aus den Verbindungsdetails",26,Paper,true);
+                        Plate(Art.Pergament,245,237,480,72);
+                        TypeAt(265,258,440,draft+"|",25,Ink);
+                        TypeAt(127,338,710,room.Error ?? "Lokale IPv4-Adresse des Gastgebers",19,Gold);
+                        Command("join","Beitreten",517,401,264,66,()=>room.Join(draft,Now),Art.Aktion);
+                        Command("back","Zurück",173,401,245,66,Return);
+                    }
+                    else if (room.Page==LanPage.Connecting)
+                    {
+                        TypeAt(155,248,650,"Verbindung wird aufgebaut …",27,Paper,true);
+                        Command("back","Abbrechen",327,391,315,66,Return);
+                    }
+                    else
+                    {
+                        TypeAt(133,211,698,room.Host ? "Verbindung zum Gast verloren" : "Keine Verbindung",27,Paper,true);
+                        TypeAt(125,275,715,room.Host ? "Partie angehalten. Der Gast kann sich erneut verbinden." : room.Error,20,Gold);
+                        if (!room.Host) Command("retry","Erneut verbinden",502,375,326,65,()=>room.Reconnect(Now),Art.Aktion);
+                        Command("back",room.Host ? "Partie verlassen" : "Zurück zur Spielsuche",room.Host ? 310 : 137,375,340,65,Return);
+                    }
+                    break;
+            }
+            if (controls.Count>0 && controls.All(c=>c.key!=active)) active=controls[0].key;
+            foreach (var item in controls)
+                if (item.key==active || item.area.Contains(cursor)) FocusFrame(item.area);
+            Trim();
+        }
+
+        void Search(LanRoom room,Action back)
+        {
+            Ambient("Search");
+            Heading("Spiel beitreten",249,20,420,104);
+            ArtPart("Search",new Rect(323,438,275,49),Area(122,198,719,238));
+            var browser=room.Discovery;
+            var games=browser.Games;
+            bool empty=games.Count==0;
+            string status=room.Error ?? browser.Warning ?? "Suche im lokalen Netzwerk …";
+            ArtPart("Search",new Rect(567,168,157,24),Area(190,166,614,29));
+            Glow(177,181,9,Mint);
+            TypeAt(195,169,610,status,19,Gold,false,false);
+            if (empty && clock-room.SearchSince>=1.5)
+            {
+                TypeAt(150,255,665,"Noch kein Spiel gefunden.",27,Paper,true);
+                TypeAt(150,305,665,"Seid ihr im selben Netzwerk?",21,Paper);
+                TypeAt(137,339,690,"Sobald jemand ein Spiel bereitstellt, erscheint es hier.",20,Soft);
+            }
+            int anchor=games.FindIndex(g=>g.Id==firstRoomId);
+            offset=Mathf.Clamp(anchor<0 ? offset : anchor,0,Math.Max(0,games.Count-2));
+            firstRoomId=empty ? null : games[offset].Id;
+            for (int i=0;i<2 && i+offset<games.Count;i++)
+            {
+                var g=games[offset+i];
+                float y=201+115*i;
+                Plate(Art.Pergament,125,y,715,113);
+                ArtPart("Search",new Rect(150,214,150,87),Area(151,y+13,150,87));
+                TypeAt(313,y+24,272,g.Title,23,Ink,false,false);
+                TypeAt(313,y+59,282,g.Host+" · "+LanRoom.Mission,16,Ink,false,false);
+                TypeAt(593,y+43,63,"1/2",21,Ink);
+                Command(g.Id,"Beitreten",669,y+25,153,62,()=>room.Join(g.Address.ToString(),Now,g),Art.Aktion,18);
+            }
+            if (games.Count>2)
+            {
+                Command("previous","‹",320,441,55,49,()=>{offset-=2;firstRoomId=null;});
+                TypeAt(375,454,100,$"{offset+1}–{offset+2}/{games.Count}",16,Paper);
+                Command("next","›",478,441,55,49,()=>{offset+=2;firstRoomId=null;});
+            }
+            Command("address","Adresse eingeben",606,438,226,56,room.EnterAddress);
+            Command("back","Zurück",142,438,171,56,back);
+        }
+
+        void Lobby(LanRoom room,Action back)
+        {
+            Ambient("Lobby");
+            bool occupied=room.GuestName!=null;
+            Heading(edit=="name" ? draft+"|" : room.Title,234,7,494,90);
+            if (room.Host)
+            {
+                void Rename()
+                {
+                    if (edit==null) { edit="name"; draft=""; active="name"; }
+                    else { room.Rename(draft); edit=null; }
+                }
+                Command("name",edit==null ? "Name ändern" : "Übernehmen",735,32,158,46,Rename,Art.Schild,16);
+                Hit("title",Area(244,13,474,76),Rename);
+            }
+            ArtPart("Search",new Rect(323,438,275,49),Area(613,116,226,41));
+            TypeAt(598,120,240,occupied ? "Spieler  2/2" : "Spieler  1/2",27,Paper);
+            Plate(Art.Pergament,264,311,282,61);
+            TypeAt(269,317,269,LanRoom.Mission,25,Ink);
+            TypeAt(268,345,270,"Koop · Gemeinsames Dorf",16,Ink);
+            for (int i=0;i<2;i++)
+            {
+                bool host=i==0;
+                float y=170+i*90;
+                if (!host && !occupied)
+                {
+                    Plate(Art.Pergament,580,y-6,279,85);
+                    TypeAt(591,y+22,254,"Platz frei",21,Ink);
+                    continue;
+                }
+                Plate(Art.Pergament,675,y+4,176,62);
+                TypeAt(678,y+10,161,host ? room.HostName : room.GuestName,20,Ink);
+                var ok=host || room.Ready;
+                Paint(ok ? Art.Sonne : Art.Sanduhr,ox+684*unit,oy+(y+36)*unit,23*unit,23*unit);
+                TypeAt(708,y+38,127,host ? "Gastgeber · bereit" : ok ? "Bereit" : "Wartet",15,
+                    ok ? new Color32(43,75,14,255) : Ink);
+            }
+            Command("details",details ? "Details schließen" : "Verbindungsdetails",596,345,254,39,()=>details=!details,Art.Schild,16);
+            if (details)
+            {
+                Plate(Art.Schild,105,173,451,100);
+                TypeAt(126,192,406,"Lokale Adresse",18,Gold);
+                TypeAt(120,226,418,room.Host ? room.Discovery.Address : room.Address,20,Paper);
+            }
+            if (!Reduced)
+            {
+                int count=room.Ready ? 9 : 3;
+                for (int i=0;i<count;i++)
+                {
+                    float phase=((float)clock*(room.Ready ? 1.4f : .45f)+i*.382f)%1;
+                    float radius=3+5*Mathf.Sin(phase*Mathf.PI);
+                    float x=466+Mathf.Sin(i*12.23f+phase*3)*25;
+                    float y=427-phase*(room.Ready ? 51 : 31);
+                    Glow(x,y,radius*1.35f,new Color32(199,255,36,255));
+                    Glow(x-radius*.25f,y-radius*.25f,radius*.65f,Paper);
+                }
+            }
+            if (room.Host && room.GuestName==null && room.Discovery.Warning!=null)
+                Command("",room.Discovery.Warning,108,276,443,41,null,Art.Schild,15);
+            if (room.Host && !room.CanStart)
+                Command("",occupied ? "Wir warten auf "+room.GuestName : "Warten auf Mitspieler …",565,397,297,83,null,Art.Schild,18);
+            else Command("primary",room.Host ? "Spiel starten" : room.Ready ? "Zurücknehmen" : "Bereit",
+                565,397,297,83,room.Host ? room.Start : room.Toggle,Art.Start,26);
+            Command("back","Lobby verlassen",111,406,240,66,back);
+
+        }
+    }
+}

@@ -6,7 +6,7 @@ namespace Grimbel.Map
     // Same pooled canvas, material and hit testing as the other A2 pictures.
     internal sealed class WorkshopImage : Image
     {
-        internal enum Layer { Still, Portrait, Lids, Page }
+        internal enum Layer { Still, Portrait, Lids, Page, Scene, Glow }
         Layer layer;
         float amount;
 
@@ -22,12 +22,93 @@ namespace Grimbel.Map
         {
             if (layer==Layer.Still) { base.OnPopulateMesh(mesh); return; }
             mesh.Clear();
+            if (layer==Layer.Scene) { Scene(mesh); return; }
+            if (layer==Layer.Glow) { Glow(mesh); return; }
             if (layer==Layer.Page) { Page(mesh); return; }
             if (layer==Layer.Portrait) Portrait(mesh);
             else
             {
                 Lid(mesh,183,778,12.5f,10.5f);
                 Lid(mesh,223,773,7,8);
+            }
+        }
+
+        string scene;
+        float reaction;
+
+        internal void AnimateScene(string name,float seconds,float pulse)
+        {
+            scene=name;
+            reaction=pulse;
+            Pose(Layer.Scene,seconds);
+        }
+
+        void Glow(VertexHelper mesh)
+        {
+            float r=rectTransform.rect.width/2;
+            var center=new Vector3(r,-r);
+            mesh.AddVert(center,color,Vector2.zero);
+            Color edge=color;
+            edge.a=0;
+            for (int i=0;i<=16;i++)
+            {
+                float a=i*Mathf.PI/8;
+                mesh.AddVert(center+new Vector3(Mathf.Cos(a),Mathf.Sin(a))*r,edge,Vector2.zero);
+                if (i>0) mesh.AddTriangle(0,i+1,i);
+            }
+        }
+
+        // A fixed picture plane, with local joints for the optics and portraits. Only
+        // the free edge of the cloth ripples. Controls live outside this mesh.
+        void Scene(VertexHelper mesh)
+        {
+            var size=rectTransform.rect.size;
+            float t=amount;
+            const int columns=160,rows=90;
+            for (int j=0;j<=rows;j++)
+            for (int i=0;i<=columns;i++)
+            {
+                float u=(float)i/columns,v=(float)j/rows;
+                float x=960*u,y=540*v,dx=0,dy=0;
+                void Pivot(float ax,float ay,float radius,float angle)
+                {
+                    float a=x-ax,b=y-ay;
+                    float weight=Mathf.Clamp01((radius-Mathf.Sqrt(a*a+b*b))/30);
+                    float theta=angle*weight;
+                    dx+=a*(Mathf.Cos(theta)-1)-b*Mathf.Sin(theta);
+                    dy+=a*Mathf.Sin(theta)+b*(Mathf.Cos(theta)-1);
+                }
+                if (scene=="Menu")
+                {
+                    if (x>320 && x<450)
+                    {
+                        float free=Mathf.Clamp01((x-320)/95)*Mathf.Clamp01((449-x)/25);
+                        free*=Mathf.Clamp01((43-Mathf.Abs(y-155))/17);
+                        float wave=t*4.6f-(x-320)*.083f;
+                        dy+=free*4*Mathf.Sin(wave);
+                        dx+=free*2*Mathf.Cos(wave+y*.02f);
+                    }
+                    if (x>650) Pivot(659,203,149,.055f*Mathf.Sin(t*1.35f));
+                }
+                else if (scene=="Search" && x>665 && y<138)
+                {
+                    Pivot(756,73,100,.07f*Mathf.Sin(t*1.55f)-.15f*reaction);
+                    dy+=reaction*4*Mathf.Clamp01((120-y)/28)*Mathf.Clamp01((y-10)/30);
+                }
+                else if (scene=="Lobby" && x>575 && x<678 && y>159 && y<342)
+                {
+                    float cy=y<250 ? 205 : 296;
+                    float r=Mathf.Sqrt((x-630)*(x-630)+(y-cy)*(y-cy));
+                    dy+=5*reaction*Mathf.Clamp01((42-r)/15);
+                }
+                if (y<75 && (x<180 || x>885))
+                    dy+=2.5f*Mathf.Sin(t*1.6f+x*.06f)*Mathf.Sin(y*Mathf.PI/75);
+                if (i==0 || i==columns || j==0 || j==rows) dx=dy=0;
+                mesh.AddVert(new Vector3((x+dx)*size.x/960,-(y+dy)*size.y/540),color,new Vector2(u,1-v));
+                if (i==0 || j==0) continue;
+                int k=mesh.currentVertCount-1;
+                mesh.AddTriangle(k-columns-2,k-columns-1,k);
+                mesh.AddTriangle(k-columns-2,k,k-1);
             }
         }
 

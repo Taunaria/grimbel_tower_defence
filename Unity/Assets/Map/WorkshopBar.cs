@@ -185,7 +185,10 @@ namespace Grimbel.Map
             {
                 Panel(left+5,61,469,43);
                 string result=coop.Host ? state.HostResult : state.GuestResult;
-                string status=coop.Error ?? (!coop.Connected ? "wartet" : state.Event ?? result ?? "verbunden");
+                // Unity serializes unset snapshot strings as empty strings on guests.
+                string status=coop.Error ?? (!coop.Connected ? "wartet" :
+                    !string.IsNullOrEmpty(state.Event) ? state.Event :
+                    !string.IsNullOrEmpty(result) ? result : "verbunden");
                 Label(left+17,70,445,role+" · "+status,16,Paper,true,true);
             }
         }
@@ -211,6 +214,14 @@ namespace Grimbel.Map
             Header(game,board,grid,toggle,home ? "Heimatdorf" : "Die letzte Lücke");
             BookContext(home ? BookMode.Home : BookMode.Classic,coop,board.Initial);
             Connection(coop,home,view.SaveOrLoad);
+            if (coop==null && returnHome==null)
+            {
+                menuItems+=()=>Option(2,"Netzwerkspiel   N",view.OpenNetwork);
+                if (jobs.Length==0 && keys.Cell<0)
+                    Button(left+1020,63,190,43,"Netzwerkspiel   N",view.OpenNetwork);
+            }
+            if (coop?.Room!=null)
+                menuItems+=()=>Option(4,"Partie verlassen",view.LeaveNetwork);
             if (home)
             {
                 Label(left+290,16,205,$"Siegel   {coop.Current.Seals.Length}",18,Gold,true);

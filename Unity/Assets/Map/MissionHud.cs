@@ -418,6 +418,7 @@ namespace Grimbel.Map
             if (!canvas) return;
             canvas.gameObject.SetActive(false);
             Application.focusChanged-=FocusChanged;
+            foreach (var picture in networkArt.Values) if (picture) GapView.Release(picture);
             foreach (var picture in pictures.Values) if (picture) GapView.Release(picture);
             foreach (var pose in poses) if (pose) GapView.Release(pose);
             foreach (var sprite in sprites) GapView.Release(sprite);

@@ -33,7 +33,11 @@ namespace Grimbel.Map
         private long elapsedTicks;
         private LastGapMission forecastRoute;
         private WorkKind tool;
-        private readonly CoopSession session;
+        private CoopSession session;
+        internal LanRoom Network { get; private set; }
+        private bool previousBackground;
+        private GameSimulation solo;
+        private (int sequence, int id, int priority, long ticks, int walking) soloState;
         private GameSimulation parkedHome;
         internal CoopSession Coop => parkedHome == null ? session : null;
         private string epoch;
@@ -457,8 +461,77 @@ namespace Grimbel.Map
             hud.SeparateUI(preset!=Look.A);
         }
 
+        internal void OpenNetwork()
+        {
+            if (session != null || Network != null) return;
+            previousBackground = Application.runInBackground;
+            Application.runInBackground = true;
+            Network = new LanRoom(Application.version + "-" + LastGapMission.Version);
+            hud.Reset();
+            models.Interrupt();
+            hud.DrawNetwork(Network, CloseNetwork);
+        }
+
+        void EndParty()
+        {
+            if (session?.Room == null) return;
+            session.Dispose();
+            session = null;
+            DisplayGame(solo);
+            (sequence, nextId, priority, elapsedTicks, walkingSteps) = soloState;
+            solo = null;
+            Preview();
+        }
+
+        internal void LeaveNetwork()
+        {
+            Network.Menu();
+            EndParty();
+            hud.DrawNetwork(Network, CloseNetwork);
+        }
+
+        void CloseNetwork()
+        {
+            EndParty();
+            Network.Dispose();
+            Network = null;
+            Application.runInBackground = previousBackground;
+            hud.Reset();
+            Frame();
+        }
+
+        bool NetworkScreen()
+        {
+            if (Network == null) return false;
+            if (session == null) Network.Tick(Time.unscaledTimeAsDouble);
+            else if (!Network.Online) session.Pump(Game, Adopt);
+            if (Network.Page == LanPage.Playing)
+            {
+                if (session == null)
+                {
+                    solo = Game;
+                    soloState = (sequence, nextId, priority, elapsedTicks, walkingSteps);
+                    session = new CoopSession(Network);
+                    Game = null;
+                    Restart();
+                    return true;
+                }
+                return false;
+            }
+            if (!Network.Started) EndParty();
+            hud.NetworkInput(Network, CloseNetwork);
+            if (Network != null && !Network.Online) hud.DrawNetwork(Network, CloseNetwork);
+            return true;
+        }
+
         public void Update()
         {
+            if (NetworkScreen()) return;
+            if (session == null && !hud.Modal && Input.GetKeyDown(KeyCode.N))
+            {
+                OpenNetwork();
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.F6)) SelectLook(Look.A);
             if (Input.GetKeyDown(KeyCode.F7)) SelectLook(Look.B);
             if (Input.GetKeyDown(KeyCode.F8)) SelectLook(Look.C);
@@ -471,6 +544,12 @@ namespace Grimbel.Map
                 string result=Coop.Current.GuestResult;
                 var previous = Coop.Current.Snapshot;
                 Coop.Pump(Game, Adopt);
+                if (Network != null && !Network.Online)
+                {
+                    hud.Reset();
+                    hud.DrawNetwork(Network, CloseNetwork);
+                    return;
+                }
                 if (Coop.Host && previous != Coop.Current.Snapshot) ShowOrders();
                 if (!Coop.Host && result!=Coop.Current.GuestResult && Coop.Current.GuestResult==CoopSession.Shortage)
                     hud.Builder.Offer(BuilderEvent.Shortage);
@@ -491,6 +570,7 @@ namespace Grimbel.Map
             var mouse=Input.mousePosition;
             bool pressed=Input.GetMouseButtonDown(0);
             bool over=HandleHud(mouse,pressed && modal==hud.Modal);
+            if (Network != null && !Network.Online) return;
             if (!over && !modal) zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.05f,.65f,1);
             if (Coop is { ThawStep:>0 })
             {
@@ -577,6 +657,11 @@ namespace Grimbel.Map
 
         public void Dispose()
         {
+            if (Network != null)
+            {
+                Network.Dispose();
+                Application.runInBackground = previousBackground;
+            }
             look?.Dispose();
             session?.Dispose();
             models.Dispose();

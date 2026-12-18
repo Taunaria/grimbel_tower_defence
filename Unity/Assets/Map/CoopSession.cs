@@ -26,13 +26,14 @@ namespace Grimbel.Map
         public readonly bool Visit;
         private bool unreadable;
         private readonly CoopLink link;
+        internal readonly LanRoom Room;
         private readonly string savePath;
         private readonly bool previousBackground;
         private CoopRequest outgoing;
         private bool dirty;
         private float retry;
         public State Current { get; private set; } = new();
-        public bool Connected => link.Connected && Current.Epoch != null && retry == 0;
+        public bool Connected => (Room?.Online ?? link.Connected) && Current.Epoch != null && retry == 0;
         public string Error { get; private set; }
         public string Role => Host ? CoopOrders.Host : CoopOrders.Guest;
 
@@ -59,6 +60,13 @@ namespace Grimbel.Map
             link = new CoopLink(host);
             previousBackground = Application.runInBackground;
             Application.runInBackground = true;
+        }
+
+        internal CoopSession(LanRoom room)
+        {
+            Room = room;
+            Host = room.Host;
+            savePath = Path.Combine(Application.persistentDataPath, "last-gap-lan.json");
         }
 
         public void Reset(GameSimulation game)
@@ -88,6 +96,7 @@ namespace Grimbel.Map
                 OrderResult.Stale => "abgelehnt · alter Spielstand",
                 _ => "abgelehnt · ungültig"
             };
+            if (Room != null) Current.Event = null;
             if (author == CoopOrders.Host)
             {
                 if (Visit) Current.Event = null;
@@ -111,6 +120,12 @@ namespace Grimbel.Map
 
         public void Disconnect()
         {
+            if (Room != null)
+            {
+                Room.Disconnect();
+                outgoing = null;
+                return;
+            }
             link.Disconnect();
             outgoing = null;
             retry = Time.unscaledTime + .5f;
@@ -120,6 +135,27 @@ namespace Grimbel.Map
         // On reconnect there is no replay of unconfirmed inputs.
         public void Pump(GameSimulation game, Action<State, GameSimulation> replace)
         {
+            if (Room != null)
+            {
+                Room.Tick(Time.unscaledTimeAsDouble, frame =>
+                {
+                    if (Host) Decide(game, CoopOrders.Guest, JsonUtility.FromJson<CoopRequest>(frame));
+                    else
+                    {
+                        Restore(frame, replace);
+                        Error = null;
+                    }
+                }, () => Host ? (dirty ? JsonUtility.ToJson(Current) : null) :
+                    outgoing == null ? null : JsonUtility.ToJson(outgoing),
+                    () => { dirty = false; outgoing = null; });
+                if (!Room.Online)
+                {
+                    dirty = Host;
+                    outgoing = null;
+                    if (!Host) Current.Epoch = null;
+                }
+                return;
+            }
             try
             {
                 if (!link.Connected)
@@ -259,6 +295,7 @@ namespace Grimbel.Map
 
         public void Dispose()
         {
+            if (Room != null) return;
             link.Dispose();
             Application.runInBackground = previousBackground;
         }
