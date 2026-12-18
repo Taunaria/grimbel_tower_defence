@@ -56,6 +56,8 @@ namespace Grimbel.Map
         {
             this.camera=camera;
             LoadArt();
+            LoadPoses();
+            Application.focusChanged+=FocusChanged;
             canvas=new GameObject("Dorfwacht",typeof(Canvas)).GetComponent<Canvas>();
             canvas.renderMode=RenderMode.ScreenSpaceCamera;
             canvas.worldCamera=camera;
@@ -161,6 +163,8 @@ namespace Grimbel.Map
 
 #if GRIMBEL_PLAYTEST
         internal (Vector2 at,bool held)? TestPointer;
+        internal bool ShowingSpeech => Builder.Line!=null &&
+            labels.Any(label=>label.enabled && label.text==Builder.Line && !label.raycastTarget);
         internal void CheckTypography()
         {
             const string sample="Öl, Äste, Füße · 12,5 s · 3/3";
@@ -178,6 +182,7 @@ namespace Grimbel.Map
         {
             held=UnityEngine.Input.GetMouseButton(0);
             if (pressed) keyboardSlot=0;
+            var previous=cursor;
             cursor=new Vector2(mouse.x/scale,height-mouse.y/scale);
 #if GRIMBEL_PLAYTEST
             if (TestPointer is { } test)
@@ -186,6 +191,8 @@ namespace Grimbel.Map
                 held=test.held;
             }
 #endif
+            if (pressed || held || cursor!=previous || UnityEngine.Input.anyKey ||
+                UnityEngine.Input.mouseScrollDelta!=Vector2.zero) Builder.Wake(Now);
             for (int i=buttons.Count-1;i>=0;i--)
                 if (buttons[i].area.Contains(cursor))
                 {
@@ -201,6 +208,7 @@ namespace Grimbel.Map
         {
             Dismiss();
             ResetMotion();
+            ForgetReactions();
             keyboardSlot=0;
             paths=false;
             keys.Clear();
@@ -267,7 +275,8 @@ namespace Grimbel.Map
                 Label(x+24,y+12,490,more ? "Weitere Erdarbeiten" : "Werkstatt   ·   Optionen",23,Gold,true,true);
                 if (more) extraTools?.Invoke();
                 else menuItems?.Invoke();
-                Button(x+155,y+185,230,41,"Zurück   Esc",Dismiss);
+                if (menu) Option(6,Speech ? "Sprüche ausschalten" : "Sprüche einschalten",ToggleSpeech);
+                Button(menu ? x+275 : x+155,y+185,230,41,"Zurück   Esc",Dismiss);
             }
             else if (book)
             {
@@ -375,6 +384,7 @@ namespace Grimbel.Map
                 for (int n=0;n<16;n++) Dot(at+Quaternion.Euler(0,n*22.5f,0)*Vector3.forward*.68f,color,3);
                 foreach (int i in stroke) Dot(MissionModels.Point(i,map),available(tool,i) ? Mint : Coral,7);
             }
+            SpeechBubble(map);
             Overlay(game);
             Trim();
         }
@@ -385,10 +395,14 @@ namespace Grimbel.Map
             for (int i=texts;i<labels.Count;i++) labels[i].enabled=false;
         }
 
+        void FocusChanged(bool focused) => ForgetReactions();
+
         public void Dispose()
         {
             if (!canvas) return;
             canvas.gameObject.SetActive(false);
+            Application.focusChanged-=FocusChanged;
+            foreach (var pose in poses) if (pose) GapView.Release(pose);
             foreach (var sprite in sprites) GapView.Release(sprite);
             if (Application.isPlaying) UnityEngine.Object.Destroy(canvas.gameObject);
             else UnityEngine.Object.DestroyImmediate(canvas.gameObject);

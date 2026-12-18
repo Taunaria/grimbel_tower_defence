@@ -18,6 +18,7 @@ namespace Grimbel.Map
         private int sequence, nextId, priority;
         private bool grid, dragging;
         private int[] proposal=Array.Empty<int>();
+        internal bool MaterialBlocked { get; private set; }
         private string estimate;
         private long estimateStep;
         private int estimateOrders;
@@ -145,6 +146,7 @@ namespace Grimbel.Map
             else pendingSelection = id;
             foreach (int cell in cells) Send(WorkCommand.Build(id, kind, cell));
             Preview();
+            hud.Builder.Offer(BuilderEvent.Build);
             return true;
         }
 
@@ -164,20 +166,35 @@ namespace Grimbel.Map
         private void Request(CoopRequest request)
         {
             Coop.Submit(Game, request);
-            if (Coop.Host) ShowOrders();
+            if (Coop.Host)
+            {
+                ShowOrders();
+                if (request.Action==WorkAction.Add && Coop.Current.HostResult==CoopSession.Shortage)
+                    hud.Builder.Offer(BuilderEvent.Shortage);
+            }
         }
 
         private void ShowOrders()
         {
             var before = Board.Sections.Length;
             Board = CoopOrders.Project(Coop.Current.Snapshot);
-            if (Board.Sections.Length > before) selected = Board.Sections.Last().Order.OrderId;
+            if (Board.Sections.Length > before)
+            {
+                selected = Board.Sections.Last().Order.OrderId;
+                for (int i=before;i<Board.Sections.Length;i++)
+                    if (CoopOrders.Owner(Coop.Current.Snapshot,Board.Sections[i].Order.OrderId)==Coop.Role)
+                    {
+                        hud.Builder.Offer(BuilderEvent.Build);
+                        break;
+                    }
+            }
             models.Sites(Board, land.Map, Game.Construction);
         }
 
         private void Adopt(CoopSession.State state, GameSimulation game)
         {
-            if (epoch==state.Epoch && game.Step>Game.Step)
+            if (!Coop.Connected) hud.ForgetReactions();
+            else if (epoch==state.Epoch && game.Step>Game.Step)
                 hud.CheckGuestCompletion(Board,state.Snapshot.Construction);
             if (epoch != state.Epoch)
             {
@@ -371,6 +388,7 @@ namespace Grimbel.Map
 
         (string detail,string timing,bool valid) Offer()
         {
+            MaterialBlocked=false;
             var order=WorkCommand.Build(1,tool,0);
             string cost=tool==WorkKind.Trench ? $"Graben · {Math.Max(1,proposal.Length)} Feld(er) · ohne Material" :
                 $"{TitleForOrder()} · {order.Cost.Stone} Stein + {order.Cost.Wood} Holz";
@@ -393,7 +411,13 @@ namespace Grimbel.Map
             }
             string work=$"{order.WorkSteps*proposal.Length*.1:0.#} s Arbeit";
             if (order.Cost.Stone>Board.Free.Stone || order.Cost.Wood>Board.Free.Wood)
-                return (cost,Coop==null ? work+" · Material fehlt, wartet" : "Zu wenig freies Material",Coop==null);
+            {
+                MaterialBlocked=Coop!=null;
+                int stone=Math.Max(0,order.Cost.Stone-Board.Free.Stone);
+                int wood=Math.Max(0,order.Cost.Wood-Board.Free.Wood);
+                string missing=$"Fehlt: {stone} Stein + {wood} Holz";
+                return (cost,MaterialBlocked ? missing : work+" · "+missing+" · wartet",!MaterialBlocked);
+            }
             if (Game.IsHome) return (cost,work+" · kein Angriff im Dorf",true);
             if (Game.Mission.Phase==MissionPhase.Attack) return (cost,work+" · Angriff läuft",true);
             if (estimate==null || Game.Step-estimateStep>=10 || estimateStep>Game.Step || estimateOrders!=Board.Sections.Length)
@@ -421,9 +445,12 @@ namespace Grimbel.Map
                 if (!modal && Coop.Host && Input.GetKeyDown(KeyCode.F5)) SaveOrLoad(false);
                 if (!modal && Coop.Host && Input.GetKeyDown(KeyCode.F9)) SaveOrLoad(true);
                 if (!modal && !Coop.Host && Input.GetKeyDown(KeyCode.F8)) Coop.Disconnect();
+                string result=Coop.Current.GuestResult;
                 var previous = Coop.Current.Snapshot;
                 Coop.Pump(Game, Adopt);
                 if (Coop.Host && previous != Coop.Current.Snapshot) ShowOrders();
+                if (!Coop.Host && result!=Coop.Current.GuestResult && Coop.Current.GuestResult==CoopSession.Shortage)
+                    hud.Builder.Offer(BuilderEvent.Shortage);
             }
             if (parkedHome != null) session.Pump(parkedHome, Adopt);
             bool visitor=Game.IsHome && !Coop.Host;
@@ -500,6 +527,7 @@ namespace Grimbel.Map
         {
             hud.FrameCamera(angle,zoom);
             bool warning=Game.Construction.CrossingState==Crossing.Ice && Coop?.ThawStep==Game.Step+1;
+            hud.Observe(Game,Coop,warning);
             models.Village(land,Game,elapsedTicks,warning);
             if (Coop is { ThawStep: > 0 })
             {

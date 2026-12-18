@@ -176,6 +176,7 @@ namespace Grimbel.Map
             try
             {
                 Selected=Session.Submit(input);
+                if (input.action==WorkAction.Add) hud.Builder.Offer(BuilderEvent.Build);
                 CanBuild=false;
                 Timing="";
                 Bill=null;
@@ -267,6 +268,7 @@ namespace Grimbel.Map
             models.Pose(board,Game,land.Map,-1);
             models.Render(Game.Mission.Finished ? 1 : elapsed/(float)SimulationTime.StepDuration.Ticks);
             models.Village(land,Game,elapsed,false);
+            hud.Observe(Game,null,false);
             hud.GroundPanel(this,board,land.Map,models);
         }
 

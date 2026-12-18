@@ -20,6 +20,7 @@ namespace Grimbel.Map
             public string[] Seals = Array.Empty<string>();
         }
 
+        internal const string Shortage="abgelehnt · Material fehlt";
         public readonly bool Host;
         public readonly int ThawStep;
         public readonly bool Visit;
@@ -82,7 +83,7 @@ namespace Grimbel.Map
                 OrderResult.ReadOnly => "Nur Ansicht",
                 OrderResult.Accepted => "angenommen",
                 OrderResult.Occupied => "abgelehnt · Feld belegt",
-                OrderResult.Insufficient => "abgelehnt · Material fehlt",
+                OrderResult.Insufficient => Shortage,
                 OrderResult.NotOwner => "abgelehnt · fremder Auftrag",
                 OrderResult.Stale => "abgelehnt · alter Spielstand",
                 _ => "abgelehnt · ungültig"

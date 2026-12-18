@@ -110,6 +110,7 @@ namespace Grimbel.Map
             view.Frame();
             yield return rendered;
             string digest = Fingerprint();
+            Require(view.Hud.Builder.Line==null,"speech during visit");
             Debug.Log($"Village {role} {name} step={view.Game.Step} sections={view.Board.Sections.Length} " +
                 $"free={view.Board.Free.Stone}/{view.Board.Free.Wood} seals={session.Current.Seals.Length} " +
                 $"guest={session.Current.GuestResult} sha256={digest}");
@@ -208,6 +209,7 @@ namespace Grimbel.Map
                 }
                 foreach (long step in view.WeatherSteps)
                 {
+                    view.Hud.TestTime+=21;
                     if (session.Host) view.NextWeatherStep();
                     yield return Until(() => view.Game.Step == step, "weather step " + step);
                     if (run == "reload" && (step == MissionRules.FrostStep-1 || step == thaw-1))
@@ -230,6 +232,11 @@ namespace Grimbel.Map
                     view.Frame();
                     yield return rendered;
                     var game = view.Game;
+                    var builder=view.Hud.Builder;
+                    if (step==MissionRules.FrostStep) Require(builder.Pose==5 && builder.Line!=null,"frost");
+                    if (step==thaw-1)
+                        Require(run=="direct" ? builder.Pose==4 && builder.Line=="Das Eis taut! Runter da!" :
+                            builder.Pose==0 && builder.Line==null,"warning and reload");
                     var job = view.Board.Sections.Single();
                     var unit = game.Mission.Capture().Attackers.Single();
                     var workers = view.Board.Workers;
@@ -273,6 +280,9 @@ namespace Grimbel.Map
             yield return rendered;
             view = GetComponent<GapView>().Mission;
             session = view.Coop;
+            view.Hud.TestTime=100;
+            view.Hud.Speech=true;
+            view.Hud.Reduced=false;
             bool host = session.Host;
             role = host ? "host" : "guest";
             other = host ? "guest" : "host";
@@ -314,6 +324,7 @@ namespace Grimbel.Map
             if (!host) view.Place(WorkKind.TowerUpgrade, Tower);
             yield return Until(() => session.Current.GuestResult.Contains("Material fehlt"), "materials");
             yield return Checkpoint("materials");
+            Require(view.Hud.Builder.Pose==(host ? 2 : 3),"local order result");
             var duration = TimeSpan.FromTicks(SimulationTime.StepDuration.Ticks * 210);
             if (host)
             {
@@ -332,10 +343,12 @@ namespace Grimbel.Map
             yield return Until(() => session.Connected && view.Game.Step == 420, "reconnect");
             string complete = Fingerprint();
             yield return Checkpoint("reconnected", true);
+            Require(view.Hud.Builder.Pose==0 && view.Hud.Builder.Line==null,"reconnect replay");
             if (host) view.SaveOrLoad(true);
             yield return Until(() => session.Current.Event == "Geladen", "load");
             Require(saved == Fingerprint(), "save mismatch");
             yield return Checkpoint("loaded");
+            Require(view.Hud.Builder.Pose==0 && view.Hud.Builder.Line==null,"load replay");
             if (host) view.Advance(duration);
             yield return Until(() => view.Game.Step == 420, "rebuild");
             Require(complete == Fingerprint(), "replay mismatch");

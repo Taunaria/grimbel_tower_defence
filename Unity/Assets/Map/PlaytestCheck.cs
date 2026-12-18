@@ -10,7 +10,7 @@ using static Grimbel.Simulation.LastGap;
 namespace Grimbel.Map
 {
     // Only the local Mac playtest build contains this opt-in driver.
-    public sealed class PlaytestCheck : MonoBehaviour
+    public sealed partial class PlaytestCheck : MonoBehaviour
     {
         private MissionView view;
         private string output;
@@ -142,6 +142,7 @@ namespace Grimbel.Map
 
             Require(!view.Hud.Diagnostic,"diagnostic default");
             Debug.Log($"Workshop resolution {Screen.width}x{Screen.height}");
+            yield return CheckBuilder(initial);
             Capture("Start");
             view.Hud.TestPointer=(new Vector2(382,72),false);
             yield return rendered;

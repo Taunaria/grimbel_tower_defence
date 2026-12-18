@@ -246,6 +246,13 @@ namespace Grimbel.Map
                 Label(x+10,dock+13,333,detail,16,Ink,true,true);
                 Label(x+10,dock+39,333,timing,15,Ink,true,true);
                 if (valid) Button(x+14,dock+68,325,38,Title(tool)+" bauen",confirm,true);
+                else if (view.MaterialBlocked)
+                {
+                    // Explain a blocked attempt locally. Never submit the disabled order.
+                    var area=new Rect(x+14,dock+68,325,38);
+                    buttons.Add((area,()=>Builder.Offer(BuilderEvent.Shortage)));
+                    Label(x+10,dock+72,333,"Bau gesperrt · Material fehlt",15,Ink,true,true);
+                }
                 else Label(x+10,dock+72,333,tool==WorkKind.Trench ? "Freie Felder ziehen" :
                     game.Construction.IsWall(Gap) ? "Lücke geschlossen" : "Lücke offen",15,Ink,false,true);
                 Jobs(jobs,selected,select,view.Change,c=>Title(c.Kind),coop);
@@ -289,6 +296,7 @@ namespace Grimbel.Map
                 if (board.Workers[0].Section>=0) Trace(board.Workers[0].Cell,0,Gold,.29f);
                 Trace(unit.Active ? unit.Cell : Entrance,-1,Mint,-.29f);
             }
+            SpeechBubble(null);
             Overlay(game);
             Trim();
         }
