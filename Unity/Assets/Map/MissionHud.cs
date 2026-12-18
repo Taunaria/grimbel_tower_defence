@@ -12,7 +12,17 @@ namespace Grimbel.Map
     // and hit rectangles, including the projected route markers.
     internal sealed partial class MissionHud : IDisposable
     {
-        public const int Side=312;
+        readonly Texture2D sheet=Resources.Load<Texture2D>("Workshop");
+        readonly Dictionary<Rect,Sprite> sprites=new();
+        readonly List<Rect> shields=new();
+        readonly WorkshopKeys keys=new();
+        public bool Diagnostic { get; private set; }
+        bool paths, book;
+        Action accepted;
+        string question;
+        float left, dock;
+        public bool Modal => accepted!=null || book;
+        public WorkshopKeys Keys => keys;
         private readonly Camera camera;
         private readonly Canvas canvas;
         private readonly RectTransform background;
@@ -24,9 +34,9 @@ namespace Grimbel.Map
         private int header;
         private float width,height,scale;
         private Vector2 cursor;
-        private static readonly Color Ink=new Color32(16,32,39,255), Slate=new Color32(33,57,63,255),
+        private static readonly Color Ink=new Color32(47,24,16,255), Slate=new Color32(103,54,24,255),
             Mint=new Color32(117,235,191,255), Gold=new Color32(255,195,94,255),
-            Paper=new Color32(254,245,219,255), Soft=new Color32(171,201,198,255),
+            Paper=new Color32(254,245,219,255), Soft=new Color32(234,205,158,255),
             Coral=new Color32(255,128,100,255);
 
         public MissionHud(Camera camera)
@@ -54,6 +64,17 @@ namespace Grimbel.Map
             return scale;
         }
 
+        public void FrameCamera(float angle,float zoom)
+        {
+            float factor=Layout()/camera.pixelHeight;
+            float sin=Mathf.Abs(Mathf.Sin(angle*Mathf.Deg2Rad)),cos=Mathf.Abs(Mathf.Cos(angle*Mathf.Deg2Rad));
+            camera.orthographicSize=zoom*.515f*Mathf.Max((Width*cos+Depth*sin+1)/camera.aspect,
+                ((Width*sin+Depth*cos)*.74f+3)/(1-188*factor));
+            camera.transform.rotation=Quaternion.Euler(47,angle,0);
+            camera.transform.position=new Vector3(Width/2,1.8f,Depth/2)-camera.transform.forward*40
+                -camera.transform.up*(camera.orthographicSize*68*factor);
+        }
+
         private T Element<T>(List<T> pool,int index,Rect rect,Color color) where T:Graphic
         {
             if (index==pool.Count)
@@ -72,6 +93,7 @@ namespace Grimbel.Map
             t.sizeDelta=rect.size;
             t.localRotation=Quaternion.identity;
             item.color=color;
+            if (item is Image image) image.sprite=null;
             return item;
         }
 
@@ -85,34 +107,145 @@ namespace Grimbel.Map
             label.fontSize=size;
             label.fontStyle=bold ? FontStyle.Bold : FontStyle.Normal;
             label.alignment=center ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
-            label.horizontalOverflow=HorizontalWrapMode.Overflow;
+            label.resizeTextForBestFit=true;
+            label.resizeTextMinSize=12;
+            label.resizeTextMaxSize=size;
+            label.horizontalOverflow=HorizontalWrapMode.Wrap;
             label.verticalOverflow=VerticalWrapMode.Overflow;
             label.text=value;
         }
 
-        private void Button(float x,float y,float w,float h,string title,Action click,bool highlight=false)
+        // A2 is the source atlas. Slice illustrations and blank lengths of wood,
+        // never the example counters, map or tool captions.
+        void Art(float x,float y,float w,float h,int u,int v,int sw,int sh)
+        {
+            var source=new Rect(u,sheet.height-v-sh,sw,sh);
+            if (!sprites.TryGetValue(source,out var sprite))
+                sprites[source]=sprite=Sprite.Create(sheet,source,Vector2.one*.5f,100,0,SpriteMeshType.FullRect);
+            Box(x,y,w,h,Color.white).sprite=sprite;
+        }
+
+        void Panel(float x,float y,float w,float h)
+        {
+            shields.Add(new Rect(x,y,w,h));
+            Box(x,y+3,w,h,Ink);
+            Box(x,y,w,h,new Color32(187,116,46,255));
+            Box(x+2,y+2,w-4,h-4,Ink);
+        }
+
+        void Sign(float x,float y,float w,float h)
+        {
+            shields.Add(new Rect(x,y,w,h));
+            Art(x,y,28,h,475,14,34,67);
+            Art(x+28,y,w-47,h,507,14,8,67);
+            Art(x+w-19,y,19,h,830,14,23,67);
+        }
+
+        void Button(float x,float y,float w,float h,string title,Action click,bool highlight=false)
         {
             var area=new Rect(x,y,w,h);
             buttons.Add((area,click));
-            Box(x,y,w,h,area.Contains(cursor) ? Paper : highlight ? Gold : Slate);
-            Label(x,y+(h-23)/2,w,title,15,highlight || area.Contains(cursor) ? Ink : Paper,true,true);
+            bool light=area.Contains(cursor) || highlight;
+            Box(x,y,w,h,light ? Paper : new Color32(184,115,53,255));
+            Box(x+1,y+1,w-2,h-2,light ? Gold : Slate);
+            Label(x+3,y+(h-23)/2,w-6,title,15,light ? Ink : Paper,true,true);
         }
 
         public bool Input(Vector3 mouse, bool pressed)
         {
             cursor=new Vector2(mouse.x/scale,height-mouse.y/scale);
-            foreach (var b in buttons)
-                if (b.area.Contains(cursor))
+            for (int i=buttons.Count-1;i>=0;i--)
+                if (buttons[i].area.Contains(cursor))
                 {
-                    if (pressed) b.click();
+                    if (pressed) buttons[i].click();
                     return true;
                 }
-            return cursor.x>=width-Side || cursor.y<header || cursor.y>height-55;
+            return Modal || shields.Exists(r=>r.Contains(cursor));
+        }
+
+        public void Ask(string title,Action action) { question=title; accepted=action; book=false; }
+        public void Dismiss() { accepted=null; book=false; }
+        public void Reset()
+        {
+            Dismiss();
+            paths=false;
+            keys.Clear();
+        }
+
+        public void ToggleDiagnostic()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || GRIMBEL_PLAYTEST
+            Diagnostic=!Diagnostic;
+#endif
+        }
+
+        public bool ReadOverlay()
+        {
+            if (UnityEngine.Input.GetKeyDown(KeyCode.F3)) ToggleDiagnostic();
+            if (!Modal) return false;
+            if (UnityEngine.Input.GetKeyDown(KeyCode.Escape)) Dismiss();
+            return true;
+        }
+
+        void BeginFrame()
+        {
+            images=texts=0;
+            buttons.Clear();
+            shields.Clear();
+            header=60;
+            left=(width-1220)/2;
+            shields.Add(new Rect(left,0,1220,56));
+            dock=height-128;
+        }
+
+        void Overlay(GameSimulation game,bool visitor=false)
+        {
+            if (Diagnostic)
+            {
+                Panel(left+12,115,286,86);
+                Label(left+24,121,262,$"Diagnose   ·   Schritt {game.Step}",17,Gold,true);
+                Label(left+24,148,262,game.RuleVersion,15,Paper);
+                Label(left+24,171,262,$"Aufträge   {game.Construction.Capture().Sections.Length}    ·    F3 schließen",14,Soft);
+            }
+            if (keys.Cell>=0 && !visitor && !Modal && game.Mission?.Finished!=true)
+            {
+                var point=Project(MissionModels.Point(keys.Cell));
+                Box(point.x-7,point.y-7,14,14,Gold).rectTransform.localRotation=Quaternion.Euler(0,0,45);
+                Panel(left+325,112,564,45);
+                Label(left+336,121,492,keys.Name+"   ·   Strg + 1–9 belegen/lösen    ·    Alt + "+(keys.Binding=="" ? "–" : keys.Binding),16,Paper,true);
+                Button(left+842,118,40,32,"×",keys.Clear);
+            }
+            if (!Modal) return;
+            buttons.Clear();
+            // Hide underlying type as the canvas pools all text above the pictures.
+            for (int i=0;i<texts;i++) labels[i].enabled=false;
+            Box(0,0,width,height,new Color(0,0,0,.62f));
+            float x=width/2-270,y=height/2-120;
+            Panel(x,y,540,240);
+            if (book)
+            {
+                Label(x+24,y+12,490,"Feldbuch   ·   Die letzte Lücke",23,Gold,true);
+                Label(x+24,y+56,490,"Den Kessel zwei Wellen lang schützen.",18,Paper,true);
+                Label(x+24,y+90,490,"Q/E drehen   ·   Mausrad zoomen   ·   G Raster",16,Soft);
+                if (!visitor)
+                {
+                    Label(x+24,y+120,490,"Werkzeug wählen, Ziel prüfen und Bau bestätigen.",16,Soft);
+                    Label(x+24,y+148,490,"Tab blättert · Strg + Ziffer belegt · Alt + Ziffer wählt",16,Soft);
+                }
+                Button(x+155,y+190,230,36,"Zurück   Esc",Dismiss);
+            }
+            else
+            {
+                Label(x+20,y+48,500,question,22,Paper,true,true);
+                Label(x+20,y+88,500,"Diese Änderung wird sofort wirksam.",16,Soft,false,true);
+                Button(x+45,y+152,210,48,"Abbrechen   Esc",Dismiss);
+                Button(x+285,y+152,210,48,"Bestätigen",()=>{ var action=accepted; Dismiss(); action(); },true);
+            }
         }
 
         private static string Title(WorkKind kind) => kind switch
         {
-            WorkKind.Wall=>"Mauer", WorkKind.Trench=>"Graben", _=>"Turmausbau"
+            WorkKind.Wall=>"Mauer", WorkKind.Trench=>"Graben", WorkKind.Repair=>"Reparatur", WorkKind.Terrain=>"Gelände", _=>"Balliste"
         };
 
         private static string State(WorkState state) => state switch
@@ -121,201 +254,6 @@ namespace Grimbel.Map
             WorkState.Paused=>"Pausiert", WorkState.Disabled=>"Anteil 0 %", WorkState.Done=>"Fertig",
             WorkState.Walking=>"Anmarsch", WorkState.Working=>"In Arbeit", _=>"Wartet"
         };
-
-        public void Draw(GameSimulation game,ConstructionSnapshot board,IGrouping<int,WorkSection>[] jobs,
-            int selected,int walking,WorkKind tool,bool grid,string notice,Action<WorkKind> choose,
-            Action confirm,Action<int> select,Action<WorkAction> change,Action toggle,Action start,bool hasForecast,
-            CoopSession coop, Action returnHome = null)
-        {
-            images=texts=0;
-            buttons.Clear();
-            float left=width-Side, x=left+20;
-            header=coop==null ? 66 : 125;
-            bool guest=coop is { Host: false };
-            var m=game.Mission;
-            var rules=m.Rules;
-            string phase=m.Phase switch {
-                MissionPhase.Planning=>"Planung", MissionPhase.Building=>"Aufbau", MissionPhase.Attack=>"Angriff",
-                MissionPhase.Recovery=>"Atempause", MissionPhase.Victory=>"Sieg", _=>"Niederlage" };
-            long remaining=(m.Phase==MissionPhase.Recovery ? rules.RecoverySeconds : rules.BuildSeconds)*10L
-                -(game.Step-m.PhaseStart);
-            string timer=m.Phase==MissionPhase.Attack || m.Finished ? $"{game.Step*.1:0.0} s" :
-                $"{Math.Max(0,remaining)*.1:0.0} s bis Angriff";
-            Box(0,0,width,66,Ink);
-            Box(left,0,Side,height,Ink);
-            Box(0,64,left,2,Slate);
-            Box(left,0,2,height,Slate);
-            Label(24,16,270,"Die letzte Lücke",25,Paper,true);
-#if GTD_V5
-            Button(left-310,15,126,36,"Gelände   F4",()=>camera.GetComponent<GapView>().GroundRequested=true);
-#endif
-            Label(285,20,190,$"WELLE   {m.Wave} / 2",17,Soft,true);
-            Label(453,20,190,$"KESSEL   {m.Cauldron} / {rules.CauldronHealth}",17,m.Cauldron<=1 ? Coral : Mint,true);
-            Button(left-172,15,152,36,grid ? "Raster aus   G" : "Raster ein   G",toggle);
-            if (returnHome!=null)
-            {
-                Button(left-320,15,140,36,"Heimatdorf   H",returnHome,m.Finished);
-                if (m.Finished && notice=="Speichern fehlgeschlagen") Label(x,410,270,notice,16,Coral);
-            }
-            if (coop!=null)
-            {
-                var state=coop.Current;
-                Box(0,66,left,59,Ink);
-                Label(24,70,260,$"{coop.Role}   ·   {(coop.Connected ? "verbunden" : "warte auf Verbindung")}",
-                    14,coop.Connected ? Mint : Coral,true);
-                Label(24,95,260,coop.Host ? "F5  Speichern     F9  Laden" : "F8  Neu verbinden",14,Soft);
-                Label(305,70,280,"Gastgeber   ·   "+(state.HostResult ?? "–"),14,Paper,true);
-                Label(305,95,280,"Gast   ·   "+(state.GuestResult ?? "–"),14,Paper,true);
-                Label(600,70,280,$"Reserviert   {board.Sections.Sum(s=>s.Reserved.Stone)} Stein   /   " +
-                    $"{board.Sections.Sum(s=>s.Reserved.Wood)} Holz",15,Gold,true);
-                Label(600,95,280,coop.Error ?? state.Event ?? "Gemeinsames Dorf",14,coop.Error==null ? Soft : Coral);
-            }
-            Label(x,15,265,phase,27,m.Phase==MissionPhase.Defeat ? Coral : Gold,true);
-            Label(x,50,268,timer,17,Paper);
-            Box(x,90,272,2,Slate);
-            if (m.Finished)
-            {
-                Label(x,115,270,m.Cauldron>0 ? "Der Kessel hält!" : "Der Kessel ist zerstört.",21,Paper,true);
-                Label(x,159,270,$"Anmarsch gesamt   {walking*.1:0.0} s",16,Soft);
-                Label(x,213,270,"ABGESCHLOSSEN",14,Mint,true);
-                int y=250;
-                if (!jobs.Any(j=>j.Any(s=>s.State==WorkState.Done))) Label(x,y,270,"Keine Arbeiten",16,Paper);
-                foreach(var group in jobs.SelectMany(j=>j).Where(s=>s.State==WorkState.Done).GroupBy(s=>s.Order.Kind))
-                {
-                    Label(x,y,270,$"{Title(group.Key)}   ×  {group.Count()}",18,Paper);
-                    y+=32;
-                }
-                if (!guest) Button(x,height-75,272,52,"Neu starten   R",start,true);
-                else Label(x,height-64,268,"Neustart beim Gastgeber",17,Soft,true);
-            }
-            else
-            {
-                var free=coop==null ? game.Construction.Free : board.Free;
-                Label(x,105,270,$"Frei     {free.Stone} Stein    /    {free.Wood} Holz",17,Mint,true);
-                Label(x,147,270,"BAUPLAN",13,Soft,true);
-                Button(x,177,128,38,"Mauer",()=>choose(WorkKind.Wall),tool==WorkKind.Wall);
-                Button(x+136,177,136,38,"Turmausbau",()=>choose(WorkKind.TowerUpgrade),tool==WorkKind.TowerUpgrade);
-                Button(x,223,272,35,"Graben ziehen",()=>choose(WorkKind.Trench),tool==WorkKind.Trench);
-                bool trench=tool==WorkKind.Trench;
-                Label(x,268,270,trench ? "Kein Material   ·   8 s je Feld" : "6 Stein   ·   2 Holz   ·   60 s",16,Paper,true);
-                Label(x,293,270,"Arbeitszeit für einen Goblin",14,Soft);
-                if (trench) Label(x,330,270,"Felder auf der Karte ziehen",16,Gold,true);
-                else Button(x,325,272,38,tool==WorkKind.Wall ? "Lücke schließen" : "Balliste bauen",confirm);
-                Label(x,373,270,notice,14,Gold);
-                Box(x,409,272,2,Slate);
-                Label(x,423,270,$"AUFTRÄGE   {jobs.Length}",14,Soft,true);
-                var owner=coop!=null && selected!=0 ? CoopOrders.Owner(coop.Current.Snapshot,selected) : null;
-                if (owner!=null) Label(x+126,423,146,"Von "+owner,14,Gold,true);
-                if (jobs.Length==0) Label(x,465,270,"Noch keine Aufträge",16,Paper);
-                else
-                {
-                    int idx=Array.FindIndex(jobs,j=>j.Key==selected);
-                    var job=jobs[idx];
-                    var active=job.FirstOrDefault(s=>s.State!=WorkState.Done) ?? job.First();
-                    int pct=(int)(100L*job.Sum(s=>s.Progress)/job.Sum(s=>s.Order.WorkSteps));
-                    bool blocked=active.State is WorkState.NoAccess or WorkState.MissingMaterials or WorkState.Disabled;
-                    Button(x,456,38,34,"<",()=>select(jobs[(idx+jobs.Length-1)%jobs.Length].Key));
-                    Button(x+234,456,38,34,">",()=>select(jobs[(idx+1)%jobs.Length].Key));
-                    Label(x+40,460,192,$"{idx+1}   {Title(active.Order.Kind)}{(active.Order.Urgent ? " !" : "")}",16,Paper,true,true);
-                    Box(x,503,272,6,Slate);
-                    Box(x,503,2.72f*pct,6,Mint);
-                    string status=game.Paused && !blocked && active.State!=WorkState.Paused ? "Geplant" : State(active.State);
-                    Label(x,517,272,$"{status}    {pct} %",16,blocked ? Coral : Mint,true);
-                    if (active.State!=WorkState.Done && (coop==null || owner==coop.Role))
-                    {
-                        bool pause=active.State==WorkState.Paused;
-                        Button(x,550,93,35,"Vorrang",()=>change(WorkAction.Prioritize));
-                        Button(x+99,550,80,35,pause ? "Weiter" : "Pause",()=>change(pause ? WorkAction.Resume : WorkAction.Pause));
-                        Button(x+185,550,87,35,"Abbruch",()=>change(WorkAction.Cancel));
-                    }
-                }
-                int Assigned(WorkKind kind) => board.Workers.Count(w=>w.Section>=0 &&
-                    board.Sections[w.Section].Order.Kind==kind);
-                Label(x,591,270,$"Soll   {board.Shares[0]} % Vorrat  /  {board.Shares[1]} % Erde  /  {board.Shares[2]} % Bau",14,Soft);
-                Label(x,614,270,$"Einsatz   0 Vorrat  /  {Assigned(WorkKind.Trench)} Erde  /  " +
-                    $"{Assigned(WorkKind.Wall)+Assigned(WorkKind.TowerUpgrade)} Bau",14,Paper);
-                if (guest) Label(x,height-64,268,"Spielzeit beim Gastgeber",17,Soft,true);
-                else if (game.Paused) Button(x,height-75,272,52,"Start   ·   Leertaste",start,true);
-                else Label(x,height-64,268,"R    Neu starten",17,Paper,true);
-            }
-            Box(0,height-52,left,52,Ink);
-            Label(23,height-38,255,"Q / E   Drehen    ·    Rad   Zoom",15,Soft);
-            Label(306,height-38,255,"Fußgänger",15,Mint,true);
-            Label(441,height-38,200,"Kletterer",15,Gold,true);
-            Label(582,height-38,300,game.Construction.IsWall(Gap) ? "Lücke geschlossen" : hasForecast ? "Weiß   ·   geplanter Fußweg" :
-                "Lücke offen    ·    Umweg am Turm",15,Paper);
-        }
-
-        public void DrawVillage(ConstructionSnapshot board, IGrouping<int,WorkSection>[] jobs,
-            int selected, WorkKind tool, bool grid, CoopSession coop, Action<WorkKind> choose,
-            Action<int> select, Action<WorkAction> change, Action toggle, Action mission, bool paused, Action begin)
-        {
-            images=texts=0;
-            buttons.Clear();
-            header=74;
-            float left=width-Side, x=left+20;
-            var state=coop.Current;
-            Box(0,0,left,header,Ink);
-            Box(left,0,Side,height,Ink);
-            Box(0,height-52,left,52,Ink);
-            Label(24,18,240,"Heimatdorf",26,Paper,true);
-            Label(226,23,230,$"SIEGEL    {state.Seals.Length}",16,Gold,true);
-            Label(420,23,280,coop.Role+(coop.Connected ? "   ·   verbunden" : "   ·   wartet"),
-                16,coop.Connected ? Mint : Soft,true);
-            Button(left-172,19,152,36,grid ? "Raster aus   G" : "Raster ein   G",toggle);
-            Label(x,21,270,coop.Host ? "Dorf gestalten" : "Zu Besuch",25,Paper,true);
-            Label(x,68,270,$"Frei    {board.Free.Stone} Stein   /   {board.Free.Wood} Holz",17,Mint,true);
-            Box(x,109,272,2,Slate);
-            if (coop.Host)
-            {
-                Label(x,133,270,"BAUPLAN",14,Soft,true);
-                Button(x,168,128,40,"Mauer",()=>choose(WorkKind.Wall),tool==WorkKind.Wall);
-                Button(x+136,168,136,40,"Turmausbau",()=>choose(WorkKind.TowerUpgrade),tool==WorkKind.TowerUpgrade);
-                Button(x,216,272,40,"Graben ziehen",()=>choose(WorkKind.Trench),tool==WorkKind.Trench);
-                Label(x,269,270,tool==WorkKind.Trench ? "Über freie Felder ziehen" :
-                    tool==WorkKind.Wall ? "Freies Feld anklicken" : "Wachturm anklicken",16,Soft);
-                Label(x,298,270,tool==WorkKind.Trench ? "Nur Arbeitszeit" : "6 Stein   ·   2 Holz",15,Gold);
-            }
-            else
-            {
-                Label(x,143,270,"Nur Ansicht",20,Gold,true);
-                Label(x,190,270,"Sieh dich im Dorf um.",16,Paper);
-                Label(x,221,270,"Der Gastgeber baut weiter.",16,Paper);
-                Label(x,270,270,"Q / E    Drehen",16,Soft);
-                Label(x,298,270,"Mausrad    Zoom",16,Soft);
-            }
-            Box(x,344,272,2,Slate);
-            Label(x,366,270,$"AUFTRÄGE   {jobs.Length}",14,Soft,true);
-            if (jobs.Length>0)
-            {
-                int i=Array.FindIndex(jobs,j=>j.Key==selected);
-                var job=jobs[i];
-                var part=job.FirstOrDefault(s=>s.State!=WorkState.Done) ?? job.First();
-                int pct=(int)(100L*job.Sum(s=>s.Progress)/job.Sum(s=>s.Order.WorkSteps));
-                Button(x,404,38,34,"<",()=>select(jobs[(i+jobs.Length-1)%jobs.Length].Key));
-                Button(x+234,404,38,34,">",()=>select(jobs[(i+1)%jobs.Length].Key));
-                Label(x+40,409,192,$"{i+1}   {Title(part.Order.Kind)}",16,Paper,true,true);
-                Box(x,456,272,6,Slate);
-                Box(x,456,2.72f*pct,6,Mint);
-                Label(x,474,272,$"{State(part.State)}    {pct} %",16,Mint,true);
-                if (coop.Host && part.State!=WorkState.Done)
-                {
-                    bool pause=part.State==WorkState.Paused;
-                    Button(x,512,93,35,"Vorrang",()=>change(WorkAction.Prioritize));
-                    Button(x+99,512,80,35,pause ? "Weiter" : "Pause",()=>change(pause ? WorkAction.Resume : WorkAction.Pause));
-                    Button(x+185,512,87,35,"Abbruch",()=>change(WorkAction.Cancel));
-                }
-            }
-            if (coop.Host)
-            {
-                if (paused) Button(x,height-140,272,46,"Bau starten   ·   Leertaste",begin,true);
-                Button(x,height-79,272,50,"Zur Mission   H",mission,!paused);
-            }
-            else Label(x,height-66,270,"F8    Neu verbinden",16,Soft);
-            Label(23,height-38,255,"Q / E   Drehen    ·    Rad   Zoom",15,Soft);
-            Label(290,height-38,260,coop.Host ? "F5   Speichern     F9   Laden" : "Besuch   ·   Nur Ansicht",15,Mint,true);
-            Label(553,height-38,345,coop.Error ?? state.Event ?? state.HostResult ?? "",15,Gold,true);
-        }
 
         internal static IEnumerable<int> WeatherPath(GameSimulation game, int start, int worker)
         {
@@ -326,65 +264,6 @@ namespace Grimbel.Map
                 cell = worker < 0 ? game.Mission.NextCell(cell, AttackerKind.Walker) :
                     game.Construction.NextWorkCell(worker, cell);
             }
-        }
-
-        public void DrawWeather(GameSimulation game, ConstructionSnapshot board, CoopSession coop,
-            Action next, long last)
-        {
-            images = texts = 0;
-            buttons.Clear();
-            header = 74;
-            float left = width - Side, x = left + 20;
-            var phase = game.Construction.CrossingState;
-            bool ice = phase == Crossing.Ice;
-            string title = ice ? "Frost" : phase == Crossing.Water ? "Wasser" : "Tauwetter";
-            var unit = game.Mission.Capture().Attackers.FirstOrDefault();
-            var job = board.Sections.FirstOrDefault();
-            var worker = board.Workers[0];
-            Box(0,0,left,header,Ink);
-            Box(left,0,Side,height,Ink);
-            Box(0,height-52,left,52,Ink);
-            Label(24,18,320,"Die letzte Lücke",25,Paper,true);
-            Label(295,22,240,"KOOP   /   WETTERTEST",16,Soft,true);
-            Label(left-275,22,255,coop.Role + (coop.Connected ? "   ·   verbunden" : "   ·   wartet"),
-                16,coop.Connected ? Mint : Coral,true);
-            Label(x,21,260,"SCHRITT   " + game.Step,15,Soft,true);
-            Label(x,57,270,title,30,Paper,true);
-            Label(x,109,270,ice ? "Eis begehbar" : "Graben gesperrt",19,ice ? Mint : Coral,true);
-            Box(x,156,272,2,Slate);
-            Label(x,180,270,"WETTERFOLGE",14,Soft,true);
-            Label(x,214,270,$"{MissionRules.FrostStep}    Frost",18,ice ? Mint : Paper,true);
-            Label(x,248,270,$"{coop.ThawStep}    Tauwetter",18,phase==Crossing.Thawed ? Coral : Paper,true);
-            Box(x,297,272,2,Slate);
-            Label(x,320,270,"ARBEITSAUFTRAG",14,Soft,true);
-            Label(x,352,270,"Graben am Westufer",19,Gold,true);
-            Label(x,388,270,job == null ? "Start in Schritt 23" :
-                $"{State(job.State)}   ·   {job.Progress} / {job.Order.WorkSteps}",16,Paper);
-            Box(x,437,272,2,Slate);
-            Label(x,462,270,"TESTANNAHME",14,Soft,true);
-            Label(x,497,270,"Wer beim Tauen auf dem Eis",16,Paper);
-            Label(x,523,270,"steht, geht noch ans Ufer.",16,Paper);
-            Label(x,549,270,"Neue Einstiege sind gesperrt.",16,Paper);
-            Label(x,height-121,270,coop.Error ?? coop.Current.Event ?? "",15,coop.Error==null ? Mint : Coral,true);
-            if (coop.Host)
-                Button(x,height-78,272,48,game.Step==last ? "Neustart    R" : "Weiter    Leertaste",next,true);
-            else Label(x,height-64,270,"Weiter beim Gastgeber",16,Soft,true);
-            Label(24,height-39,190,"Arbeitsgoblins",16,Gold,true);
-            Label(230,height-39,180,"Angreifer",16,Mint,true);
-            Label(480,height-39,395,coop.Host ? "F5   Speichern      F9   Laden      R   Neustart" :
-                "F8   Neu verbinden",15,Paper);
-            void Trace(int start, int index, Color color, float offset)
-            {
-                foreach (int cell in WeatherPath(game, start, index))
-                {
-                    var p = Project(MissionModels.Point(cell) + Vector3.forward*offset);
-                    Box(p.x-4,p.y-4,8,8,Ink).rectTransform.localRotation=Quaternion.Euler(0,0,45);
-                    Box(p.x-3,p.y-3,6,6,color).rectTransform.localRotation=Quaternion.Euler(0,0,45);
-                }
-            }
-            if (worker.Section >= 0) Trace(worker.Cell, 0, Gold, .29f);
-            Trace(unit.Active ? unit.Cell : Entrance, -1, Mint, -.29f);
-            Trim();
         }
 
         private Vector2 Project(Vector3 point)
@@ -399,10 +278,10 @@ namespace Grimbel.Map
             void Dot(Vector3 world,Color color,float radius)
             {
                 var p=Project(world);
-                if (p.x<width-Side-radius && p.y>header+radius && p.y<height-52-radius)
+                if (p.y>header+radius && p.y<dock-radius && !shields.Exists(r=>r.Contains(p)))
                     Box(p.x-radius,p.y-radius,radius*2,radius*2,color).rectTransform.localRotation=Quaternion.Euler(0,0,45);
             }
-            if (!game.IsHome)
+            if (!game.IsHome && (paths || Diagnostic))
             foreach (var kind in new[]{AttackerKind.Walker,AttackerKind.Climber})
             {
                 int cell=Entrance;
@@ -413,7 +292,7 @@ namespace Grimbel.Map
                     cell=game.Mission.NextCell(cell,kind);
                 }
             }
-            if (forecast!=null)
+            if (forecast!=null && (paths || Diagnostic))
             {
                 int cell=Entrance;
                 for (int n=0;cell>=0 && n<Count;n++)
@@ -427,13 +306,15 @@ namespace Grimbel.Map
                     Dot(Vector3.Lerp(MissionModels.Point(Tower)+Vector3.up*2.7f,
                         models.Target+Vector3.up*.6f,n/12f),Gold,3);
             int target=game.IsHome || tool==WorkKind.Trench ? hover : tool==WorkKind.Wall ? Gap : Tower;
-            if (game.Mission?.Finished!=true && target>=0 && (available(tool,target) || hover==target))
+            if (stroke.Count>0) target=stroke[0];
+            if (game.Mission?.Finished!=true && target>=0 && (stroke.Count>0 || available(tool,target) || hover==target))
             {
                 var at=MissionModels.Point(target,map);
                 Color color=available(tool,target) ? Paper : Coral;
                 for (int n=0;n<16;n++) Dot(at+Quaternion.Euler(0,n*22.5f,0)*Vector3.forward*.68f,color,3);
                 foreach (int i in stroke) Dot(MissionModels.Point(i,map),available(tool,i) ? Mint : Coral,7);
             }
+            Overlay(game);
             Trim();
         }
 
@@ -447,6 +328,7 @@ namespace Grimbel.Map
         {
             if (!canvas) return;
             canvas.gameObject.SetActive(false);
+            foreach (var sprite in sprites.Values) GapView.Release(sprite);
             if (Application.isPlaying) UnityEngine.Object.Destroy(canvas.gameObject);
             else UnityEngine.Object.DestroyImmediate(canvas.gameObject);
         }

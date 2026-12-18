@@ -83,7 +83,7 @@ namespace Grimbel.Map
             eye = GetComponent<Camera>();
             eye.orthographic = true;
             eye.clearFlags = CameraClearFlags.SolidColor;
-            eye.backgroundColor = new Color(.069f, .125f, .145f);
+            eye.backgroundColor = new Color32(0,27,32,255);
             terrain = new Material(highland);
             paint = new Material(highland);
             paint.SetFloat("_Scenery", 1);
@@ -195,10 +195,13 @@ namespace Grimbel.Map
             }
         }
 
+        readonly bool comparison=Environment.GetCommandLineArgs().Contains("-compareLastGap") &&
+            !Environment.GetCommandLineArgs().Any(a=>a=="-coopHost" || a=="-coopGuest");
+
         private void Update()
         {
 #if GTD_V5
-            if ((GroundRequested || Input.GetKeyDown(KeyCode.F4)) && (Ground!=null || Mission!=null))
+            if (GroundRequested && (Ground!=null || Mission!=null))
             {
                 GroundRequested=false;
                 if(Ground!=null) StartMission();
@@ -207,7 +210,7 @@ namespace Grimbel.Map
             }
             if (Ground!=null) { Ground.Update(); return; }
 #endif
-            if (Input.GetKeyDown(KeyCode.F2) && Pilot == null && kit == null)
+            if (comparison && Input.GetKeyDown(KeyCode.F2) && Pilot == null && kit == null)
             {
                 if (Mission == null) StartMission();
                 else

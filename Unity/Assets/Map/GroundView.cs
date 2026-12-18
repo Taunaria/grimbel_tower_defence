@@ -34,6 +34,40 @@ namespace Grimbel.Map
         long elapsed;
         int shot=-1;
         bool grid;
+        public bool Grid=>grid;
+        public void ToggleGrid() => land.ShowGrid(grid=!grid);
+        public WorkKind Kind { get; private set; }
+        public string Timing { get; private set; }
+        public bool CanBuild { get; private set; }
+        public int Number=>Kind==WorkKind.Wall ? 2 : Kind==WorkKind.TowerUpgrade ? 3 :
+            Tool==Brush.Graben ? 1 : Tool==Brush.Erdwall ? 4 : Tool==Brush.Rampe ? 5 : 0;
+
+        public void Select(int n)
+        {
+            if(n<1 || n>5) return;
+            Choose(n==4 ? Brush.Erdwall : n==5 ? Brush.Rampe : Brush.Graben,Length);
+            if(n!=2 && n!=3) return;
+            Kind=n==2 ? WorkKind.Wall : WorkKind.TowerUpgrade;
+            Notice=n==2 ? "Mauer in der Lücke" : "Balliste am Wachturm";
+            Forecast();
+        }
+
+        long projectedFinish, forecastAt;
+        void Forecast()
+        {
+            CanBuild=false;
+            try
+            {
+                // Replay into a private terrain volume. No preview may reserve real material.
+                var copy=GroundSession.Load(start,Session.Save());
+                int id=copy.Submit(new GroundSession.Input { action=WorkAction.Add, kind=Kind,
+                    brush=Tool, cell=CellSelected, length=Length });
+                forecastAt=Game.Step;
+                Timing=MissionView.Estimate(copy.Game,id,out projectedFinish);
+                CanBuild=true;
+            }
+            catch(InvalidDataException e) { Timing=e.Message; }
+        }
 
         public GroundView(GapView land,Camera camera,Material material,byte[,,] cells)
         {
@@ -50,6 +84,7 @@ namespace Grimbel.Map
 
         void Bind(GroundSession next)
         {
+            hud.Reset();
             Session=next;
             Ready=false;
             Snapshot=null;
@@ -88,12 +123,16 @@ namespace Grimbel.Map
 
         public void Choose(Brush brush,int length)
         {
+            hud.Keys.Clear();
+            Timing="1–4 Felder nach Osten · ohne Auftrag keine Kosten";
+            CanBuild=false;
+            Kind=WorkKind.Terrain;
             Tool=brush;
             Length=length;
             CellSelected=-1;
             Bill=null;
             pendingNotice=false;
-            Notice="Startfeld auf der Karte wählen";
+            Notice=brush+" · Startfeld auf der Karte wählen";
         }
 
         public void Suggest()
@@ -106,12 +145,16 @@ namespace Grimbel.Map
         public void Preview(int cell)
         {
             pendingNotice=false;
+            if(Kind!=WorkKind.Terrain) return;
             CellSelected=cell;
+            CanBuild=false;
+            Timing="";
             Bill=null;
             try
             {
                 Bill=Session.Preview(Tool,cell,Length);
-                Notice=Bill.Summary;
+                Notice=$"{Tool} · −{Bill.Soil} / +{Bill.Recovered} Erde · −{Bill.Fill} / +{Bill.Returned} Füllung";
+                Forecast();
             }
             catch(InvalidDataException e) { pendingNotice=false; Notice=e.Message; }
         }
@@ -131,16 +174,18 @@ namespace Grimbel.Map
             try
             {
                 Selected=Session.Submit(input);
+                CanBuild=false;
+                Timing="";
                 Bill=null;
                 CellSelected=-1;
                 Snapshot=null;
                 pendingNotice=true;
-                Notice=Game.Paused ? "Vorgemerkt · mit Leertaste starten" : "Für nächsten Takt vorgemerkt";
+                Notice="Auftrag vorgemerkt";
             }
             catch(InvalidDataException e) { pendingNotice=false; Notice=e.Message; }
         }
 
-        public void Toggle() { if(Game.Mission.Finished) Restart(); else Game.Paused=!Game.Paused; }
+        public void Toggle() { if(Game.Mission.Finished) AskRestart(); else Game.Paused=!Game.Paused; }
         public void Advance(TimeSpan span)
         {
             if(Game.Paused || Game.Mission.Finished) return;
@@ -153,45 +198,61 @@ namespace Grimbel.Map
                 int revision=Session.Revision;
                 var change=Game.Advance(step)[0];
                 shot=change.Mission.Value.ShotTarget;
+                if(CanBuild && !Game.Mission.Finished)
+                {
+                    if(Game.Mission.Phase==MissionPhase.Attack) Timing="Angriff läuft bereits";
+                    else if(projectedFinish>=0)
+                    {
+                        long duration=projectedFinish-forecastAt;
+                        Timing=Game.Step+duration<MissionHud.Deadline(Game) ? $"Ca. {duration*.1:0.#} s · vor Angriff fertig" : "Bei Angriff voraussichtlich noch nicht fertig";
+                    }
+                }
                 if(Session.Revision!=revision)
                 {
                     Bill=null;
                     CellSelected=-1;
+                    CanBuild=false;
+                    Timing="";
                     Notice="Abschnitt übernommen";
                 }
             }
         }
 
+        internal bool HandleHud(Vector3 mouse,bool pressed) => hud.Input(mouse,pressed && Ready);
+
+        void AskRestart() => hud.Ask("Geländepartie verwerfen und neu starten?",Restart);
+
         public void Update()
         {
-            if(Input.GetKeyDown(KeyCode.R)) Restart();
-            if(Input.GetKeyDown(KeyCode.F5)) SaveFile(true);
-            if(Input.GetKeyDown(KeyCode.F9)) SaveFile(false);
-            if(Input.GetKeyDown(KeyCode.Space)) Toggle();
-            if(Input.GetKeyDown(KeyCode.G)) land.ShowGrid(grid=!grid);
-            if(Input.GetKeyDown(KeyCode.Escape)) Choose(Tool,Length);
-            Angle+=(Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)*Time.deltaTime*65;
-            zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.05f,.65f,1);
+            bool modal=hud.ReadOverlay();
             Vector3 mouse=Input.mousePosition;
             bool pressed=Input.GetMouseButtonDown(0);
-            bool over=hud.Input(mouse,pressed && Ready);
-            int hover=over || !Ready ? -1 : Surface.Pick(camera.ScreenPointToRay(mouse));
-            Hover=hover;
-            land.Aim(hover);
-            if(pressed && hover>=0 && !Game.Mission.Finished) Preview(hover);
+            bool over=HandleHud(mouse,pressed && (!modal || hud.Modal));
+            if(!modal && !hud.Modal && Ready)
+            {
+                if(Input.GetKeyDown(KeyCode.R)) AskRestart();
+                if(Input.GetKeyDown(KeyCode.F5)) SaveFile(true);
+                if(Input.GetKeyDown(KeyCode.F9)) SaveFile(false);
+                if(Input.GetKeyDown(KeyCode.Space)) Toggle();
+                if(Input.GetKeyDown(KeyCode.G)) ToggleGrid();
+                if(Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1)) Choose(Tool,Length);
+                Angle+=(Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)*Time.deltaTime*65;
+                zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.05f,.65f,1);
+                Hover=over ? -1 : Surface.Pick(camera.ScreenPointToRay(mouse));
+                land.Aim(Hover);
+                if(!Game.Mission.Finished)
+                {
+                    hud.Keys.Read(Select,hud.Ask);
+                    if(pressed && Hover>=0) Preview(Hover);
+                }
+            }
             Advance(TimeSpan.FromTicks((long)Math.Round(Time.deltaTime*TimeSpan.TicksPerSecond)));
             Frame();
         }
 
         public void Frame()
         {
-            float side=MissionHud.Side*hud.Layout()/camera.pixelWidth;
-            float sin=Mathf.Abs(Mathf.Sin(Angle*Mathf.Deg2Rad)),cos=Mathf.Abs(Mathf.Cos(Angle*Mathf.Deg2Rad));
-            camera.orthographicSize=zoom*.52f*Mathf.Max((Width*cos+Depth*sin+1)/(camera.aspect*(1-side)),
-                ((Width*sin+Depth*cos)*.74f+3.5f)/.82f);
-            camera.transform.rotation=Quaternion.Euler(47,Angle,0);
-            camera.transform.position=new Vector3(Width/2,1.8f,Depth/2)-camera.transform.forward*40+
-                camera.transform.right*(camera.orthographicSize*camera.aspect*side);
+            hud.FrameCamera(Angle,zoom);
             Ready=Surface.Pump(Session);
             if(!Ready) { hud.Building(); return; }
             if(Snapshot==null || Snapshot.Step!=Game.Step) Snapshot=Game.Capture();

@@ -49,16 +49,16 @@ public static class MissionCheck
             view.Restart();
             Require(view.Game.Paused && view.Game.Step==0 && view.Game.Construction.Free.Stone==6 &&
                 !view.Models.Gate.activeSelf && !view.Models.Upgrade.activeSelf,"Restart");
-            // Click the actual canvas controls in reference units from the right edge.
-            void Click(float right,float top)
+            // Click the actual canvas controls in reference units from the lower centre.
+            void Click(float x,float bottom)
             {
                 float scale=Mathf.Min(camera.pixelWidth/1220f,camera.pixelHeight/720f);
-                Require(view.HandleHud(new Vector3(camera.pixelWidth-right*scale,
-                    camera.pixelHeight-top*scale,0),true),"Button missed");
+                Require(view.HandleHud(new Vector3(camera.pixelWidth/2f+(x-610)*scale,
+                    bottom*scale,0),true),"Button missed");
                 view.Frame();
             }
-            Click(kind==WorkKind.Wall ? 226 : 88,196);
-            Click(156,344);
+            Click(kind==WorkKind.Wall ? 480 : 575,72);
+            Click(810,41);
             Require(view.Game.Capture().Pending.Single().Work.Kind==kind,"Wrong order");
             view.Advance(TimeSpan.FromSeconds(10));
             Require(view.Game.Step==0 && view.Game.Construction.Capture().Sections.Length==0,"Planning advanced");
@@ -66,7 +66,7 @@ public static class MissionCheck
             if (fps==30 && wall) Capture(camera,view,"Planung");
             var reference=GameSimulation.Restore(view.Game.Capture(),view.Game.RuleVersion);
             reference.Paused=false;
-            Click(156,camera.pixelHeight/Mathf.Min(camera.pixelWidth/1220f,camera.pixelHeight/720f)-50);
+            Click(1100,72);
             Require(!view.Game.Paused,"Start button");
             long previous=0;
             int finish=0;

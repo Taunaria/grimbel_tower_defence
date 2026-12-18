@@ -2,15 +2,14 @@
 
 ## Spielen
 
-Die G4-Kopie der SampleScene startet mit der klassischen Mission. **F4**
-wechselt zwischen der Vergleichsmission und der Geländevariante und beginnt
-jeweils eine neue Partie. Die Geländevariante verwendet den Boden der
+Die G4-Kopie der SampleScene startet mit der klassischen Mission. **Gelände spielen** und **Klassisch** wechseln nach Bestätigung die
+Variante und beginnen eine neue Partie. Die Geländevariante verwendet den Boden der
 L5-Karte `flat`. Kessel, Mauer, Zugänge, Hang, Teich und Bauplätze stammen
 aus „Die letzte Lücke“. Die exportierte Testmauer ist kein Missionsgebäude.
 
 - Werkzeug und Länge wählen. Auf das erste Feld klicken. Der Streifen
   verläuft ein bis vier Felder nach Osten. Die Markierung und das Angebot
-  verbrauchen nichts. Weiße Punkte zeigen den erwarteten Fußweg. Escape verwirft die Auswahl. „Bauen“ bestätigt sie.
+  verbrauchen nichts. Bei aktiven „Wegen“ zeigen weiße Punkte den erwarteten Fußweg. Escape verwirft die Auswahl. „Bauen“ bestätigt sie.
 - Der Graben trägt drei Schichten ab. Ein ganzes Feld liefert 27 Erdzellen.
   Ein Erdwall kostet 18 Erdzellen pro Feld. Die Rampe steigt von Höhe 31
   auf 33, Planieren setzt die Grundhöhe 32. Glätten liest auch Nachbarn.
@@ -23,7 +22,7 @@ aus „Die letzte Lücke“. Die exportierte Testmauer ist kein Missionsgebäude
 - Leertaste startet oder pausiert. In der Auftragsliste wechseln die Pfeile
   den ausgewählten Auftrag. Vorrang, Auftragspause und Abbruch wirken ab dem
   nächsten Takt. Mit Q/E drehen, mit dem Mausrad zoomen und mit G das Raster
-  einblenden. R startet neu.
+  einblenden. R startet nach Bestätigung neu.
 - F5 speichert den Befehlsverlauf separat in `last-gap-ground-1.json`.
   F9 spielt ihn auf einer frischen L5-Karte bis zum gesicherten Takt nach
   und pausiert. Der begrenzte Prototyp unterstützt bis zu 100.000 Takte
@@ -72,7 +71,7 @@ python3 Tests/Trench/summarize.py "$P/editor.log" "$P/player.log"
 
 ## Sichtprüfung nach Veröffentlichung
 
-Mit F4 die Geländevariante öffnen. Für den Vergleich das Raster einschalten
+Mit „Gelände spielen“ wechseln und bestätigen. Für den Vergleich das Raster einschalten
 und einen vier Felder langen Graben ab Feld (12,8) beauftragen. Das erste Feld
 liegt direkt östlich der Mauer, eine Reihe oberhalb des geraden Wegs in
 positiver Z-Richtung. Beim Drehen sollen Kontur und Kollision zusammenpassen.
@@ -80,29 +79,29 @@ Bei 54 Erde pausieren und speichern. Nach Laden, Abbruch und Fortsetzen
 bleiben zwei Abschnitte erhalten. Erneut laden und durchlaufen lassen.
 Der Graben soll ohne Stufe über die Mitte reichen und 108 Erde liefern.
 
-Neu starten, Balliste wählen und starten. Nach Welle eins sollen der Schaden
+Neu starten, Balliste wählen, den Bau bestätigen und starten. Nach Welle eins sollen der Schaden
 am Turm und das eigene Reparaturholz sichtbar sein. Reparieren lassen.
 Nach dem Anmarsch soll der Turm wieder intakt sein und die Balliste behalten.
-Die klassische Mission bleibt über F4 erreichbar. Dort sollen Mauer und
+Die klassische Mission bleibt über „Klassisch“ erreichbar. Dort sollen Mauer und
 Balliste getrennt mit 2/3 bzw. 3/3 Kesselpunkten gewinnen.
 
 ## G5 · Drei Wege durch zwei Wellen
 
 Die lokale Test-App `Builds/Grimbel.app` in der oben erzeugten Projektkopie
 im Finder öffnen. Die klassische Mission startet pausiert. Jeweils nur
-**Mauer → Lücke schließen** oder **Turmausbau → Balliste bauen** bestätigen
+**Mauer → Mauer bauen** oder **Balliste → Balliste bauen** bestätigen
 und mit der Leertaste starten. Nach dem Sieg mit 2/3 bzw. 3/3 Kesselpunkten
-über **Neu starten** eine frische Partie beginnen.
+über **Neustart** und Bestätigung eine frische Partie beginnen.
 
-**Gelände** oder F4 öffnet die dritte Variante. Der Wechsel setzt die Partie
+**Gelände spielen** öffnet nach Bestätigung die dritte Variante. Der Wechsel setzt die Partie
 zurück. Auch hier laufen zwei Wellen, die erste beginnt nach 45 Sekunden.
 Ein Takt dauert 0,1 Sekunden. Alle Werte beziehen sich auf Spielzeit.
-Die Angebote zeigen die Arbeitszeit eines einzelnen Goblins ohne Anmarsch.
+Die Vorschau schätzt die Dauer einschließlich Anmarsch anhand der Aufträge bei Auswahl.
 
-1. Oben links **Graben zeigen**, dann rechts **Bauen** wählen. Mit der
+1. Oben **Graben zeigen**, dann **Graben bauen** wählen. Mit der
    Leertaste starten. Nach Abschluss jedes Auftrags kann man wieder pausieren.
    Vier Felder ab (12,7) liefern zusammen 108 Erde.
-2. **Erdwall zeigen** und die weißen Punkte mit dem mintfarbenen Fußweg
+2. **Wege** einschalten, **Erdwall zeigen** und die weißen Punkte mit dem mintfarbenen Fußweg
    vergleichen. **Bauen** bestätigt den Wall bei (16,7) für 18 Erde.
    Nach Abschluss nehmen Fußgänger den langen Weg am Turm vorbei.
    Kletterer können die Steigung überwinden und der goldenen Linie folgen.

@@ -34,12 +34,12 @@ namespace Grimbel.Map
             if (!ok) throw new InvalidOperationException("PlaytestCheck: " + detail);
         }
 
-        private void Click(float right, float top)
+        private void Click(float x, float bottom)
         {
             var camera = Camera.main;
             float scale = Mathf.Min(camera.pixelWidth / 1220f, camera.pixelHeight / 720f);
-            float y = top < 0 ? -top * scale : camera.pixelHeight - top * scale;
-            Require(view.HandleHud(new Vector3(camera.pixelWidth - right * scale, y), true), "HUD");
+            float y=bottom*scale;
+            Require(view.HandleHud(new Vector3(camera.pixelWidth/2f+(x-610)*scale, y), true), "HUD");
         }
 
         private void Capture(string name)
@@ -56,6 +56,19 @@ namespace Grimbel.Map
             finally { Destroy(image); }
         }
 
+        private void CheckToggle()
+        {
+            string before=JsonUtility.ToJson(view.Game.Capture());
+            var camera=Camera.main.transform;
+            var pose=(camera.position,camera.rotation);
+            int focus=view.Hud.Keys.Cell;
+            bool previous=view.Hud.Diagnostic;
+            view.Hud.ToggleDiagnostic();
+            view.Frame();
+            Require(previous!=view.Hud.Diagnostic && before==JsonUtility.ToJson(view.Game.Capture()) &&
+                pose==(camera.position,camera.rotation) && focus==view.Hud.Keys.Cell,"diagnostic changed play");
+        }
+
         private IEnumerator Start()
         {
             // Use the ordinary GapView.Update loop with one simulation tick per frame.
@@ -70,6 +83,24 @@ namespace Grimbel.Map
             Require(view.Game.Paused && view.Game.Step == 0 && view.Game.Seed == 758 && view.Game.Mission.Cauldron == 3 &&
                 view.Game.Construction.Free.Equals(new Materials(6, 2)), "initial state");
 
+            Require(!view.Hud.Diagnostic,"diagnostic default");
+            Debug.Log($"Workshop resolution {Screen.width}x{Screen.height}");
+            Capture("Start");
+            Click(256,65);
+            yield return rendered;
+            Require(view.Hud.Modal && view.HandleHud(Vector3.zero,true),"book click-through");
+            Click(610,Screen.height/(2*Mathf.Min(Screen.width/1220f,Screen.height/720f))-88);
+            yield return rendered;
+            Require(!view.Hud.Modal && initial==JsonUtility.ToJson(view.Game.Capture()),"book close");
+            view.Hud.Keys.Cycle(false);
+            Require(view.Hud.Keys.Cell==Tower,"tab");
+            view.Hud.Keys.Cycle(true);
+            Require(view.Hud.Keys.Cell==Goal,"reverse tab");
+            view.Hud.Keys.Clear();
+            CheckToggle();
+            yield return rendered;
+            Capture("Diagnostic");
+            CheckToggle();
             foreach (var kind in new WorkKind?[] { WorkKind.Wall, WorkKind.TowerUpgrade, null })
             {
                 bool wall = kind == WorkKind.Wall;
@@ -77,14 +108,14 @@ namespace Grimbel.Map
                 string label = kind?.ToString() ?? "NoOrder";
                 if (build)
                 {
-                    Click(wall ? 226 : 88, 196);
+                    Click(wall ? 480 : 575, 72);
                     yield return rendered;
-                    Click(156, 344);
+                    Click(810, 41);
                     yield return rendered;
                     Require(view.Game.Step == 0 && view.Game.Capture().Pending.Single().Work.Kind == kind, "plan");
                     Capture(kind + "-Plan");
                 }
-                Click(156, -50);
+                Click(1100, 72);
                 var game = view.Game;
                 var mission = game.Mission;
                 int fork = Cell(4, 7);
@@ -107,6 +138,7 @@ namespace Grimbel.Map
                             Vector3.Distance(grip, Grip()) > .001f, "hammer motion");
                         if (job.State == WorkState.Done && finish == 0) finish = tick;
                         if (tick == 210) Capture(kind + "-Build");
+                        if (tick>=212 && tick<216) CheckToggle();
                         if (tick == 470) Capture(kind + "-Wave");
                     }
                     bool closed = wall && finish > 0;
@@ -133,11 +165,36 @@ namespace Grimbel.Map
                     kind + " outcome");
                 Debug.Log($"Playtest {label} approach={walking} built={finish} end={game.Step} health={mission.Cauldron}");
                 Capture(label + "-End");
-                Click(156, -50);
+                Click(1100, 72);
+                yield return rendered;
+                Require(view.Hud.Modal && view.Game.Mission.Finished,"restart guard");
+                Click(730,Screen.height/(2*Mathf.Min(Screen.width/1220f,Screen.height/720f))-55);
                 yield return rendered;
                 Require(JsonUtility.ToJson(view.Game.Capture()) == initial &&
                     !view.Models.Gate.activeSelf && !view.Models.Upgrade.activeSelf, kind + " restart");
             }
+#if GTD_V5
+            // Enter via the regular button and verify both branches of the guard.
+            float screenHeight=Screen.height/Mathf.Min(Screen.width/1220f,Screen.height/720f);
+            Click(100,screenHeight-80);
+            yield return rendered;
+            Require(view.Hud.Modal,"ground guard");
+            Click(490,screenHeight/2-55);
+            yield return rendered;
+            Require(!view.Hud.Modal && initial==JsonUtility.ToJson(view.Game.Capture()),"cancel ground");
+            Click(100,screenHeight-80);
+            yield return rendered;
+            Click(730,screenHeight/2-55);
+            var land=GetComponent<GapView>();
+            float deadline=Time.realtimeSinceStartup+45;
+            while (land.Ground==null || !land.Ground.Ready)
+            {
+                Require(Time.realtimeSinceStartup<deadline,"ground start");
+                yield return rendered;
+            }
+            Require(land.Ground.Game.Paused && land.Ground.Game.Step==0,"ground clock");
+            Capture("Terrain");
+#endif
             Debug.Log($"PlaytestCheck passed v{Application.version} {Application.buildGUID}");
             Application.Quit(0);
         }

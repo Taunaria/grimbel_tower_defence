@@ -16,7 +16,13 @@ namespace Grimbel.Map
         private readonly MissionModels models;
         private readonly List<int> stroke = new();
         private int sequence, nextId, priority;
-        private bool grid;
+        private bool grid, dragging;
+        private int[] proposal=Array.Empty<int>();
+        private string estimate;
+        private long estimateStep;
+        private int estimateOrders;
+        internal MissionHud Hud => hud;
+        internal string SaveError => parkedHome==null ? null : session.Error;
         private float angle = -12;
         private float zoom = 1;
         private int hover = -1;
@@ -87,8 +93,8 @@ namespace Grimbel.Map
             forecastRoute = null;
             grid = false;
             land.ShowGrid(false);
-            stroke.Clear();
-            tool = WorkKind.Wall;
+            hud.Reset();
+            Choose(WorkKind.Wall);
             hover = -1;
             notice = "";
             Board = Game.IsHome ? CoopOrders.Project(Coop.Current.Snapshot) : Game.Construction.Capture();
@@ -174,7 +180,8 @@ namespace Grimbel.Map
             {
                 epoch = state.Epoch;
                 models.Reset();
-                stroke.Clear();
+                hud.Reset();
+                Choose(WorkKind.Wall);
                 selected = 0;
                 elapsedTicks = 0;
             }
@@ -197,6 +204,7 @@ namespace Grimbel.Map
         private void Preview()
         {
             notice = "";
+            estimate=null;
             if (!Game.Paused) return;
             var forecast = GameSimulation.Restore(Game.Capture(), Game.RuleVersion);
             forecast.Paused = false;
@@ -205,7 +213,7 @@ namespace Grimbel.Map
             models.Sites(Board, land.Map, Game.Construction);
             forecastRoute = null;
             int first = -1;
-            int limit = Game.Mission.Rules.BuildSeconds * SimulationTime.StepsPerSecond;
+            long limit = MissionHud.Deadline(Game)-Game.Step;
             var jobs = Board.Sections.Select((s,i)=>(s,i)).Where(j=>j.s.Order.OrderId==selected &&
                 j.s.State!=WorkState.Cancelled).ToArray();
             if (jobs.Length==0) return;
@@ -282,51 +290,171 @@ namespace Grimbel.Map
             Coop.Publish(Game, walkingSteps, Models.ShotTarget);
         }
 
+        void Choose(WorkKind kind)
+        {
+            hud.Keys.Clear();
+            tool=kind;
+            stroke.Clear();
+            dragging=false;
+            proposal=Game.IsHome || kind==WorkKind.Trench ? Array.Empty<int>() :
+                new[]{kind==WorkKind.Wall ? Gap : Tower};
+            estimate=null;
+            notice="";
+        }
+
+        void Confirm()
+        {
+            if (proposal.Length==0 || proposal.Any(i=>!Available(tool,i))) return;
+            Place(tool,proposal);
+            proposal=Array.Empty<int>();
+            estimate=null;
+        }
+
+        void AskRestart() => hud.Ask("Partie verwerfen und neu starten?",Restart);
+
+        void Primary()
+        {
+            if (Coop is { Host:false }) return;
+            if (Game.Mission?.Finished==true) AskRestart();
+            else if (Game.Paused) Begin();
+            else
+            {
+                Game.Paused=true;
+                Coop?.Publish(Game,walkingSteps,models.ShotTarget);
+            }
+        }
+
+        void WeatherAction()
+        {
+            if (Game.Step==WeatherSteps.Last()) AskRestart();
+            else NextWeatherStep();
+        }
+
+        // The estimate runs on an isolated copy with the same pending queue and workers.
+        internal static string Estimate(GameSimulation copy,int id,out long finish)
+        {
+            finish=-1;
+            if (copy.Mission.Phase==MissionPhase.Attack) return "Angriff läuft bereits";
+            long deadline=MissionHud.Deadline(copy), start=copy.Step;
+            copy.Paused=false;
+            while (copy.Step<deadline)
+            {
+                var step=copy.Advance(SimulationTime.StepDuration)[0];
+                if (step.CompletedSections.Count==0 && copy.Step>start+1) continue;
+                var parts=copy.Construction.Capture().Sections.Where(s=>s.Order.OrderId==id).ToArray();
+                if (parts.Length==0) return "Auftrag nicht möglich";
+                if (parts.All(s=>s.State==WorkState.Done))
+                {
+                    finish=copy.Step;
+                    return copy.Step<deadline ? $"Ca. {(copy.Step-start)*.1:0.#} s · vor Angriff fertig" : "Erst bei Angriff fertig";
+                }
+                if (parts.Any(s=>s.State==WorkState.NoAccess)) return "Kein Arbeitsweg";
+                if (parts.Any(s=>s.State==WorkState.MissingMaterials)) return "Material fehlt · wartet";
+            }
+            return "Bei Angriff noch nicht fertig";
+        }
+
+        (string detail,string timing,bool valid) Offer()
+        {
+            var order=WorkCommand.Build(1,tool,0);
+            string cost=tool==WorkKind.Trench ? $"Graben · {Math.Max(1,proposal.Length)} Feld(er) · ohne Material" :
+                $"{TitleForOrder()} · {order.Cost.Stone} Stein + {order.Cost.Wood} Holz";
+            string TitleForOrder() => tool==WorkKind.Wall ? "Mauer" : "Balliste";
+            if (proposal.Length==0)
+            {
+                var job=Board.Sections.FirstOrDefault(s=>s.Order.OrderId==selected && s.Order.Kind==tool &&
+                    s.State!=WorkState.Cancelled);
+                string hint=job==null ? "Ziel auf der Karte wählen" : job.State==WorkState.Done ? "Bau abgeschlossen" :
+                    job.State==WorkState.MissingMaterials ? "Material fehlt" : "Auftrag erteilt";
+                return (cost,notice!="" ? notice : hint,false);
+            }
+            foreach (int i in proposal)
+            {
+                if (Available(tool,i)) continue;
+                string error=Board.Sections.Any(s=>s.Order.Cell==i && s.State!=WorkState.Cancelled) ? "Bereits belegt" :
+                    tool==WorkKind.TowerUpgrade ? "Nur am Wachturm" :
+                    tool==WorkKind.Wall && !Game.IsHome ? "Nur in der Mauerlücke" : "Geschütztes Feld";
+                return (cost,error,false);
+            }
+            if (order.Cost.Stone>Board.Free.Stone || order.Cost.Wood>Board.Free.Wood)
+                return (cost,Coop==null ? "Material fehlt · Auftrag wartet" : "Zu wenig freies Material",Coop==null);
+            if (Game.IsHome) return (cost,"Platz frei · kein Angriff im Dorf",true);
+            if (Game.Mission.Phase==MissionPhase.Attack) return (cost,"Angriff läuft bereits",true);
+            if (estimate==null || Game.Step-estimateStep>=10 || estimateStep>Game.Step || estimateOrders!=Board.Sections.Length)
+            {
+                var state=Game.Capture();
+                var copy=GameSimulation.Restore(state,Game.RuleVersion);
+                int id=1+Board.Sections.Select(s=>s.Order.OrderId).DefaultIfEmpty().Max();
+                int index=state.Pending.Select(c=>c.Order).DefaultIfEmpty(-1).Max()+1;
+                foreach (int i in proposal)
+                    copy.Schedule(new PlanCommand { Step=copy.Step+1, Order=index++, Author="Spieler", Settlement="Dorf",
+                        Work=WorkCommand.Build(id,tool,i) });
+                estimate=Estimate(copy,id,out _);
+                estimateStep=Game.Step;
+                estimateOrders=Board.Sections.Length;
+            }
+            return (cost,estimate,true);
+        }
+
         public void Update()
         {
+            bool modal=hud.ReadOverlay();
             if (Coop != null)
             {
-                if (Coop.Host && Input.GetKeyDown(KeyCode.F5)) SaveOrLoad(false);
-                if (Coop.Host && Input.GetKeyDown(KeyCode.F9)) SaveOrLoad(true);
-                if (!Coop.Host && Input.GetKeyDown(KeyCode.F8)) Coop.Disconnect();
+                if (!modal && Coop.Host && Input.GetKeyDown(KeyCode.F5)) SaveOrLoad(false);
+                if (!modal && Coop.Host && Input.GetKeyDown(KeyCode.F9)) SaveOrLoad(true);
+                if (!modal && !Coop.Host && Input.GetKeyDown(KeyCode.F8)) Coop.Disconnect();
                 var previous = Coop.Current.Snapshot;
                 Coop.Pump(Game, Adopt);
                 if (Coop.Host && previous != Coop.Current.Snapshot) ShowOrders();
             }
             if (parkedHome != null) session.Pump(parkedHome, Adopt);
-            if (session is { Visit: true, Host: true } && Input.GetKeyDown(KeyCode.H))
+            bool visitor=Game.IsHome && !Coop.Host;
+            if (!modal)
             {
-                SwitchVillage();
-                return;
+                if (session is { Visit:true, Host:true } && Input.GetKeyDown(KeyCode.H))
+                {
+                    SwitchVillage();
+                    return;
+                }
+                if (!Game.IsHome && Coop is not { Host:false } && Input.GetKeyDown(KeyCode.R)) AskRestart();
+                if (Input.GetKeyDown(KeyCode.G)) ToggleGrid();
+                angle+=(Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)*Time.deltaTime*65;
+                zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.05f,.65f,1);
             }
-            if (Input.GetKeyDown(KeyCode.R)) Restart();
-            if (Coop is { ThawStep: > 0 })
+            var mouse=Input.mousePosition;
+            bool pressed=Input.GetMouseButtonDown(0);
+            bool over=HandleHud(mouse,pressed && modal==hud.Modal);
+            if (Coop is { ThawStep:>0 })
             {
-                if (Input.GetKeyDown(KeyCode.Space)) NextWeatherStep();
-                HandleHud(Input.mousePosition, Input.GetMouseButtonDown(0));
+                if (!modal && !hud.Modal && Coop.Host && Input.GetKeyDown(KeyCode.Space)) WeatherAction();
                 Frame();
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.Space)) Begin();
-            if (Input.GetKeyDown(KeyCode.G)) ToggleGrid();
-            angle += (Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)*Time.deltaTime*65;
-            zoom = Mathf.Clamp(zoom - Input.mouseScrollDelta.y*.05f,.65f,1);
-            var mouse = Input.mousePosition;
-            bool over = HandleHud(mouse,Input.GetMouseButtonDown(0));
-            if (Game.IsHome && !Coop.Host) { Frame(); return; }
-            hover = over || Game.Mission?.Finished == true ? -1 : land.Pick(camera.ScreenPointToRay(mouse));
-            land.Aim(hover);
-            if (Input.GetMouseButtonDown(0) && hover >= 0)
+            if (!visitor && !modal && !hud.Modal && Input.GetKeyDown(KeyCode.Space)) Primary();
+            if (!visitor && !modal && !hud.Modal && Game.Mission?.Finished!=true)
             {
-                notice = "";
-                if (tool == WorkKind.Trench) stroke.Add(hover);
-                else Place(tool,hover);
-            }
-            if (stroke.Count > 0)
-            {
-                if (hover >= 0 && !stroke.Contains(hover))
+                hud.Keys.Read(n=>{
+                    if (n<=3) Choose(n==1 ? WorkKind.Trench : n==2 ? WorkKind.Wall : WorkKind.TowerUpgrade);
+                },hud.Ask);
+                hover=over ? -1 : land.Pick(camera.ScreenPointToRay(mouse));
+                land.Aim(hover);
+                if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
                 {
-                    // Fill skipped cells when the pointer crosses several in one frame.
+                    Choose(tool);
+                    proposal=Array.Empty<int>();
+                }
+                else if (pressed && hover>=0)
+                {
+                    notice="";
+                    hud.Keys.Clear();
+                    stroke.Clear();
+                    estimate=null;
+                    if (tool==WorkKind.Trench) { dragging=true; stroke.Add(hover); }
+                    else proposal=new[]{hover};
+                }
+                if (dragging && hover>=0 && !stroke.Contains(hover))
+                {
                     int last=stroke[stroke.Count-1];
                     int x=last%Width, z=last/Width;
                     while (x!=hover%Width || z!=hover/Width)
@@ -337,12 +465,15 @@ namespace Grimbel.Map
                         if (!stroke.Contains(cell)) stroke.Add(cell);
                     }
                 }
-                if (Input.GetMouseButtonUp(0))
+                if (dragging && Input.GetMouseButtonUp(0))
                 {
-                    if (!over) Place(WorkKind.Trench, stroke.ToArray());
+                    dragging=false;
+                    proposal=over ? Array.Empty<int>() : stroke.ToArray();
+                    estimate=null;
                     stroke.Clear();
                 }
             }
+            else { dragging=false; stroke.Clear(); }
             Advance(TimeSpan.FromTicks((long)Math.Round(Time.deltaTime*TimeSpan.TicksPerSecond)));
             Frame();
         }
@@ -351,35 +482,22 @@ namespace Grimbel.Map
 
         public void Frame()
         {
-            float scale = hud.Layout();
-            float side = MissionHud.Side * scale / camera.pixelWidth;
-            float sin = Mathf.Abs(Mathf.Sin(angle*Mathf.Deg2Rad));
-            float cos = Mathf.Abs(Mathf.Cos(angle*Mathf.Deg2Rad));
-            camera.orthographicSize = zoom*.52f*Mathf.Max((Width*cos+Depth*sin+1)/(camera.aspect*(1-side)),
-                ((Width*sin+Depth*cos)*.74f+3.5f)/.82f);
-            camera.transform.rotation = Quaternion.Euler(47,angle,0);
-            camera.transform.position = new Vector3(Width/2,1.8f,Depth/2) - camera.transform.forward*40
-                + camera.transform.right*(camera.orthographicSize*camera.aspect*side);
+            hud.FrameCamera(angle,zoom);
             if (Coop is { ThawStep: > 0 })
             {
                 land.ShowCrossing(Game.Construction.CrossingState);
-                hud.DrawWeather(Game, Board, Coop, NextWeatherStep, WeatherSteps.Last());
+                hud.DrawWeather(Game, Board, Coop, WeatherAction, WeatherSteps.Last(),ToggleGrid,grid);
                 return;
             }
             var jobs = Board.Sections.Where(s=>s.State!=WorkState.Cancelled).GroupBy(s=>s.Order.OrderId).ToArray();
             if (!jobs.Any(j=>j.Key==selected)) selected = jobs.LastOrDefault()?.Key ?? 0;
-            if (Game.IsHome)
-            {
-                hud.DrawVillage(Board, jobs, selected, tool, grid, Coop, kind => tool=kind,
-                    id => selected=id, Change, ToggleGrid, SwitchVillage, Game.Paused, Begin);
-                hud.Markers(Game,land.Map,tool,stroke,hover,Available,models,null);
-                return;
-            }
-            hud.Draw(Game,Board,jobs,selected,walkingSteps,tool,grid,notice,
-                (kind)=>{ tool=kind; notice=""; }, () => Place(tool,tool==WorkKind.Wall ? Gap : Tower),
-                id=>{ selected=id; notice=""; }, Change, ToggleGrid, Game.Mission.Finished ? Restart : Begin,forecastRoute!=null,Coop,
-                parkedHome == null ? null : SwitchVillage);
-            hud.Markers(Game,land.Map,tool,stroke,hover,Available,models,forecastRoute);
+            hud.Keys.Refresh(Game,Board,Coop?.Role ?? "Solo");
+            bool visitor=Game.IsHome && !Coop.Host;
+            var offer=visitor || Game.Mission?.Finished==true ? ("","",false) : Offer();
+            hud.Draw(this,jobs,selected,tool,grid,offer.Item1,offer.Item2,offer.Item3,Choose,Confirm,
+                id=>selected=id,ToggleGrid,Primary,parkedHome==null ? null : SwitchVillage);
+            if (!visitor)
+                hud.Markers(Game,land.Map,tool,dragging ? stroke : proposal.ToList(),hover,Available,models,forecastRoute);
         }
 
         public void Dispose()

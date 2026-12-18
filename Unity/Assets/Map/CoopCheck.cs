@@ -277,6 +277,17 @@ namespace Grimbel.Map
             Debug.Log($"CoopCheck {role} v{Application.version} build={Application.buildGUID} seed={view.Game.Seed} " +
                 $"map={view.Game.MapId} rules={view.Game.RuleVersion}");
             yield return Until(() => session.Connected, "connect");
+            Require(!view.Hud.Diagnostic,"unexpected diagnostic");
+            if (host)
+            {
+                string before=Fingerprint();
+                view.Hud.ToggleDiagnostic();
+                view.Frame();
+                Require(view.Hud.Diagnostic && before==Fingerprint(),"host diagnostic changed snapshot");
+            }
+            yield return rendered;
+            Require(view.Hud.Diagnostic==host,"diagnostic crossed connection");
+            if (host) view.Hud.ToggleDiagnostic();
             if (session.Visit)
             {
                 yield return VisitCheck();

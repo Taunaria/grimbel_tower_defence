@@ -28,6 +28,17 @@ public static partial class GroundCheck
     static string State() => JsonUtility.ToJson(Game.Capture())+
         $"/{S.Soil}/{S.Fill}/{S.HeldSoil}/{S.HeldFill}/{S.Revision}/{Game.Construction.TowerDamaged}/{Game.Construction.RepairWood}";
 
+    static void ConfirmRestart()
+    {
+        string endState=State();
+        View.Toggle();
+        View.Frame();
+        Check(State()==endState,"restart without confirmation");
+        float scale=Mathf.Min(eye.pixelWidth/1220f,eye.pixelHeight/720f);
+        Check(View.HandleHud(new Vector3(eye.pixelWidth/2f+120*scale,eye.pixelHeight/2f-55*scale),true),
+            "restart confirmation missed");
+    }
+
     static async Task Waves()
     {
         var initial=State();
@@ -54,7 +65,7 @@ public static partial class GroundCheck
         Until(()=>Game.Mission.Finished);
         Check(Game.Mission.Phase==MissionPhase.Defeat && Game.Mission.Cauldron==0,"defeat");
         Debug.Log($"G5 defeat tick={Game.Step}");
-        View.Toggle();
+        ConfirmRestart();
         await Settle("again");
         Check(State()==initial && Game.Paused,"restart after defeat");
         Capture("before");
@@ -111,7 +122,7 @@ public static partial class GroundCheck
         var replay=await SecondWave(true);
         Check(control.SequenceEqual(replay),"replay");
         Debug.Log($"G5 replay ticks={replay.Count} health={Game.Mission.Cauldron} soil={S.Soil} fill={S.Fill}");
-        View.Toggle();
+        ConfirmRestart();
         await Settle("victory-reset");
         Check(Game.Paused && State()==initial,"reset after victory");
     }

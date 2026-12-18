@@ -139,26 +139,31 @@ kontrolliert die Assembly-Verweise. Die Bildausgabe wird dabei nicht bewertet.
 
 ## Die letzte Lücke
 
-Die [Geländevariante G4](Tests/Ground/README.md) ergänzt Erdarbeiten, Reparatur
-und einen eigenen Spielstand in einer lokalen V5-Kopie. Dort wechselt F4
-zwischen den beiden Varianten. Die normale Szene startet wie bisher.
+Die Mission startet in der SampleScene mit angehaltener Uhr. Das Feldbuch
+unten links öffnet die Hilfe. Q/E dreht die Kamera, das Mausrad zoomt, G
+schaltet das Raster um. „Wege“ blendet Fußweg und Kletterroute ein. Weiß
+zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
 
-Im Play-Modus von `SampleScene` startet die Mission mit angehaltener Uhr.
-Q/E dreht die Kamera, das Mausrad zoomt, G schaltet das Raster um.
-Mauer oder Turmausbau wählen und über „Lücke schließen“ oder „Balliste bauen“
-beauftragen. Auch ein Klick auf die markierte Zelle erteilt den Auftrag. Beide kosten jeweils den ganzen Startvorrat
-(6 Stein und 2 Holz). Ein Graben kostet nur Zeit. Mit gedrückter linker
-Maustaste über freie Zellen ziehen. In der Testkarte braucht ein Feld
-80 Arbeitsschritte. Die Rauten zeigen den aktuellen Weg für Fußgänger
-(türkis) und Kletterer (gold). Die weiße Vorschau zeigt den erwarteten
-Fußweg nach dem geplanten Bau.
+- 1 wählt den Graben. Mit gedrückter linker Maustaste über freie Felder ziehen.
+- 2 wählt die Mauer für die Lücke, 3 die Balliste für den Wachturm.
+  Beide benötigen jeweils den ganzen Startvorrat von 6 Stein und 2 Holz.
+- Ziel und Kosten prüfen und den Bau unten bestätigen. Rechtsklick oder
+  Escape verwirft die Vorschau. Die geschätzte Bauzeit berücksichtigt den
+  Anmarsch und die aktuell geplanten Arbeiten. Eine Umplanung kann sie ändern.
+- Tab und Umschalt+Tab wählen Gebäude in beiden Richtungen. Strg+1 bis 9
+  belegt einen Platz, dieselbe Kombination am selben Gebäude löst ihn.
+  Alt+Ziffer ruft das Ziel auf. Die Zuordnung gilt lokal pro Rolle und
+  Spielvariante für den jeweiligen Bauplatz. Sie bleibt beim Ausbau erhalten.
+- In der [lokalen V5-Kopie](Tests/Ground/README.md) öffnet „Gelände spielen“
+  die Variante mit Erdarbeiten, Reparatur und eigenem Speicherstand.
+  Der Wechsel erfordert eine Bestätigung und beginnt eine neue Partie.
 
 Mit den Pfeilen durch die Aufträge blättern. Vorrang, Pause, Weiter und
 Abbruch gelten jeweils für den gewählten Auftrag einschließlich aller
 Grabenfelder. Ein dringender Auftrag kann reservierte, noch unverbaute
 Vorräte übernehmen. Fehlende Materialien können den Wechsel verhindern.
-Die Leertaste startet den Aufbau. Beide Wellen überstehen, um zu gewinnen.
-R startet mit leeren Aufträgen neu. Für den Vergleich aus #758 einmal nur
+Die Leertaste startet, pausiert und setzt fort. Im Koop steuert der Gastgeber die Zeit. Beide Wellen überstehen, um zu gewinnen.
+R fordert die Bestätigung für den Neustart an. Für den Vergleich aus #758 einmal nur
 die Mauer schließen und einmal nur die Balliste bauen.
 
 Automatischer Editorvergleich bei geschlossenem Projekt mit Grafikgerät
@@ -187,9 +192,9 @@ Ein erneuter Build ersetzt diese Ausgabe.
 ```
 
 **Zwei Runden spielen.** Öffne Grimbel.app im Finder. In der Planung
-steht die Uhr. Wähle Mauer → Lücke schließen oder Turmausbau → Balliste
+steht die Uhr. Wähle Mauer → Mauer bauen oder Balliste → Balliste
 bauen. Starte mit der Leertaste. Beobachte die beiden Arbeiter und die
-farbigen Wege bis zum Ergebnis. Wähle „Neu starten“. Die Uhr sollte
+über „Wege“ zugeschalteten Routen bis zum Ergebnis. Wähle „Neustart“ und bestätige. Die Uhr sollte
 wieder bei 45 Sekunden stehen, der Kessel bei 3/3, der Vorrat bei
 6 Stein und 2 Holz. Die Auftragsliste sollte leer und die Lücke offen
 sein. Spiele jetzt die andere Variante. Ein Start ohne Auftrag dient
@@ -238,7 +243,7 @@ starten. Der Test setzt einen vertrauenswürdigen lokalen Rechner voraus.
 Ein normaler Start ohne Rollenargument bleibt ein Einzelspiel.
 
 1. In beiden Fenstern auf „verbunden“ warten. Vor dem Start in beiden
-   „Lücke schließen“ wählen. Der Gastgeber nimmt den ersten eingetroffenen
+   „Mauer bauen“ wählen. Der Gastgeber nimmt den ersten eingetroffenen
    Auftrag an. Beide sehen denselben Urheber, eine Ablehnung und einmal
    6 Stein und 2 Holz reserviert. Noch die Balliste versuchen. Dafür fehlt
    das Material. Nur der Urheber kann seinen Auftrag ändern oder abbrechen.
@@ -278,7 +283,7 @@ Bauaufträge und Wetterfolge sind fest vorgegeben.
 bash Tools/coop.sh "$PWD/Unity/Builds/Grimbel.app" --weather
 ```
 
-Beim Gastgeber nach der Verbindung mit der Leertaste von Halt zu Halt
+In beiden Fenstern „Wege“ einschalten. Beim Gastgeber mit der Leertaste von Halt zu Halt
 gehen. Vor jedem Weiterschalten denselben Schritt in beiden Fenstern
 abwarten. Gold zeigt den gemeinsamen Weg der Arbeitsgoblins, Türkis den
 des Angreifers.
@@ -291,7 +296,7 @@ des Angreifers.
    Einstieg erst begonnen hat, muss vom letzten bestätigten Feld umplanen.
 3. Mit F9 zurück zu Schritt 50 laden und wieder bis 85 weitergehen. In beiden
    Fenstern müssen dieselben Wege erscheinen und der Auftrag muss Fortschritt
-   zeigen. R startet den Versuch neu.
+   zeigen. R startet nach Bestätigung neu.
 
 Für den automatisierten Vergleich mit und ohne Laden nacheinander ausführen
 
@@ -314,8 +319,8 @@ Koop-Fenster vorher schließen, da sie denselben Port nutzen.
 bash Tools/coop.sh Unity/Builds/Grimbel.app --visit
 ```
 
-1. Im Fenster **Gastgeber** mit „Graben ziehen“ freie Felder markieren.
-   „Mauer“ wählen und auf ein weiteres freies Feld klicken. Auch außerhalb
+1. Im Fenster **Gastgeber** mit „Graben“ freie Felder markieren und den Bau bestätigen.
+   „Mauer“ wählen, auf ein weiteres freies Feld klicken und bestätigen. Auch außerhalb
    der Missionslücke ist Platz für Mauern. Die Balliste gehört auf den
    Wachturm. Die Leertaste startet die Arbeiter. Der Dorfvorrat reicht
    für zehn kostenpflichtige Bauabschnitte. Gräben kosten nur Arbeitszeit.
@@ -332,7 +337,7 @@ bash Tools/coop.sh Unity/Builds/Grimbel.app --visit
    F5 sichern. Missionsstart und Rückkehr speichern automatisch.
 4. Im Gastfenster mit **Q/E** drehen, per Mausrad zoomen und mit **F8**
    neu verbinden. Weitere Bauten des Gastgebers erscheinen in beiden
-   Fenstern. Der Gast kann Aufträge ansehen und hat keine Baurechte.
+   Fenstern. Der Gast sieht das Dorf ohne Bauaktionen.
 
 Für den automatisierten Vergleich `--check-visit` statt `--visit`
 verwenden. Der Prüflauf nutzt einen eigenen Speicherort neben den beiden
@@ -342,6 +347,11 @@ und weiterem Bau. Die Bilder und Prüfsummen liegen im ausgegebenen
 `coop.*`-Ordner.
 
 ### Separates Kartenwerkzeug
+
+Im Editor, Entwicklungsbuild und lokalen Mac-Prüfbuild schaltet F3 die
+Diagnose für das eigene Fenster um. F2 und F4 wechseln im normalen Spiel
+keine Variante. Nur im expliziten Einzelvergleich mit dem Startargument
+`-compareLastGap` gilt die folgende Bedienung.
 
 F2 verlässt die Mission und verwirft den Lauf. Erneut F2 startet eine
 frische Mission. Die Modellvergleiche P und M sind aus dem Kartenwerkzeug
