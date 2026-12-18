@@ -180,6 +180,39 @@ Der Test spielt beide Varianten mit 30 und 60 simulierten Bildern pro
 Sekunde ab, vergleicht jeden Schritt mit dem Spielkern und speichert
 Kamerabilder unter `Unity/artifacts/760/`.
 
+### Windows-x64-Spieltest auf dem Mac
+
+Für Unity 6000.3.21f1 im [Unity Hub](https://docs.unity.com/en-us/hub)
+unter **Installs → Zahnrad am Editor → Add modules → Windows Build
+Support (Mono) → Install** das Spielermodul hinzufügen. Die
+Standalone-Einstellung für das Skript-Backend muss auf Mono stehen.
+Nach „C# bauen und testen“ im Repository-Stamm ausführen. Für einen
+anderen Installationspfad vorher `UNITY` wie oben setzen und exportieren.
+
+```sh
+dotnet test DotNet/Grimbel.slnx -c Release --no-build --filter FullyQualifiedName~ScenarioTests
+bash Tools/windows-playtest.sh
+```
+
+Fehlen der x64-Spieler, die UnityPlayer.dll oder die Mono-Laufzeit im
+Modul, endet das Skript vor dem Editorstart mit Code 2.
+Sonst gibt es den Pfad einer neuen Projektkopie unter
+`artifacts/Windows-x64-…` aus. Nur dort wechselt Unity das aktive Ziel.
+Beide Builds verwenden `ProjectCheck`, die SampleScene und `GRIMBEL_PLAYTEST`.
+
+1. `-buildTarget win64 -executeMethod PlaytestBuild.Windows` erzeugt
+   `Builds/Windows-x64/Grimbel.exe`. Die EXE mit `Grimbel_Data`,
+   `UnityPlayer.dll`, `MonoBleedingEdge`, `D3D12`, `UnityCrashHandler64.exe`
+   und allen weiteren Abhängigkeiten zusammenhalten. Der Diagnoseordner
+   `*_BurstDebugInformation_DoNotShip` bleibt auf dem Build-Mac. In `windows.log`
+   erscheint „Windows playtest built“ erst nach erfolgreichem BuildReport
+   ohne Fehler und Prüfung der zentralen Spielerdateien.
+2. Anschließend baut `-buildTarget osxuniversal -executeMethod MacPlaytest.Run`
+   die Mac-App in derselben Kopie unter `Builds/Grimbel.app`. In `mac.log`
+   muss „MacPlaytest built“ stehen. Beide Protokolle liegen im Stamm der Kopie.
+
+Der Start auf Windows wird separat in W4 geprüft.
+
 ### Lokaler Mac-Spieltest
 
 Bei geschlossenem Projekt nach den .NET-Tests mit Unity 6000.3.21f1
