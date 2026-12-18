@@ -19,6 +19,10 @@ namespace Grimbel.Map
         public int ShotTarget { get; private set; } = -1;
         public Vector3 Target => enemies[ShotTarget].Position;
         readonly MissionEffects effects;
+        internal readonly GestureDirector Gestures=new();
+        internal Func<bool> SuppressGestures=()=>false;
+        float lastFraction;
+        int approach=-1;
         ConstructionSnapshot prior;
         float tail;
         private long lastShot, lastStep = -1;
@@ -134,8 +138,18 @@ namespace Grimbel.Map
             bubble.localScale=Vector3.one*((second ? .1f : .14f)*Mathf.Sin(Mathf.PI*age));
         }
 
+        internal void Interrupt()
+        {
+            var actor=Gestures.Owner;
+            if (actor==null) return;
+            Gestures.Cancel();
+            actor.Render(lastStep,lastFraction);
+        }
+
         public void Reset()
         {
+            Gestures.Reset();
+            approach=-1;
             villageTime=-1;
             bubble.gameObject.SetActive(false);
             ShotTarget=-1;
@@ -181,6 +195,9 @@ namespace Grimbel.Map
             if (!continuous)
             {
                 effects.Reset();
+                Gestures.Reset();
+                approach=-1;
+                foreach (var actor in workers) actor.Reset();
                 shot=-1;
             }
             else
@@ -196,10 +213,19 @@ namespace Grimbel.Map
                         effects.Emit(MissionEffects.Kind.Board,lastStep,Upgrade.transform.parent.position);
                 }
             }
-            prior=board;
             var live=game.Construction;
+            var units=game.Mission?.Capture().Attackers;
+            bool blocked=!continuous || shot>=0 || SuppressGestures() || game.Mission?.Finished==true ||
+                game.Mission is { Phase:MissionPhase.Attack } wave && wave.PhaseStart==lastStep ||
+                board.Sections.Length!=prior.Sections.Length;
+            if (units!=null)
+                for (int i=0;i<units.Length;i++)
+                    blocked |= units[i].Struck && enemies[i].Approaching;
+            Gestures.Tick(lastStep,blocked);
+            prior=board;
             bool flooded=live.CrossingState!=Crossing.Dry;
             Vector3 Surface(int cell) => Point(cell, flooded && cell==Gap ? null : map);
+            MissionActor wipe=null,doze=null;
             for (int i=0;i<workers.Length;i++)
             {
                 var actor=workers[i];
@@ -230,19 +256,34 @@ namespace Grimbel.Map
                 }
                 bool done=actor.Section>=0 && actor.Section<board.Sections.Length &&
                     board.Sections[actor.Section].State==WorkState.Done;
+                if (w.Section>=0 && Gestures.Owner==actor) Gestures.Cancel();
+                if (done && w.Section<0 && actor.Working) wipe??=actor;
                 actor.Assign(w.Section,done,game.Step);
+                if (actor.SleepDue(game.Step)) doze??=actor;
                 actor.Move(pos,facing,action,progress,ice:flooded && (w.Cell==Gap || w.NextCell==Gap));
                 if (continuous) actor.Contact(lastStep,effects);
+            }
+            // Both workers can finish one section together. Roll only once for the occasion.
+            if (!blocked && (wipe!=null || doze!=null) &&
+                !Array.Exists(board.Sections,s=>s.State is WorkState.Waiting or WorkState.Walking or WorkState.Working))
+            {
+                if (wipe!=null)
+                {
+                    Gestures.Offer(Gesture.Wipe,wipe,lastStep,MissionActor.FinishTicks);
+                    if (Gestures.Owner==wipe) wipe.SkipLift();
+                }
+                if (doze!=null) Gestures.Offer(Gesture.Doze,doze,lastStep,24);
             }
 
             if (shot>=0) { ShotTarget=shot; lastShot=game.Step; }
             if (game.Step-lastShot>=2) ShotTarget=-1;
-            var units=game.Mission?.Capture().Attackers;
             for (int i=0;i<enemies.Length;i++)
             {
                 var actor=enemies[i];
                 if (units==null || i>=units.Length || !(units[i].Active || i==ShotTarget || units[i].Struck && actor.Approaching))
                 {
+                    if (Gestures.Owner==actor) Gestures.Cancel();
+                    if (i==1) approach=-1;
                     actor.Reset();
                     continue;
                 }
@@ -262,6 +303,24 @@ namespace Grimbel.Map
                     pos+=facing*progress;
                 }
                 float height=onWall ? 1-progress : entering ? progress : 0;
+                if (i==1)
+                {
+                    // The climb clip already owns the first rising tick. Look up only on
+                    // the final approach edge, rechecking the live route until arrival.
+                    int landing=a.NextCell<0 ? a.Cell : a.NextCell;
+                    int beyond=game.Mission.NextCell(landing,AttackerKind.Climber);
+                    bool wall=a.Active && !onWall && !entering && beyond>=0 && live.IsWall(beyond);
+                    if (approach!=landing || !wall)
+                    {
+                        if (Gestures.Owner==actor) Gestures.Cancel();
+                        approach=-1;
+                    }
+                    if (wall && a.NextCell>=0 && approach<0)
+                    {
+                        approach=landing;
+                        if (!blocked && a.TravelSpent==2) Gestures.Offer(Gesture.Measure,actor,lastStep,5);
+                    }
+                }
                 actor.Move(pos,facing,Motion.Walk,progress,height*wallHeight,
                     flooded && (a.Cell==Gap || a.NextCell==Gap),
                     a.Cell==Goal ? 1 : a.NextCell==Goal ? progress : 0);
@@ -281,8 +340,14 @@ namespace Grimbel.Map
         public void Render(float fraction)
         {
             if (lastStep<0) return;
-            foreach (var actor in workers) actor.Render(lastStep,fraction);
-            foreach (var actor in enemies) actor.Render(lastStep,fraction);
+            lastFraction=fraction;
+            void Sample(MissionActor actor)
+            {
+                if (actor==Gestures.Owner) actor.Render(lastStep,fraction,Gestures.Active,Gestures.Phase(lastStep,fraction));
+                else actor.Render(lastStep,fraction);
+            }
+            foreach (var actor in workers) Sample(actor);
+            foreach (var actor in enemies) Sample(actor);
             effects.Render(lastStep,fraction+tail);
         }
 

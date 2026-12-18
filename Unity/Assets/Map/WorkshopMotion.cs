@@ -55,6 +55,7 @@ namespace Grimbel.Map
 
         const string MotionPref="LastGap.Workshop.ReduceMotion";
         internal bool Reduced=PlayerPrefs.GetInt(MotionPref,0)!=0;
+        internal bool SuppressGestures => Reduced || Modal || Builder.Important;
 #if GRIMBEL_PLAYTEST
         internal double? TestTime;
         double Now => TestTime ?? Time.unscaledTimeAsDouble;

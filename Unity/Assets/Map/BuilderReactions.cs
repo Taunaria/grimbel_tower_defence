@@ -25,6 +25,7 @@ namespace Grimbel.Map
         double idleSince,poseUntil,lineUntil,nextLine=double.NegativeInfinity;
         internal string Line { get; private set; }
         internal int Pose { get; private set; }
+        internal bool Important => pending>=BuilderEvent.Shortage || active>=BuilderEvent.Shortage;
 
         internal void Reset(double now)
         {

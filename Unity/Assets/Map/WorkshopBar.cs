@@ -41,7 +41,7 @@ namespace Grimbel.Map
             Paint(options.Contains(cursor) ? Art.Auswahl : Art.Normal,options.x,2,56,56);
             Paint(Art.Optionen,options.x+11,13,34,34);
             menuItems=()=>{
-                Option(5,Reduced ? "Werkbank animieren" : "Bewegung reduzieren",ToggleMotion);
+                Option(5,Reduced ? "Bewegung aktivieren" : "Bewegung reduzieren",ToggleMotion);
                 Option(0,grid ? "Raster aus   G" : "Raster ein   G",toggle);
                 if (!game.IsHome) Option(1,paths ? "Wege aus" : "Wege ein",()=>paths=!paths);
             };

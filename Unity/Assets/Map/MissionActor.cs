@@ -5,7 +5,7 @@ using Motion = Grimbel.Map.GrimbelActor.Action;
 namespace Grimbel.Map
 {
     // One anchor per simulation unit. Only the child model is interpolated, posed and grounded.
-    internal sealed class MissionActor
+    internal sealed partial class MissionActor
     {
         public readonly GrimbelActor Actor;
         public Vector3 Position => model.position;
@@ -21,7 +21,11 @@ namespace Grimbel.Map
         float climbFrom, climbTo, leapFrom, leapTo, distance, travel;
         Motion action;
         bool ice;
-        long finished, hit;
+        long finished, hit, sleepy;
+        internal const int FinishTicks=7;
+        internal bool Working => action is Motion.Dig or Motion.Hammer;
+        internal bool SleepDue(long step) => step==sleepy;
+        internal void SkipLift() => finished=-100;
 
         public MissionActor(GameObject instance, int index)
         {
@@ -33,12 +37,15 @@ namespace Grimbel.Map
             anchor.SetParent(model.parent,false);
             model.SetParent(anchor,false);
             Actor.Sample(Motion.Idle,0);
-            var bones=Actor.GetComponentInChildren<SkinnedMeshRenderer>().bones;
+            skin=Actor.GetComponentInChildren<SkinnedMeshRenderer>();
+            var bones=skin.bones;
             Transform Bone(string name) => bones.Single(b=>b.name=="mixamorig:"+name);
             hips=Bone("Hips");
             spine=Bone("Spine");
             head=Bone("Head");
             arm=Bone("RightArm");
+            hand=Bone("RightHand");
+            otherHand=Bone("LeftHand");
             left=new Leg(Bone("LeftFoot"),model);
             right=new Leg(Bone("RightFoot"),model);
             Reset();
@@ -47,7 +54,8 @@ namespace Grimbel.Map
         public void Reset()
         {
             if (Actor.gameObject.activeSelf) Actor.gameObject.SetActive(false);
-            finished=hit=-100;
+            ClearExpression();
+            finished=hit=sleepy=-100;
             Section=-1;
             Approaching=Striking=false;
         }
@@ -56,8 +64,12 @@ namespace Grimbel.Map
 
         public void Assign(int section, bool done, long step)
         {
-            if (section>=0) finished=-100;
-            else if (done) finished=step;
+            if (section>=0) finished=sleepy=-100;
+            else if (done)
+            {
+                finished=step;
+                if (action==Motion.Dig) sleepy=step+6*Grimbel.Simulation.SimulationTime.StepsPerSecond;
+            }
             Section=section;
         }
 
@@ -129,9 +141,10 @@ namespace Grimbel.Map
             return Mathf.SmoothStep(.5f,1,(phase-.375f)/.625f);
         }
 
-        public void Render(long step, float fraction)
+        public void Render(long step, float fraction,Gesture gesture=Gesture.None,float phaseTime=0)
         {
             if (!Actor.gameObject.activeSelf) return;
+            ClearExpression();
             var rotation=Quaternion.Slerp(start,end,Mathf.SmoothStep(0,1,fraction));
             var pos=Vector3.Lerp(from,to,fraction);
             float rise=Mathf.Lerp(climbFrom,climbTo,fraction);
@@ -169,9 +182,9 @@ namespace Grimbel.Map
                 arm.Rotate(side,24*windup+(action==Motion.Dig ? 18*contact : 0),Space.World);
                 spine.Rotate(side,9*windup-5*contact,Space.World);
             }
-            if (step-finished<7)
+            if (step-finished<FinishTicks)
             {
-                float lift=Mathf.Sin(Mathf.PI*(step-finished+fraction)/7);
+                float lift=Mathf.Sin(Mathf.PI*(step-finished+fraction)/FinishTicks);
                 spine.Rotate(side,18*lift,Space.World);
                 head.Rotate(side,12*lift,Space.World);
                 arm.Rotate(side,75*lift,Space.World);
@@ -197,6 +210,7 @@ namespace Grimbel.Map
             hips.position-=Vector3.up*Mathf.Clamp(drop,0,.18f);
             left.Solve(model);
             right.Solve(model);
+            if (gesture!=Gesture.None && sinceHit>=2) PoseGesture(gesture,phaseTime);
         }
 
         static float Floor(Vector3 point,out Vector3 normal)

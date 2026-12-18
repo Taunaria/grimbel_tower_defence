@@ -77,6 +77,7 @@ namespace Grimbel.Map
             this.camera=camera;
             start=cells;
             hud=new MissionHud(camera);
+            models.SuppressGestures=()=>hud.SuppressGestures;
             Surface=new GroundSurface(land,material);
             Restart();
         }
@@ -176,6 +177,7 @@ namespace Grimbel.Map
             try
             {
                 Selected=Session.Submit(input);
+                models.Interrupt();
                 if (input.action==WorkAction.Add) hud.Builder.Offer(BuilderEvent.Build);
                 CanBuild=false;
                 Timing="";
@@ -270,6 +272,7 @@ namespace Grimbel.Map
             models.Render(Game.Mission.Finished ? 1 : elapsed/(float)SimulationTime.StepDuration.Ticks);
             models.Village(land,Game,elapsed,false);
             hud.Observe(Game,null,false);
+            if (hud.SuppressGestures) models.Interrupt();
             hud.GroundPanel(this,board,land.Map,models);
         }
 

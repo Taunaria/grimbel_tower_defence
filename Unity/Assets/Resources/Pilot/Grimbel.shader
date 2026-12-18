@@ -22,6 +22,7 @@ Shader "Grimbel/Pilot"
             TEXTURE2D(_Normal);
             TEXTURE2D(_ORM);
             float _Blue, _Timber;
+            float4 _EarPivot, _EarBend, _Smudge;
             struct Varyings
             {
                 float4 position : SV_POSITION;
@@ -35,6 +36,14 @@ Shader "Grimbel/Pilot"
             {
                 Varyings o;
                 o.world = TransformObjectToWorld(p);
+                // The pilot has rigid ears with no separate bones. Only the two
+                // outer tips above the neck follow the nod with a short delay.
+                if (_EarBend.w != 0)
+                {
+                    float3 offset = o.world - _EarPivot.xyz;
+                    float tip = smoothstep(.19,.32,abs(dot(offset,_EarBend.xyz)));
+                    o.world.y -= _EarBend.w * tip * smoothstep(.03,.13,offset.y);
+                }
                 o.position = TransformWorldToHClip(o.world);
                 o.uv = uv;
                 VertexNormalInputs v = GetVertexNormalInputs(n,t);
@@ -56,6 +65,9 @@ Shader "Grimbel/Pilot"
                 albedo += wood * (.16+.42*edge) * half3(1,.52,.13);
                 albedo *= lerp(half3(1,1,1),half3(1.48,.8,.68),cloth*_Timber);
                 albedo = lerp(albedo,half3(.055,.85,1.9)*albedo.r,cloth*_Blue);
+                if (_Smudge.w > 0)
+                    albedo = lerp(albedo,half3(.085,.028,.008),
+                        _Smudge.w*(1-smoothstep(.062,.105,distance(i.world,_Smudge.xyz))));
                 BoardLight sun = GetBoardLight(i.world,i.position,n);
                 half3 h = normalize(sun.direction + GetWorldSpaceNormalizeViewDir(i.world));
                 half diffuse = .18 + .82*saturate(dot(n,sun.direction));

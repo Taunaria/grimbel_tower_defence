@@ -49,6 +49,8 @@ namespace Grimbel.Map
             session = CoopSession.Open();
             models = new MissionModels();
             hud = new MissionHud(camera);
+            models.SuppressGestures=()=>hud.SuppressGestures || Coop is { Connected:false } ||
+                Game.Construction.CrossingState==Crossing.Ice && Coop?.ThawStep==Game.Step+1;
         }
 
         public void Restart()
@@ -108,6 +110,7 @@ namespace Grimbel.Map
 
         private void Send(WorkCommand command)
         {
+            models.Interrupt();
             Game.Schedule(new PlanCommand { Step = Game.Step+1, Order = sequence++,
                 Author = "Spieler", Settlement = "Dorf", Work = command });
         }
@@ -165,6 +168,7 @@ namespace Grimbel.Map
 
         private void Request(CoopRequest request)
         {
+            models.Interrupt();
             Coop.Submit(Game, request);
             if (Coop.Host)
             {
@@ -180,6 +184,7 @@ namespace Grimbel.Map
             Board = CoopOrders.Project(Coop.Current.Snapshot);
             if (Board.Sections.Length > before)
             {
+                models.Interrupt();
                 selected = Board.Sections.Last().Order.OrderId;
                 for (int i=before;i<Board.Sections.Length;i++)
                     if (CoopOrders.Owner(Coop.Current.Snapshot,Board.Sections[i].Order.OrderId)==Coop.Role)
@@ -193,7 +198,11 @@ namespace Grimbel.Map
 
         private void Adopt(CoopSession.State state, GameSimulation game)
         {
-            if (!Coop.Connected) hud.ForgetReactions();
+            if (!Coop.Connected)
+            {
+                hud.ForgetReactions();
+                models.Reset();
+            }
             else if (epoch==state.Epoch && game.Step>Game.Step)
                 hud.CheckGuestCompletion(Board,state.Snapshot.Construction);
             if (epoch != state.Epoch)
@@ -529,6 +538,7 @@ namespace Grimbel.Map
             hud.FrameCamera(angle,zoom);
             bool warning=Game.Construction.CrossingState==Crossing.Ice && Coop?.ThawStep==Game.Step+1;
             hud.Observe(Game,Coop,warning);
+            if (models.SuppressGestures()) models.Interrupt();
             models.Village(land,Game,elapsedTicks,warning);
             if (Coop is { ThawStep: > 0 })
             {

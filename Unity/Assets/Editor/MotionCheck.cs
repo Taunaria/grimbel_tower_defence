@@ -149,13 +149,15 @@ public static class MotionCheck
         Tick(326);
         Require(effects.enabled && mesh.bounds.max.y>view.Models.Gate.GetComponentInChildren<Renderer>().bounds.max.y,
             "last board");
-        var arm=Bone(a,"RightArm");
-        var idle=arm.localRotation;
+        // One worker may wipe the brow instead. The other still does the original lift.
+        var arms=workers.Select(w=>Bone(w,"RightArm")).ToArray();
+        var idle=arms.Select(b=>b.localRotation).ToArray();
+        float Lift() => arms.Select((b,i)=>Quaternion.Angle(idle[i],b.localRotation)).Max();
         Tick(3);
-        Require(Quaternion.Angle(idle,arm.localRotation)>40,"completion");
+        Require(Lift()>40,"completion");
         Tick(10);
         Require(!effects.enabled,"lingering dust");
-        Require(Quaternion.Angle(idle,arm.localRotation)<12,"repeating celebration");
+        Require(Lift()<12,"repeating celebration");
         Tick(111);
         bool hit=false,over=false,down=false;
         while (!view.Game.Mission.Finished)
