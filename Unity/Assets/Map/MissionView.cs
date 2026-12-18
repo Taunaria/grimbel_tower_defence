@@ -101,6 +101,7 @@ namespace Grimbel.Map
             land.Display(LastGap.Load(Board.Map));
             models.Reset();
             Refresh(-1);
+            models.Render(0);
             Frame();
         }
 
@@ -187,10 +188,12 @@ namespace Grimbel.Map
             }
             if (!state.Snapshot.Construction.Map.SequenceEqual(Board.Map))
                 land.Display(LastGap.Load(state.Snapshot.Construction.Map));
+            if (Game.Step!=game.Step) elapsedTicks=0;
             Game = game;
             walkingSteps = state.Walking;
             ShowOrders();
             models.Pose(state.Snapshot.Construction, Game, land.Map, state.Shot);
+            models.Render(Game.Paused || Game.Mission?.Finished==true ? 1 : 0);
         }
 
         internal void SaveOrLoad(bool load)
@@ -246,7 +249,15 @@ namespace Grimbel.Map
 
         public void Advance(TimeSpan elapsed)
         {
-            if (Coop is { Host: false } || Game.Paused || Game.Mission?.Finished == true) return;
+            if (Game.Paused || Game.Mission?.Finished == true) return;
+            if (Coop is { Host: false })
+            {
+                // A guest may interpolate up to the latest host position, never past it.
+                long duration=SimulationTime.StepDuration.Ticks;
+                elapsedTicks=Math.Min(duration,elapsedTicks+elapsed.Ticks);
+                models.Render(elapsedTicks/(float)duration);
+                return;
+            }
             // Keep fractional frame time outside the logical snapshots. Process all
             // ticks even on slow frames, including intermediate completions and shots.
             elapsedTicks += elapsed.Ticks;
@@ -265,6 +276,7 @@ namespace Grimbel.Map
                 Refresh(change.Mission?.ShotTarget ?? -1);
                 Coop?.Publish(Game, walkingSteps, change.Mission?.ShotTarget ?? -1);
             }
+            models.Render(Game.Mission?.Finished==true ? 1 : elapsedTicks/(float)step.Ticks);
         }
 
         private void Refresh(int shot)

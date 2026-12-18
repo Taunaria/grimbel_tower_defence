@@ -12,13 +12,14 @@ namespace Grimbel.Map
     {
         private readonly GameObject root = new("Die letzte Lücke");
         private readonly Dictionary<int,GameObject> sites = new();
-        private readonly GrimbelActor[] workers = new GrimbelActor[2], enemies = new GrimbelActor[2];
+        private readonly MissionActor[] workers = new MissionActor[2], enemies = new MissionActor[2];
         private readonly MaterialPropertyBlock tint = new();
         public GameObject Gate { get; }
         public GameObject Upgrade { get; }
         public int ShotTarget { get; private set; } = -1;
-        public Vector3 Target => enemies[ShotTarget].transform.position;
-        private long lastShot;
+        public Vector3 Target => enemies[ShotTarget].Position;
+        private long lastShot, lastStep = -1;
+        private readonly float wallHeight;
 
         public MissionModels()
         {
@@ -43,13 +44,14 @@ namespace Grimbel.Map
                 wall.transform.localScale = scale;
                 if (i==Gap) Gate=wall;
             }
+            wallHeight=Gate.GetComponentInChildren<Renderer>().bounds.max.y-Gate.transform.position.y;
             for (int i=0; i<2; i++)
             {
-                workers[i]=Place("Worker",Construction.Home,0,1.3f).GetComponent<GrimbelActor>();
-                enemies[i]=Place(i==0 ? "Walker" : "Climber",Entrance,0,1.22f).GetComponent<GrimbelActor>();
+                workers[i]=new MissionActor(Place("Worker",Construction.Home,0,1.3f),i);
+                enemies[i]=new MissionActor(Place(i==0 ? "Walker" : "Climber",Entrance,0,1.22f),i);
             }
             tint.SetFloat("_Blue",1);
-            workers[1].GetComponentInChildren<SkinnedMeshRenderer>().SetPropertyBlock(tint);
+            workers[1].Actor.GetComponentInChildren<SkinnedMeshRenderer>().SetPropertyBlock(tint);
         }
 
         public static Vector3 Point(int cell, LastGap map = null) =>
@@ -67,6 +69,9 @@ namespace Grimbel.Map
         public void Reset()
         {
             ShotTarget=-1;
+            lastStep=-1;
+            foreach (var actor in workers) actor.Reset();
+            foreach (var actor in enemies) actor.Reset();
             foreach (var item in sites.Values) Release(item);
             sites.Clear();
         }
@@ -93,68 +98,89 @@ namespace Grimbel.Map
             }
         }
 
-        private static void Act(GrimbelActor actor, Vector3 position, Vector3 facing, Motion motion, float cycle)
-        {
-            facing.y=0;
-            actor.transform.SetPositionAndRotation(position,Quaternion.LookRotation(
-                facing.sqrMagnitude>.001f ? facing : Vector3.back));
-            actor.Sample(motion,Mathf.Repeat(cycle,1));
-        }
-
+        // A confirmed tick changes anchors and events. Render frames only sample the visual children.
         public void Pose(ConstructionSnapshot board, GameSimulation game, LastGap map, int shot)
         {
-            bool flooded = game.Construction.CrossingState != Crossing.Dry;
-            Vector3 Surface(int cell) => Point(cell, flooded && cell == Gap ? null : map);
-            float cycle=game.Step*.125f;
+            if (lastStep==game.Step) return;
+            lastStep=game.Step;
+            var live=game.Construction;
+            bool flooded=live.CrossingState!=Crossing.Dry;
+            Vector3 Surface(int cell) => Point(cell, flooded && cell==Gap ? null : map);
             for (int i=0;i<workers.Length;i++)
             {
+                var actor=workers[i];
                 var w=board.Workers[i];
                 var pos=Surface(w.Cell);
-                var facing=Vector3.back;
+                var facing=Vector3.zero;
                 var action=Motion.Idle;
+                float progress=0;
                 if (w.Section>=0)
                 {
                     var job=board.Sections[w.Section];
-                    facing=Point(job.Order.Cell,map)-pos;
+                    // NextCell is cleared on arrival. The visible last part of the
+                    // edge still needs a running stride, including at a corner.
+                    action=Motion.Run;
                     if (w.NextCell>=0)
                     {
                         facing=Surface(w.NextCell)-pos;
-                        int cost=game.Construction.ExitCost(w.Cell,w.NextCell);
-                        pos+=facing*Mathf.Clamp01(1-w.TravelLeft/(float)Math.Max(1,cost));
-                        action=Motion.Walk;
+                        int cost=Math.Max(1,live.ExitCost(w.Cell,w.NextCell));
+                        progress=Mathf.Clamp01(1-w.TravelLeft/(float)cost);
+                        pos+=facing*progress;
                     }
-                    else if (job.State==WorkState.Working && Mathf.Abs(facing.x)+Mathf.Abs(facing.z)<1.1f)
+                    else if (job.State==WorkState.Working &&
+                        Math.Abs(job.Order.Cell-w.Cell) is 1 or Width)
+                    {
+                        facing=Surface(job.Order.Cell)-pos;
                         action=job.Order.Kind is WorkKind.Trench or WorkKind.Terrain ? Motion.Dig : Motion.Hammer;
-                    else action=Motion.Walk;
+                    }
                 }
-                var offset=Vector3.Cross(Vector3.up,facing.normalized)*(i==0 ? -.5f : .5f);
-                Act(workers[i],pos+offset,facing,action,cycle+i*.4f);
+                bool done=actor.Section>=0 && actor.Section<board.Sections.Length &&
+                    board.Sections[actor.Section].State==WorkState.Done;
+                actor.Assign(w.Section,done,game.Step);
+                actor.Move(pos,facing,action,progress,ice:flooded && (w.Cell==Gap || w.NextCell==Gap));
             }
+
             if (shot>=0) { ShotTarget=shot; lastShot=game.Step; }
             if (game.Step-lastShot>=2) ShotTarget=-1;
             var units=game.Mission?.Capture().Attackers;
             for (int i=0;i<enemies.Length;i++)
             {
-                bool active=units!=null && i<units.Length && (units[i].Active || i==ShotTarget);
-                enemies[i].gameObject.SetActive(active);
-                if (!active) continue;
+                var actor=enemies[i];
+                if (units==null || i>=units.Length || !(units[i].Active || i==ShotTarget || units[i].Struck && actor.Approaching))
+                {
+                    actor.Reset();
+                    continue;
+                }
                 var a=units[i];
                 var pos=Surface(a.Cell);
-                bool climb=i==1 && game.Construction.IsWall(a.Cell);
-                if (climb) pos.y+=1.3f;
-                var facing=Vector3.right;
+                bool onWall=i==1 && live.IsWall(a.Cell);
+                var facing=Vector3.zero;
+                float progress=0;
+                bool entering=i==1 && a.NextCell>=0 && live.IsWall(a.NextCell);
                 if (a.NextCell>=0)
                 {
-                    var target=Surface(a.NextCell);
-                    if (i==1 && game.Construction.IsWall(a.NextCell)) { climb=true; target.y+=1.3f; }
-                    facing=target-pos;
-                    int cost = flooded && i==0 ? game.Construction.ExitCost(a.Cell,a.NextCell)
-                        : map.TravelCost(a.Cell,a.NextCell);
-                    pos+=facing*Mathf.Clamp01(a.TravelSpent/(float)Math.Max(1,cost));
+                    facing=Surface(a.NextCell)-pos;
+                    int cost=i==0 ? live.ExitCost(a.Cell,a.NextCell) : map.TravelCost(a.Cell,a.NextCell);
+                    // The ordinary map excludes permanent walls. Climbers can cross them.
+                    if (cost<0) cost=(Road(a.NextCell) ? 10 : 24)+Math.Abs(map.Height(a.Cell)-map.Height(a.NextCell));
+                    progress=Mathf.Clamp01(a.TravelSpent/(float)cost);
+                    pos+=facing*progress;
                 }
-                var motion=shot==i ? Motion.Hurt : climb ? Motion.Climb : Motion.Walk;
-                Act(enemies[i],pos+Vector3.forward*(i==0 ? -.23f : .23f),facing,motion,cycle);
+                float height=onWall ? 1-progress : entering ? progress : 0;
+                actor.Move(pos,facing,Motion.Walk,progress,height*wallHeight,
+                    flooded && (a.Cell==Gap || a.NextCell==Gap),
+                    a.Cell==Goal ? 1 : a.NextCell==Goal ? progress : 0);
+                actor.Striking=a.Struck;
+                actor.Approaching=a.Active && a.Cell==Goal;
+                if (shot==i) actor.Hit(game.Step);
             }
+        }
+
+        public void Render(float fraction)
+        {
+            if (lastStep<0) return;
+            foreach (var actor in workers) actor.Render(lastStep,fraction);
+            foreach (var actor in enemies) actor.Render(lastStep,fraction);
         }
 
         private static void Release(GameObject obj)

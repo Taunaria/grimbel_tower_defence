@@ -32,7 +32,7 @@ namespace Grimbel.Map
         public float Angle=-12;
         float zoom=1;
         long elapsed;
-        int shot=-1;
+        LastGap confirmedMap;
         bool grid;
         public bool Grid=>grid;
         public void ToggleGrid() => land.ShowGrid(grid=!grid);
@@ -94,7 +94,7 @@ namespace Grimbel.Map
             models.Reset();
             land.ShowGrid(grid=false);
             elapsed=0;
-            shot=-1;
+            confirmedMap=LastGap.Load(Game.Construction.Capture().Map);
             Selected=Session.LastId;
             Choose(Brush.Graben,1);
             Frame();
@@ -199,7 +199,10 @@ namespace Grimbel.Map
                 if(pendingNotice) { Notice=""; pendingNotice=false; }
                 int revision=Session.Revision;
                 var change=Game.Advance(step)[0];
-                shot=change.Mission.Value.ShotTarget;
+                // Preserve intermediate hits and completions even across a slow frame.
+                Snapshot=Game.Capture();
+                if (Session.Revision!=revision) confirmedMap=LastGap.Load(Snapshot.Construction.Map);
+                models.Pose(Snapshot.Construction,Game,confirmedMap,change.Mission.Value.ShotTarget);
                 if(CanBuild && !Game.Mission.Finished)
                 {
                     if(Game.Mission.Phase==MissionPhase.Attack) Timing=WorkTime+" · Angriff läuft";
@@ -260,8 +263,8 @@ namespace Grimbel.Map
             if(Snapshot==null || Snapshot.Step!=Game.Step) Snapshot=Game.Capture();
             var board=Snapshot.Construction;
             models.Sites(board,land.Map,Game.Construction);
-            models.Pose(board,Game,land.Map,shot);
-            shot=-1;
+            models.Pose(board,Game,land.Map,-1);
+            models.Render(Game.Mission.Finished ? 1 : elapsed/(float)SimulationTime.StepDuration.Ticks);
             hud.GroundPanel(this,board,land.Map,models);
         }
 
