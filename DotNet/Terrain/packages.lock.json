@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "VoxelNexus.Core": {
+        "type": "Direct",
+        "requested": "[1.1.0-v5.813.gdec16da.2dad438c, 1.1.0-v5.813.gdec16da.2dad438c]",
+        "resolved": "1.1.0-v5.813.gdec16da.2dad438c",
+        "contentHash": "lt+TEsHij/AIGdDuWQIJUuVibQ9kE3h1iSVcsHUoi87zBcmi5C0ur7ruDEbO175hgnWShs/uYszVDMDiwFpWyw==",
+        "dependencies": {
+          "MathToad.Core": "[2.0.1-ctf.1]"
+        }
+      },
+      "MathToad.Core": {
+        "type": "Transitive",
+        "resolved": "2.0.1-ctf.1",
+        "contentHash": "GmeVxk8FQpq7wSpyaKQKipT1KUBHxdaZyjLceLCBKauugJxV0P/MmkHMa/AhJpCf+gszDlUsDfYxuUK37IjGrw=="
+      },
+      "grimbel.simulation": {
+        "type": "Project"
+      }
+    }
+  }
+}

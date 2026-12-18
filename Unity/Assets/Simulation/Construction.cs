@@ -28,13 +28,17 @@ namespace Grimbel.Simulation
             s.State == WorkState.Done && !sections.Any(t => t.Order.OrderId == s.Order.OrderId &&
                 t.State != WorkState.Done));
         internal bool Closed(int cell) => (uint)cell >= LastGap.Count || blocked[cell] || IsWall(cell) || LastGap.Pond(cell);
-        public int TravelCost(int from, int to) => Closed(from) || Closed(to) ? -1 : map.TravelCost(from, to);
+        // The isolated terrain board owns its surface and publishes only confirmed heights.
+        private readonly Func<int, int, int> terrainCost;
+        private int Cost(int from, int to) => terrainCost?.Invoke(from, to) ?? map.TravelCost(from, to);
+        public int TravelCost(int from, int to) => Closed(from) || Closed(to) ? -1 : Cost(from, to);
         // A goblin on a newly closed cell may leave it, but no one can enter it.
-        internal int ExitCost(int from, int to) => Closed(to) ? -1 : map.TravelCost(from, to);
+        internal int ExitCost(int from, int to) => Closed(to) ? -1 : Cost(from, to);
         internal int ClimbCost(int from, int to) => map.TravelCost(from, to, true);
 
-        internal Construction(Materials stock)
+        internal Construction(Materials stock, Func<int, int, int> terrainCost = null)
         {
+            this.terrainCost = terrainCost;
             if (!stock.Valid) throw new ArgumentOutOfRangeException(nameof(stock));
             initial = Free = stock;
         }
@@ -86,8 +90,8 @@ namespace Grimbel.Simulation
         {
             // Resolve conflicting placements in command order, before reserving anything.
             if (sections.Any(s => s.Order.OrderId == command.OrderId &&
-                (s.Order.Kind != command.Kind || s.Closed))) return;
-            if (command.Kind != WorkKind.Delivery)
+                (s.Order.Kind != command.Kind || (s.Closed && command.Kind != WorkKind.Terrain)))) return;
+            if (command.Kind != WorkKind.Delivery && command.Kind != WorkKind.Terrain)
             {
                 foreach (var s in sections)
                 {
@@ -259,7 +263,7 @@ namespace Grimbel.Simulation
                 throw new InvalidOperationException("Invalid trench section.");
             s.State = WorkState.Done;
             (completed ??= new List<int>()).Add(w.Section);
-            if (order.Kind == WorkKind.Wall || order.Kind == WorkKind.Trench) routes.Clear();
+            if (order.Kind is WorkKind.Wall or WorkKind.Trench or WorkKind.Terrain) routes.Clear();
             else routes.Remove(w.Section);
             Release(s);
         }
@@ -299,7 +303,7 @@ namespace Grimbel.Simulation
             Map = map.Save()
         };
 
-        internal static Construction Restore(ConstructionSnapshot saved)
+        internal static Construction Restore(ConstructionSnapshot saved, Func<int, int, int> terrainCost = null)
         {
             if (saved.Version != 1 || !saved.Initial.Valid || !saved.Free.Valid || saved.Sections == null ||
                 saved.Workers?.Length != 2 || saved.Shares?.Length != 3 || saved.Balance?.Length != 3 ||
@@ -307,7 +311,7 @@ namespace Grimbel.Simulation
                 saved.Shares.Any(x => x < 0) || saved.Shares.Sum(x => (long)x) != 100)
                 throw new InvalidDataException("Invalid construction snapshot.");
 
-            var board = new Construction(saved.Initial) { Free = saved.Free, map = LastGap.Load(saved.Map) };
+            var board = new Construction(saved.Initial, terrainCost) { Free = saved.Free, map = LastGap.Load(saved.Map) };
             saved.Workers.CopyTo(board.workers, 0);
             saved.Shares.CopyTo(board.shares, 0);
             saved.Balance.CopyTo(board.balance, 0);
@@ -316,7 +320,7 @@ namespace Grimbel.Simulation
             long stone = saved.Free.Stone, wood = saved.Free.Wood;
             foreach (var s in saved.Sections)
             {
-                if (s == null || s.Order.Action != WorkAction.Add || !s.Order.IsValid() ||
+                if (s == null || s.Order.Action != WorkAction.Add || !s.Order.IsValid(terrainCost != null) ||
                     (uint)s.State > (uint)WorkState.Done || s.Progress < 0 || s.Progress > s.Order.WorkSteps ||
                     (s.Progress == s.Order.WorkSteps) != (s.State == WorkState.Done) ||
                     !s.Reserved.Valid || !s.Missing.Valid || (s.Closed && !s.Reserved.Empty))

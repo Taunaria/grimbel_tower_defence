@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Simulation/Grimbel.Simulation.csproj" />
+    <PackageReference Include="VoxelNexus.Core" Version="[1.1.0-v5.813.gdec16da.2dad438c]" />
+  </ItemGroup>
+</Project>

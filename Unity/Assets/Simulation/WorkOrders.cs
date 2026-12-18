@@ -21,7 +21,7 @@ namespace Grimbel.Simulation
     }
 
     public enum WorkAction { None, Add, Prioritize, Pause, Resume, Cancel, Shares, Block, Open }
-    public enum WorkKind { Delivery, Trench, Wall, TowerUpgrade }
+    public enum WorkKind { Delivery, Trench, Wall, TowerUpgrade, Terrain }
     public enum WorkState { Waiting, Walking, Working, Paused, Disabled, NoAccess, MissingMaterials, Cancelled, Done }
 
     // One Add per section. The same positive OrderId groups sections for later commands.
@@ -36,9 +36,9 @@ namespace Grimbel.Simulation
         public Materials Cost;
         public int Resources, Terrain, Buildings;
 
-        internal int Area => Kind == WorkKind.Delivery ? 0 : Kind == WorkKind.Trench ? 1 : 2;
+        internal int Area => Kind == WorkKind.Delivery ? 0 : Kind is WorkKind.Trench or WorkKind.Terrain ? 1 : 2;
 
-        internal bool IsValid() => Action switch
+        internal bool IsValid(bool terrainBoard = false) => Action switch
         {
             WorkAction.Add => OrderId > 0 && (uint)Cell < LastGap.Count && WorkSteps > 0 &&
                 Cost.Valid && Kind switch
@@ -47,6 +47,8 @@ namespace Grimbel.Simulation
                     WorkKind.Trench or WorkKind.Wall => LastGap.Site(Cell) == Plot.None &&
                         !LastGap.Wall(Cell) && !LastGap.Pond(Cell) && Cell != LastGap.Entrance,
                     WorkKind.Delivery => Cost.Empty,
+                    WorkKind.Terrain => terrainBoard && Cost.Empty && LastGap.Site(Cell) == Plot.None &&
+                        !LastGap.Wall(Cell) && !LastGap.Pond(Cell) && Cell != LastGap.Entrance,
                     _ => false
                 },
             WorkAction.Shares => Resources >= 0 && Terrain >= 0 && Buildings >= 0 &&
