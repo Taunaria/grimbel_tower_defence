@@ -177,6 +177,8 @@ namespace Grimbel.Map
 
         private void Adopt(CoopSession.State state, GameSimulation game)
         {
+            if (epoch==state.Epoch && game.Step>Game.Step)
+                hud.CheckGuestCompletion(Board,state.Snapshot.Construction);
             if (epoch != state.Epoch)
             {
                 epoch = state.Epoch;
@@ -269,6 +271,7 @@ namespace Grimbel.Map
                 var change = Game.Advance(step)[0];
                 if (pendingSelection!=0) { selected=pendingSelection; pendingSelection=0; }
                 Board = Game.Construction.Capture();
+                if (change.CompletedSections.Count>0) hud.CheckCompletion(Board,change.CompletedSections);
                 if (change.CompletedSections.Any(i => Board.Sections[i].Order.Kind == WorkKind.Trench))
                     land.Display(LastGap.Load(Board.Map));
                 if (Board.Workers.Where((w,i) => w.NextCell >= 0 || w.Cell != previous[i].Cell).Any())

@@ -69,6 +69,63 @@ namespace Grimbel.Map
                 pose==(camera.position,camera.rotation) && focus==view.Hud.Keys.Cell,"diagnostic changed play");
         }
 
+        void CheckWorkshop(string initial)
+        {
+            var hud=view.Hud;
+            bool original=hud.Reduced;
+            float height=Screen.height/Mathf.Min(Screen.width/1220f,Screen.height/720f);
+            void Key(KeyCode key,bool reverse=false) =>
+                hud.ReadKeys(k=>k==key,k=>reverse && k==KeyCode.LeftShift);
+            void Frame(double time)
+            {
+                hud.TestTime=time;
+                view.Frame();
+            }
+            foreach (bool reduced in new[]{true,false})
+            {
+                hud.TestTime=0;
+                view.Restart();
+                hud.Reduced=!reduced;
+                Frame(0);
+                Click(1180,height-30);
+                Frame(.01);
+                Click(730,height/2-36);
+                Frame(.02);
+                Require(!hud.Modal && hud.Reduced==reduced,"workshop setting");
+                Click(344,114); // inside top left of first tile
+                Frame(.03);
+                Key(KeyCode.Alpha3);
+                Frame(.04);
+                Key(KeyCode.Tab);
+                Key(KeyCode.Tab,true);
+                Frame(.05);
+                Require(hud.Keys.Cell==Goal,"fast keyboard focus");
+                Click(256,65);
+                Frame(.13);
+                Require(hud.Modal && view.HandleHud(Vector3.zero,true),"turning page shield");
+                CheckToggle();
+                Require(hud.ReadOverlay(k=>k==KeyCode.Escape) && !hud.Modal,"interrupt page");
+                CheckToggle();
+                Frame(.14);
+                Require(hud.Keys.Cell==Goal && initial==JsonUtility.ToJson(view.Game.Capture()),"overlay focus");
+                Click(516,14); // inside bottom right of second tile
+                Frame(.15);
+                Click(810,41);
+                Frame(.16);
+                Require(view.Game.Capture().Pending.Single().Work.Kind==WorkKind.Wall,"tile boundaries");
+                Click(1100,72);
+                Frame(.17);
+                Require(!view.Game.Paused,"rapid start");
+                Click(1100,72);
+                Frame(.18);
+                Require(view.Game.Paused && view.Game.Step==0,"rapid pause");
+            }
+            hud.TestTime=null;
+            hud.Reduced=original;
+            view.Restart();
+            Debug.Log("Workshop rapid input passed in both modes");
+        }
+
         private IEnumerator Start()
         {
             // Use the ordinary GapView.Update loop with one simulation tick per frame.
@@ -134,6 +191,7 @@ namespace Grimbel.Map
             Require(view.Hud.ReadOverlay(k=>k==KeyCode.Escape) && !view.Hud.Modal,"Escape");
             yield return rendered;
             Require(initial==JsonUtility.ToJson(view.Game.Capture()),"selection changed game");
+            CheckWorkshop(initial);
             Debug.Log("A2 keyboard, pointer, overlays and typography passed");
             CheckToggle();
             yield return rendered;

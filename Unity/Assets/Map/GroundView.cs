@@ -201,6 +201,7 @@ namespace Grimbel.Map
                 var change=Game.Advance(step)[0];
                 // Preserve intermediate hits and completions even across a slow frame.
                 Snapshot=Game.Capture();
+                if (change.CompletedSections.Count>0) hud.CheckCompletion(Snapshot.Construction,change.CompletedSections);
                 if (Session.Revision!=revision) confirmedMap=LastGap.Load(Snapshot.Construction.Map);
                 models.Pose(Snapshot.Construction,Game,confirmedMap,change.Mission.Value.ShotTarget);
                 if(CanBuild && !Game.Mission.Finished)

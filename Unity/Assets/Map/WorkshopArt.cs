@@ -54,7 +54,7 @@ namespace Grimbel.Map
                 Vector2.one*.5f,100,0,SpriteMeshType.FullRect);
         }
 
-        Image Paint(Art art,float x,float y,float w,float h,Color? tint=null)
+        WorkshopImage Paint(Art art,float x,float y,float w,float h,Color? tint=null)
         {
             var image=Box(x,y,w,h,tint ?? Color.white);
             image.sprite=sprites[(int)art];

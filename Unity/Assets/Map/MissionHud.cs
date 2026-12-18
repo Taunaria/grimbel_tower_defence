@@ -41,7 +41,7 @@ namespace Grimbel.Map
         private readonly Camera camera;
         private readonly Canvas canvas;
         private readonly RectTransform background;
-        private readonly List<Image> panels=new();
+        private readonly List<WorkshopImage> panels=new();
         private readonly List<Text> labels=new();
         private readonly List<(Rect area,Action click)> buttons=new();
         private int images, texts;
@@ -95,7 +95,7 @@ namespace Grimbel.Map
             if (index==pool.Count)
             {
                 var obj=new GameObject(typeof(T).Name,typeof(RectTransform),typeof(T));
-                obj.transform.SetParent(typeof(T)==typeof(Image) ? background : canvas.transform,false);
+                obj.transform.SetParent(typeof(T)==typeof(WorkshopImage) ? background : canvas.transform,false);
                 var graphic=obj.GetComponent<T>();
                 graphic.raycastTarget=false;
                 pool.Add(graphic);
@@ -108,8 +108,9 @@ namespace Grimbel.Map
             t.sizeDelta=rect.size;
             t.localRotation=Quaternion.identity;
             item.color=color;
-            if (item is Image image)
+            if (item is WorkshopImage image)
             {
+                image.Pose(WorkshopImage.Layer.Still);
                 image.sprite=null;
                 image.type=Image.Type.Simple;
                 image.preserveAspect=false;
@@ -118,7 +119,7 @@ namespace Grimbel.Map
             return item;
         }
 
-        private Image Box(float x,float y,float w,float h,Color color) =>
+        private WorkshopImage Box(float x,float y,float w,float h,Color color) =>
             Element(panels,images++,new Rect(x,y,w,h),color);
 
         private void Label(float x,float y,float w,string value,int size,Color color,bool bold=false,bool center=false)
@@ -199,6 +200,7 @@ namespace Grimbel.Map
         public void Reset()
         {
             Dismiss();
+            ResetMotion();
             keyboardSlot=0;
             paths=false;
             keys.Clear();
@@ -269,6 +271,7 @@ namespace Grimbel.Map
             }
             else if (book)
             {
+                TurnPage();
                 Label(x+24,y+12,490,"Feldbuch   ·   Die letzte Lücke",23,Gold,true);
                 Label(x+24,y+56,490,"Den Kessel zwei Wellen lang schützen.",18,Paper,true);
                 Label(x+24,y+90,490,"Q/E drehen   ·   Mausrad zoomen   ·   G Raster",16,Soft);

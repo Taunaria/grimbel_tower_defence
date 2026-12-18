@@ -41,6 +41,7 @@ namespace Grimbel.Map
             Paint(options.Contains(cursor) ? Art.Auswahl : Art.Normal,options.x,2,56,56);
             Paint(Art.Optionen,options.x+11,13,34,34);
             menuItems=()=>{
+                Option(5,Reduced ? "Werkbank animieren" : "Bewegung reduzieren",ToggleMotion);
                 Option(0,grid ? "Raster aus   G" : "Raster ein   G",toggle);
                 if (!game.IsHome) Option(1,paths ? "Wege aus" : "Wege ein",()=>paths=!paths);
             };
@@ -66,11 +67,11 @@ namespace Grimbel.Map
             shields.Add(new Rect(left,dock,1220,128));
             shields.Add(new Rect(left,dock-47,176,48));
             Paint(Art.Werkbank,left,dock,1220,128);
-            Paint(Art.Baumeister,left,dock-47,176,154);
+            DrawBuilder();
             Paint(Art.Pilze,left,dock+81,61,46);
             Paint(Art.Feldbuch,left+157,dock+2,166,125);
             Label(left+233,dock+39,75,"Feldbuch",15,Ink,true,true);
-            buttons.Add((new Rect(left+157,dock+2,166,125),()=>book=true));
+            buttons.Add((new Rect(left+157,dock+2,166,125),OpenBook));
         }
 
         void Primary(string name,string hint,Action action)
@@ -113,13 +114,25 @@ namespace Grimbel.Map
             bool hover=locked==null && area.Contains(cursor),pressed=hover && held;
             if (locked==null)
             {
-                buttons.Add((area,click));
-                shortcuts[slot]=click;
+                void Select()
+                {
+                    pressedSlot=slot;
+                    pressedAt=Now;
+                    click();
+                }
+                buttons.Add((area,Select));
+                shortcuts[slot]=Select;
             }
             float glow=active && locked==null ? 8 : 0;
+            float age=slot==pressedSlot && !Reduced && !Modal ? (float)(Now-pressedAt) : 1;
+            float pulse=glow>0 && age<.30f ? 1-Mathf.SmoothStep(0,1,age/.30f) : 0;
+            if (pulse>0)
+                Paint(Art.Auswahl,x-10,y-10,102,102,new Color(1,.8f,.3f,pulse));
             Paint(locked!=null ? Art.Gesperrt : active ? Art.Auswahl : Art.Normal,
-                x-glow,y-glow,82+2*glow,82+2*glow,hover ? Color.white : new Color(.88f,.88f,.88f));
-            Paint(icon,x+10,y+10+(pressed ? 2 : 0),62,62,pressed || locked!=null ? Color.gray : Color.white);
+                x-glow,y-glow,82+2*glow,82+2*glow,hover ? Color.white : Color.Lerp(new Color(.88f,.88f,.88f),Color.white,pulse));
+            float sink=pressed ? 1 : 1-Mathf.SmoothStep(0,1,age/.15f);
+            Paint(icon,x+10,y+10+(Reduced ? 0 : 2*sink),62,62,
+                locked!=null ? Color.gray : Color.Lerp(Color.white,Color.gray,sink));
             if (keyboardSlot==slot+1 && keys.Cell<0 && locked==null) FocusFrame(new Rect(x-3,y-3,88,88));
             Box(x,y,21,22,Ink);
             Label(x,y,21,(slot+1).ToString(),15,Gold,true,true);
@@ -201,7 +214,7 @@ namespace Grimbel.Map
                 if (!guest) Button(left+510,10,212,37,"Zur Mission   H",view.SwitchVillage);
                 else
                 {
-                    menuItems+=()=>Option(1,"Feldbuch",()=>book=true);
+                    menuItems+=()=>Option(1,"Feldbuch",OpenBook);
                     Sign(left+365,dock+48,490,50);
                     Label(left+379,dock+60,462,"Q / E drehen     ·     Mausrad zoomen",18,Paper,true,true);
                     Overlay(game,true);
