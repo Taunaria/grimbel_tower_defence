@@ -11,7 +11,10 @@ namespace Grimbel.Map
     {
         const int Hz=SimulationTime.StepsPerSecond;
         readonly Dictionary<Gesture,long> ready=new();
-        readonly Random random=new(Guid.NewGuid().GetHashCode());
+        Random random=new(Guid.NewGuid().GetHashCode());
+#if GRIMBEL_PLAYTEST
+        internal void Seed(int seed) => random=new Random(seed);
+#endif
         long next, start;
         int duration;
         internal Gesture Active { get; private set; }

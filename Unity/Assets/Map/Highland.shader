@@ -25,6 +25,8 @@ Shader "Grimbel/Highland"
             float4 _Cells_TexelSize;
             float _Grid, _Scenery, _Pilot, _Frozen, _VillageTime;
             float2 _Hover;
+            float _SeparateInk;
+            #include "Assets/Map/BoardInk.hlsl"
 
             struct Varyings
             {
@@ -105,17 +107,9 @@ Shader "Grimbel/Highland"
                         color = float3(1,.7,.18);
                 }
                 color *= light * (.95+.10*detail);
-                float edge = max(abs(local.x),abs(local.y));
-                float gridLine = smoothstep(.5-max(.017,fwidth(edge)),.5,edge);
-                color = lerp(color,float3(.94,.89,.54),gridLine*_Grid*.62*smoothstep(.15,.55,normal.y));
-                if (data.a > .1 || all(cell == _Hover))
-                {
-                    float3 ink = data.a < .1 ? float3(1,.98,.69) : data.a < .4 ?
-                        float3(1,.28,.06) : data.a < .7 ? float3(.35,.99,.33) : float3(.04,.91,1);
-                    color = lerp(color,ink,edge > .44 ? 1 : data.a < .1 ? .23 :
-                        .38 + .29*step(.5,frac(5*(p.x+p.y))));
-                }
-                return color;
+                if (_SeparateInk > .5) return color;
+                float4 ink = boardInk(p,normal.y,data.a);
+                return color*(1-ink.a)+ink.rgb;
             }
 
             // The green channel encodes meadow (0), pond (.25) and trench (1).

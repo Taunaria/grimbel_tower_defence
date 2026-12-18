@@ -72,6 +72,13 @@ namespace Grimbel.Map
             background.offsetMin=background.offsetMax=Vector2.zero;
         }
 
+        internal void SeparateUI(bool separate)
+        {
+            canvas.renderMode=separate ? RenderMode.ScreenSpaceOverlay : RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera=separate ? null : camera;
+            canvas.planeDistance=1;
+        }
+
         public float Layout()
         {
             scale=Mathf.Min(camera.pixelWidth/1220f,camera.pixelHeight/720f);

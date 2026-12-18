@@ -447,8 +447,21 @@ namespace Grimbel.Map
             return (cost,estimate,true);
         }
 
+        SummerLook look;
+
+        internal void SelectLook(Look preset)
+        {
+            if (session!=null || (look==null && preset==Look.A)) return;
+            look ??= land.CreateLook();
+            look.Select(preset);
+            hud.SeparateUI(preset!=Look.A);
+        }
+
         public void Update()
         {
+            if (Input.GetKeyDown(KeyCode.F6)) SelectLook(Look.A);
+            if (Input.GetKeyDown(KeyCode.F7)) SelectLook(Look.B);
+            if (Input.GetKeyDown(KeyCode.F8)) SelectLook(Look.C);
             bool modal=hud.ReadOverlay();
             if (Coop != null)
             {
@@ -533,9 +546,15 @@ namespace Grimbel.Map
 
         private void ToggleGrid() => land.ShowGrid(grid = !grid);
 
+        internal void FrameLook(float degrees,float scale)
+        {
+            hud.FrameCamera(degrees,scale);
+            look?.Sync();
+        }
+
         public void Frame()
         {
-            hud.FrameCamera(angle,zoom);
+            FrameLook(angle,zoom);
             bool warning=Game.Construction.CrossingState==Crossing.Ice && Coop?.ThawStep==Game.Step+1;
             hud.Observe(Game,Coop,warning);
             if (models.SuppressGestures()) models.Interrupt();
@@ -558,6 +577,7 @@ namespace Grimbel.Map
 
         public void Dispose()
         {
+            look?.Dispose();
             session?.Dispose();
             models.Dispose();
             hud.Dispose();
