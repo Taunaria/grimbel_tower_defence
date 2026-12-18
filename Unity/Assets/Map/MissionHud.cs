@@ -14,6 +14,19 @@ namespace Grimbel.Map
     {
         readonly Font titleFont=Resources.Load<Font>("A2/GrimbelSerifBold");
         readonly Font font=Resources.Load<Font>("A2/NunitoBold");
+        const string EffectPref="LastGap.Workshop.EffectLevel";
+        internal int EffectLevel=Mathf.Clamp(PlayerPrefs.GetInt(EffectPref,80),0,100);
+
+        void ChangeLevel(int delta)
+        {
+            EffectLevel=Mathf.Clamp(EffectLevel+delta,0,100);
+#if GRIMBEL_PLAYTEST
+            if (TestTime.HasValue) return;
+#endif
+            PlayerPrefs.SetInt(EffectPref,EffectLevel);
+            PlayerPrefs.Save();
+        }
+
         bool menu,more;
         Action menuItems,extraTools;
         readonly Action[] shortcuts=new Action[5];
@@ -302,10 +315,17 @@ namespace Grimbel.Map
                 return;
             }
             float x=width/2-270,y=height/2-120;
-            Panel(x,y,540,240);
+            if (menu) Panel(x,y-48,540,288);
+            else Panel(x,y,540,240);
             if (menu || more)
             {
-                Label(x+24,y+12,490,more ? "Weitere Erdarbeiten" : "Werkstatt   ·   Optionen",23,Gold,true,true);
+                if (menu)
+                {
+                    Button(x+31,y,68,43,"−",()=>ChangeLevel(-10));
+                    Label(x+99,y+8,342,EffectLevel==0 ? "Effekte   ·   Stumm" : $"Effekte   ·   {EffectLevel} %",18,Paper,true,true);
+                    Button(x+441,y,68,43,"+",()=>ChangeLevel(10));
+                }
+                Label(x+24,y+(menu ? -36 : 12),490,more ? "Weitere Erdarbeiten" : "Werkstatt   ·   Optionen",23,Gold,true,true);
                 if (more) extraTools?.Invoke();
                 else menuItems?.Invoke();
                 if (menu) Option(6,Speech ? "Sprüche ausschalten" : "Sprüche einschalten",ToggleSpeech);

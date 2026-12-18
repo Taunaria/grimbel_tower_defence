@@ -19,6 +19,7 @@ namespace Grimbel.Map
         public int ShotTarget { get; private set; } = -1;
         public Vector3 Target => enemies[ShotTarget].Position;
         readonly MissionEffects effects;
+        internal MissionAudio Audio => effects.Audio;
         internal readonly GestureDirector Gestures=new();
         internal Func<bool> SuppressGestures=()=>false;
         float lastFraction;

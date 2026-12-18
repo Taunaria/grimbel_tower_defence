@@ -126,6 +126,60 @@ namespace Grimbel.Map
             Debug.Log("Workshop rapid input passed in both modes");
         }
 
+        void CheckAudio()
+        {
+            var hud=view.Hud;
+            var audio=view.Models.Audio;
+            var saved=(hud.TestTime,hud.EffectLevel);
+            hud.TestTime=0;
+            hud.EffectLevel=10;
+            view.Restart();
+            float height=Screen.height/Mathf.Min(Screen.width/1220f,Screen.height/720f);
+            Click(1180,height-30);
+            view.Frame();
+            Click(405,height/2+99);
+            Require(hud.Modal && hud.EffectLevel==0,"mute");
+            Click(815,height/2+99);
+            Require(hud.Modal && hud.EffectLevel==10,"unmute");
+            hud.Dismiss();
+            void Steps(int count)
+            {
+                view.Advance(TimeSpan.FromTicks(SimulationTime.StepDuration.Ticks*count));
+                view.Frame();
+                view.Frame();
+            }
+            view.Place(WorkKind.Wall,Gap);
+            view.Begin();
+            Steps(34);
+            int before=audio.Plays;
+            Steps(1);
+            Steps(4);
+            Require(audio.Plays==before+2,"staggered contacts or duplicate frame");
+            view.Game.Paused=true;
+            Steps(20);
+            view.Begin();
+            view.Change(WorkAction.Cancel);
+            Steps(4);
+            Require(audio.Plays==before+2,"pause or cancellation");
+            view.Restart();
+            view.Place(WorkKind.Wall,Gap);
+            view.Begin();
+            hud.EffectLevel=0;
+            Steps(35);
+            hud.EffectLevel=100;
+            Steps(0);
+            Require(audio.Plays==before+2,"restart or muted event replay");
+            Steps(16);
+            Require(audio.Plays==before+3,"slow frame backlog");
+            audio.Emit(MissionEffects.Kind.Bolt,51,Vector3.zero,Vector3.one,true);
+            audio.Emit(MissionEffects.Kind.Bolt,51,Vector3.one,Vector3.zero,true);
+            Steps(0);
+            Require(audio.Plays==before+7,"two impacts with shared release and draw");
+            (hud.TestTime,hud.EffectLevel)=saved;
+            view.Restart();
+            Debug.Log("Workshop audio passed");
+        }
+
         private IEnumerator Start()
         {
             // Use the ordinary GapView.Update loop with one simulation tick per frame.
@@ -195,6 +249,7 @@ namespace Grimbel.Map
             yield return rendered;
             Require(initial==JsonUtility.ToJson(view.Game.Capture()),"selection changed game");
             CheckWorkshop(initial);
+            CheckAudio();
             Debug.Log("A2 keyboard, pointer, overlays and typography passed");
             CheckToggle();
             yield return rendered;

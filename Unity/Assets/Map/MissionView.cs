@@ -527,7 +527,7 @@ namespace Grimbel.Map
 
         public void Update()
         {
-            if (NetworkScreen()) return;
+            if (NetworkScreen()) { models.Audio?.Reset(); return; }
             if (session == null && !hud.Modal && Input.GetKeyDown(KeyCode.N))
             {
                 OpenNetwork();
@@ -550,6 +550,7 @@ namespace Grimbel.Map
                 if (Network != null && !Network.Online)
                 {
                     hud.Reset();
+                    models.Audio?.Reset();
                     hud.DrawNetwork(Network, CloseNetwork);
                     return;
                 }
@@ -638,6 +639,7 @@ namespace Grimbel.Map
         public void Frame()
         {
             FrameLook(angle,zoom);
+            models.Audio?.Flush(camera,Game.Step,Game.Paused || Coop is { Host:false, Connected:false } ? 0 : hud.EffectLevel*.01f);
             bool warning=Game.Construction.CrossingState==Crossing.Ice && Coop?.ThawStep==Game.Step+1;
             hud.Observe(Game,Coop,warning);
             if (models.SuppressGestures()) models.Interrupt();

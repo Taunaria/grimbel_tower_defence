@@ -17,6 +17,7 @@ namespace Grimbel.Map
             public Vector3 At, Source;
         }
 
+        internal readonly MissionAudio Audio;
         readonly Burst[] bursts = new Burst[12];
         int count, next;
         readonly Mesh mesh = new() { name="Bau und Treffer" };
@@ -34,6 +35,7 @@ namespace Grimbel.Map
 
         public MissionEffects(Transform root, Transform upgrade)
         {
+            if (Application.isPlaying) Audio=new MissionAudio(root);
             weapon=upgrade;
             bow=upgrade.GetComponentInChildren<MeshRenderer>();
             var obj=new GameObject(mesh.name,typeof(MeshFilter),typeof(MeshRenderer));
@@ -48,6 +50,7 @@ namespace Grimbel.Map
 
         public void Reset()
         {
+            Audio?.Reset();
             count=next=0;
             fired=-100;
             recoiling=false;
@@ -70,6 +73,7 @@ namespace Grimbel.Map
                 heading=Mathf.Atan2(aim.x,aim.z)*Mathf.Rad2Deg;
                 burst.Source=socket.TransformPoint(Vector3.up*(weapon.gameObject.activeSelf ? .64f : 0));
             }
+            Audio?.Emit(kind,step,at,burst.Source,recoiling);
             bursts[next]=burst;
             next=(next+1)%bursts.Length;
             count=Math.Min(count+1,bursts.Length);
@@ -169,6 +173,7 @@ namespace Grimbel.Map
 
         public void Dispose()
         {
+            Audio?.Dispose();
             if (Application.isPlaying) Object.Destroy(mesh);
             else Object.DestroyImmediate(mesh);
         }

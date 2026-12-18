@@ -273,6 +273,7 @@ namespace Grimbel.Map
             models.Sites(board,land.Map,Game.Construction);
             models.Pose(board,Game,land.Map,-1);
             models.Render(Game.Mission.Finished ? 1 : elapsed/(float)SimulationTime.StepDuration.Ticks);
+            models.Audio?.Flush(camera,Game.Step,Game.Paused ? 0 : hud.EffectLevel*.01f);
             models.Village(land,Game,elapsed,false);
             hud.Observe(Game,null,false);
             if (hud.SuppressGestures) models.Interrupt();

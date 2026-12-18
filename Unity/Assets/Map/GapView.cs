@@ -59,6 +59,7 @@ namespace Grimbel.Map
         private void Start()
         {
             Open();
+            if (!GetComponent<AudioListener>()) gameObject.AddComponent<AudioListener>();
             StartMission();
         }
 

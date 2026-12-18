@@ -365,6 +365,7 @@ namespace Grimbel.Map
             string saved = Fingerprint();
             Require(view.Board.Sections.Single().Progress is > 0 and < 600, "unfinished wall");
             yield return Checkpoint("saved");
+            int sounds=view.Models.Audio.Plays;
             if (!host) session.Disconnect();
             yield return Until(() => !session.Connected, "disconnect");
             Debug.Log($"CoopCheck {role} disconnected at {view.Game.Step}");
@@ -373,10 +374,13 @@ namespace Grimbel.Map
             string complete = Fingerprint();
             yield return Checkpoint("reconnected", true);
             Require(view.Hud.Builder.Pose==0 && view.Hud.Builder.Line==null,"reconnect replay");
+            Require(host || view.Models.Audio.Plays==sounds,"guest audio replay");
+            sounds=view.Models.Audio.Plays;
             if (host) view.SaveOrLoad(true);
             yield return Until(() => session.Current.Event == "Geladen", "load");
             Require(saved == Fingerprint(), "save mismatch");
             yield return Checkpoint("loaded");
+            Require(view.Models.Audio.Plays==sounds,"load audio replay");
             Require(view.Hud.Builder.Pose==0 && view.Hud.Builder.Line==null,"load replay");
             if (host) view.Advance(duration);
             yield return Until(() => view.Game.Step == 420, "rebuild");
