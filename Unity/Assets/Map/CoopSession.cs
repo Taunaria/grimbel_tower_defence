@@ -17,10 +17,13 @@ namespace Grimbel.Map
             public int Walking, Shot = -1;
             public string HostResult, GuestResult;
             public string Event;
+            public string[] Seals = Array.Empty<string>();
         }
 
         public readonly bool Host;
         public readonly int ThawStep;
+        public readonly bool Visit;
+        private bool unreadable;
         private readonly CoopLink link;
         private readonly string savePath;
         private readonly bool previousBackground;
@@ -41,13 +44,15 @@ namespace Grimbel.Map
             string path = args.Contains("-checkCoop") ? Path.GetDirectoryName(Application.consoleLogPath)
                 : Application.persistentDataPath;
             int thaw = args.Contains("-weather") ? (args.Contains("-lateThaw") ? 61 : 51) : 0;
-            return new CoopSession(host, Path.Combine(path, thaw == 0 ? "last-gap-coop.json" :
-                $"last-gap-weather-{thaw}.json"), thaw);
+            bool visit = args.Contains("-visit");
+            return new CoopSession(host, Path.Combine(path, visit ? "home-1.json" : thaw == 0 ? "last-gap-coop.json" :
+                $"last-gap-weather-{thaw}.json"), thaw, visit);
         }
 
-        private CoopSession(bool host, string path, int thaw)
+        private CoopSession(bool host, string path, int thaw, bool visit)
         {
-            ThawStep = thaw;
+            Visit = visit;
+            ThawStep = visit ? 0 : thaw;
             Host = host;
             savePath = path;
             link = new CoopLink(host);
@@ -74,6 +79,7 @@ namespace Grimbel.Map
             var result = CoopOrders.Submit(game, Current.Epoch, author, request);
             string message = result switch
             {
+                OrderResult.ReadOnly => "Nur Ansicht",
                 OrderResult.Accepted => "angenommen",
                 OrderResult.Occupied => "abgelehnt · Feld belegt",
                 OrderResult.Insufficient => "abgelehnt · Material fehlt",
@@ -81,7 +87,11 @@ namespace Grimbel.Map
                 OrderResult.Stale => "abgelehnt · alter Spielstand",
                 _ => "abgelehnt · ungültig"
             };
-            if (author == CoopOrders.Host) Current.HostResult = message;
+            if (author == CoopOrders.Host)
+            {
+                if (Visit) Current.Event = null;
+                Current.HostResult = message;
+            }
             else Current.GuestResult = message;
             Current.Snapshot = game.Capture();
             dirty = true;
@@ -89,6 +99,7 @@ namespace Grimbel.Map
 
         public void Submit(GameSimulation game, CoopRequest request)
         {
+            if (unreadable) return;
             Error = null;
             request.Epoch = Current.Epoch;
             if (Host) Decide(game, Role, request);
@@ -141,13 +152,31 @@ namespace Grimbel.Map
             }
         }
 
+        // JsonUtility can expand a null inline class into an empty object. Only
+        // strip that placeholder in the village format, never a playable mission.
+        private static GameSimulation RestoreHome(HomeVillage save)
+        {
+            if (save == null) throw new InvalidDataException("Leerer Spielstand");
+            var snapshot = save.Village;
+            if (snapshot?.RuleVersion == HomeVillage.Rules && snapshot.Mission is { Cauldron: 0, Wave: 0 } m
+                && m.Phase == MissionPhase.Planning && !(m.Commands?.Length > 0) && !(m.Attackers?.Length > 0))
+                snapshot.Mission = null;
+            return save.Restore();
+        }
+
         private void Restore(string json, Action<State, GameSimulation> replace)
         {
             var state = JsonUtility.FromJson<State>(json);
-            if (state?.Snapshot?.Mission?.Rules == null || state.Snapshot.Mission.Rules.ThawStep != ThawStep ||
-                string.IsNullOrEmpty(state.Epoch))
-                throw new InvalidDataException("Kein Koop-Spielstand");
-            var game = GameSimulation.Restore(state.Snapshot, LastGapMission.Version);
+            if (string.IsNullOrEmpty(state?.Epoch)) throw new InvalidDataException("Kein Koop-Spielstand");
+            GameSimulation game;
+            if (Visit)
+                game = RestoreHome(new HomeVillage { Village = state.Snapshot, Seals = state.Seals });
+            else
+            {
+                if (state.Snapshot?.Mission?.Rules == null || state.Snapshot.Mission.Rules.ThawStep != ThawStep)
+                    throw new InvalidDataException("Keine Koop-Mission");
+                game = GameSimulation.Restore(state.Snapshot, LastGapMission.Version);
+            }
             if (Host)
             {
                 state.Epoch = Guid.NewGuid().ToString("N");
@@ -158,24 +187,70 @@ namespace Grimbel.Map
             replace(state, game);
         }
 
+        public GameSimulation OpenHome()
+        {
+            var game = HomeVillage.Create();
+            Reset(game);
+            if (Host && File.Exists(savePath)) SaveOrLoad(true, (_, restored) => game = restored);
+            return game;
+        }
+
+        private void Write(string json)
+        {
+            File.WriteAllText(savePath + ".tmp", json);
+            if (File.Exists(savePath)) File.Replace(savePath + ".tmp", savePath, null);
+            else File.Move(savePath + ".tmp", savePath);
+        }
+
+        public bool SaveHome(GameSimulation home, GameSimulation result = null)
+        {
+            if (!Host || !Visit || unreadable) return false;
+            try
+            {
+                var next = HomeVillage.Capture(home, Current.Seals, result);
+                Write(JsonUtility.ToJson(next));
+                Error = null;
+                Current.Event = next.Seals.Length > Current.Seals.Length ? "Neues Siegel erhalten" : "Dorf gespeichert";
+                Current.Seals = next.Seals;
+                Current.Snapshot = next.Village;
+                dirty = true;
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Error = "Speichern fehlgeschlagen";
+                Debug.LogWarning(Error + " · " + ex.Message);
+                return false;
+            }
+        }
+
         public void SaveOrLoad(bool load, Action<State, GameSimulation> replace)
         {
             if (!Host) return;
             try
             {
                 Error = null;
-                if (load) Restore(File.ReadAllText(savePath), replace);
+                if (Visit)
+                {
+                    var save = JsonUtility.FromJson<HomeVillage>(File.ReadAllText(savePath));
+                    var game = RestoreHome(save);
+                    Reset(game);
+                    Current.Seals = save.Seals;
+                    Current.Event = "Dorf geladen";
+                    unreadable = false;
+                    replace(Current, game);
+                }
+                else if (load) Restore(File.ReadAllText(savePath), replace);
                 else
                 {
-                    File.WriteAllText(savePath + ".tmp", JsonUtility.ToJson(Current));
-                    if (File.Exists(savePath)) File.Replace(savePath + ".tmp", savePath, null);
-                    else File.Move(savePath + ".tmp", savePath);
+                    Write(JsonUtility.ToJson(Current));
                     Current.Event = "Gespeichert";
                     dirty = true;
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
             {
+                if (Visit && File.Exists(savePath)) unreadable = true;
                 Error = load ? "Laden fehlgeschlagen" : "Speichern fehlgeschlagen";
                 Debug.LogWarning(Error + " · " + ex.Message);
             }

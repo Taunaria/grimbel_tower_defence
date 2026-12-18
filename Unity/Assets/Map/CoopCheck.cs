@@ -63,7 +63,8 @@ namespace Grimbel.Map
         {
             using var sha = SHA256.Create();
             string data = JsonUtility.ToJson(view.Game.Capture()) + JsonUtility.ToJson(view.Board)
-                + Route(AttackerKind.Walker) + "|" + Route(AttackerKind.Climber);
+                + (view.Game.IsHome ? string.Join("|",session.Current.Seals)
+                    : Route(AttackerKind.Walker) + "|" + Route(AttackerKind.Climber));
             return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(data))).Replace("-", "");
         }
 
@@ -102,6 +103,94 @@ namespace Grimbel.Map
             File.Move(mine + ".tmp", mine);
             yield return Until(() => File.Exists(theirs), name);
             Require(File.ReadAllText(theirs) == digest, "different states " + name);
+        }
+
+        private IEnumerator VillagePoint(string name)
+        {
+            view.Frame();
+            yield return rendered;
+            string digest = Fingerprint();
+            Debug.Log($"Village {role} {name} step={view.Game.Step} sections={view.Board.Sections.Length} " +
+                $"free={view.Board.Free.Stone}/{view.Board.Free.Wood} seals={session.Current.Seals.Length} " +
+                $"guest={session.Current.GuestResult} sha256={digest}");
+            yield return Evidence(name,digest);
+        }
+
+        private IEnumerator VisitCheck()
+        {
+            bool host = session.Host;
+            int wall = Cell(16, 8), extra = Cell(17, 8);
+            Require(view.Game.IsHome && view.Game.Mission == null, "expected village");
+            string empty = Fingerprint();
+            if (!host) view.Place(WorkKind.Wall, wall); // Bypass the visitor UI.
+            yield return Until(() => session.Current.GuestResult == "Nur Ansicht", "visitor denied");
+            Require(Fingerprint() == empty, "visitor changed village");
+            yield return VillagePoint("denied");
+            if (host)
+            {
+                view.Place(WorkKind.Trench, Cell(13,7), Cell(14,7), Cell(15,7));
+                view.Place(WorkKind.Wall, wall);
+                view.Begin();
+                view.Advance(TimeSpan.FromSeconds(110));
+            }
+            yield return Until(() => view.Game.Step == 1100, "building");
+            Require(view.Game.Construction.IsWall(wall) && view.Game.Construction.IsTrench(Cell(14,7))
+                && view.Board.Free.Equals(new Materials(54,18)), "earth and building");
+            yield return VillagePoint("built");
+            string village = JsonUtility.ToJson(view.Game.Capture());
+            if (host) view.SwitchVillage();
+            yield return Until(() => session.Current.Event == "Gastgeber auf Mission", "park village");
+            if (!host) Require(village == JsonUtility.ToJson(view.Game.Capture()), "guest left village");
+            yield return rendered;
+            using (var sha = SHA256.Create())
+                yield return Evidence("away", BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(village))));
+            if (host)
+            {
+                for (int attempt=0; attempt<2; attempt++)
+                {
+                    if (attempt > 0) view.SwitchVillage();
+                    Require(view.Game.Mission != null && !view.Game.Construction.IsWall(wall)
+                        && !view.Game.Construction.IsTrench(Cell(14,7)), "separate mission");
+                    view.Place(WorkKind.Wall, Gap);
+                    view.Begin();
+                    view.Advance(TimeSpan.FromSeconds(120));
+                    Require(view.Game.Mission.Phase == MissionPhase.Victory, "mission failed");
+                    Debug.Log($"Village mission win {attempt+1} {view.Game.MapId} step={view.Game.Step}");
+                    view.SwitchVillage();
+                    Require(session.Error == null && session.Current.Seals.Length == 1, "duplicate seal");
+                }
+            }
+            yield return Until(() => session.Current.Seals.Length == 1, "reward");
+            Require(village == JsonUtility.ToJson(view.Game.Capture()), "changed on return");
+            yield return VillagePoint("returned");
+            string epoch = session.Current.Epoch;
+            if (host)
+            {
+                view.Place(WorkKind.Wall, extra);
+                view.Advance(TimeSpan.FromSeconds(50));
+                Require(view.Game.Construction.IsWall(extra), "extra wall");
+                view.SaveOrLoad(true);
+                Require(session.Error == null, "load village");
+            }
+            yield return Until(() => session.Current.Epoch != epoch, "village reloaded");
+            Require(village == JsonUtility.ToJson(view.Game.Capture()) &&
+                session.Current.Seals.Single() == Id, "wrong village after load");
+            yield return VillagePoint("loaded");
+            if (!host) session.Disconnect();
+            yield return Until(() => !session.Connected, "leave village");
+            yield return Until(() => session.Connected, "rejoin village");
+            if (!host) view.Place(WorkKind.Trench, extra);
+            yield return Until(() => session.Current.GuestResult == "Nur Ansicht", "rejoin denied");
+            Require(village == JsonUtility.ToJson(view.Game.Capture()), "visitor wrote after reconnect");
+            yield return VillagePoint("rejoined");
+            if (host)
+            {
+                view.Place(WorkKind.Wall, extra);
+                view.Advance(TimeSpan.FromSeconds(50));
+            }
+            yield return Until(() => view.Game.Construction.IsWall(extra), "live change");
+            Require(view.Board.Free.Equals(new Materials(48,16)), "second cost");
+            yield return VillagePoint("updated");
         }
 
         private IEnumerator WeatherCheck()
@@ -188,6 +277,13 @@ namespace Grimbel.Map
             Debug.Log($"CoopCheck {role} v{Application.version} build={Application.buildGUID} seed={view.Game.Seed} " +
                 $"map={view.Game.MapId} rules={view.Game.RuleVersion}");
             yield return Until(() => session.Connected, "connect");
+            if (session.Visit)
+            {
+                yield return VisitCheck();
+                Debug.Log($"CoopCheck passed {role} visit {Application.buildGUID}");
+                Application.Quit(0);
+                yield break;
+            }
             if (session.ThawStep > 0)
             {
                 yield return WeatherCheck();

@@ -9,6 +9,8 @@ echo "Koop-Protokolle in $output"
 options=(-screen-fullscreen 0 -screen-width 1280 -screen-height 760)
 case ${2:-} in
     --check) options+=(-checkCoop) ;;
+    --visit) options+=(-visit) ;;
+    --check-visit) options+=(-visit -checkCoop) ;;
     --weather) options+=(-weather) ;;
     --check-weather) options+=(-weather -checkCoop) ;;
     --check-weather-enemy) options+=(-weather -lateThaw -checkCoop) ;;

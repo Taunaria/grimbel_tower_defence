@@ -26,7 +26,9 @@ namespace Grimbel.Map
         private long elapsedTicks;
         private LastGapMission forecastRoute;
         private WorkKind tool;
-        internal CoopSession Coop { get; }
+        private readonly CoopSession session;
+        private GameSimulation parkedHome;
+        internal CoopSession Coop => parkedHome == null ? session : null;
         private string epoch;
 
         public GameSimulation Game { get; private set; }
@@ -37,7 +39,7 @@ namespace Grimbel.Map
         {
             this.land = land;
             this.camera = camera;
-            Coop = CoopSession.Open();
+            session = CoopSession.Open();
             models = new MissionModels();
             hud = new MissionHud(camera);
         }
@@ -45,9 +47,39 @@ namespace Grimbel.Map
         public void Restart()
         {
             if (Coop is { Host: false } && Game != null) return;
+            if (Coop is { Visit: true })
+            {
+                if (Game == null) DisplayGame(Coop.OpenHome());
+                return;
+            }
             Game = Coop is { ThawStep: > 0 } ? GameSimulation.CreateWeatherTrial(Coop.ThawStep) :
                 Game == null ? GameSimulation.CreateMission(758, new Materials(6,2)) : Game.RestartMission();
             Coop?.Reset(Game);
+            DisplayGame(Game);
+        }
+
+        internal void SwitchVillage()
+        {
+            if (session is not { Visit: true, Host: true }) return;
+            if (parkedHome == null)
+            {
+                if (!session.SaveHome(Game)) return;
+                parkedHome = Game;
+                session.Current.Event = "Gastgeber auf Mission";
+                DisplayGame(GameSimulation.CreateMission(758, new Materials(6,2)));
+            }
+            else
+            {
+                if (!session.SaveHome(parkedHome, Game)) { notice = session.Error; return; }
+                var home = parkedHome;
+                parkedHome = null;
+                DisplayGame(home);
+            }
+        }
+
+        private void DisplayGame(GameSimulation game)
+        {
+            Game = game;
             epoch = Coop?.Current.Epoch;
             sequence = nextId = selected = pendingSelection = walkingSteps = 0;
             priority = 1;
@@ -59,7 +91,7 @@ namespace Grimbel.Map
             tool = WorkKind.Wall;
             hover = -1;
             notice = "";
-            Board = Game.Construction.Capture();
+            Board = Game.IsHome ? CoopOrders.Project(Coop.Current.Snapshot) : Game.Construction.Capture();
             land.Display(LastGap.Load(Board.Map));
             models.Reset();
             Refresh(-1);
@@ -76,6 +108,8 @@ namespace Grimbel.Map
         {
             if ((uint)cell >= Count || Board.Sections.Any(s => s.Order.Cell == cell &&
                 s.State != WorkState.Cancelled)) return false;
+            if (Game.IsHome)
+                return HomeVillage.Allows(WorkCommand.Build(1,kind,cell));
             return kind switch
             {
                 WorkKind.TowerUpgrade => cell == Tower,
@@ -109,7 +143,7 @@ namespace Grimbel.Map
 
         public void Change(WorkAction action)
         {
-            if (selected == 0 || Game.Mission.Finished) return;
+            if (selected == 0 || Game.Mission?.Finished == true) return;
             if (Coop != null)
             {
                 Request(new CoopRequest { Action = action, OrderId = selected });
@@ -152,7 +186,11 @@ namespace Grimbel.Map
             models.Pose(state.Snapshot.Construction, Game, land.Map, state.Shot);
         }
 
-        internal void SaveOrLoad(bool load) => Coop.SaveOrLoad(load, Adopt);
+        internal void SaveOrLoad(bool load)
+        {
+            if (!load && Game.IsHome) Coop.SaveHome(Game);
+            else Coop.SaveOrLoad(load, Adopt);
+        }
 
         // Show reservations and reasons for blocking before Start, without moving a worker
         // or modifying the authoritative map. All pending commands target the next tick.
@@ -200,12 +238,12 @@ namespace Grimbel.Map
 
         public void Advance(TimeSpan elapsed)
         {
-            if (Coop is { Host: false } || Game.Paused || Game.Mission.Finished) return;
+            if (Coop is { Host: false } || Game.Paused || Game.Mission?.Finished == true) return;
             // Keep fractional frame time outside the logical snapshots. Process all
             // ticks even on slow frames, including intermediate completions and shots.
             elapsedTicks += elapsed.Ticks;
             var step = SimulationTime.StepDuration;
-            while (elapsedTicks >= step.Ticks && !Game.Mission.Finished)
+            while (elapsedTicks >= step.Ticks && Game.Mission?.Finished != true)
             {
                 elapsedTicks -= step.Ticks;
                 var previous = Board.Workers;
@@ -216,8 +254,8 @@ namespace Grimbel.Map
                     land.Display(LastGap.Load(Board.Map));
                 if (Board.Workers.Where((w,i) => w.NextCell >= 0 || w.Cell != previous[i].Cell).Any())
                     walkingSteps++;
-                Refresh(change.Mission.Value.ShotTarget);
-                Coop?.Publish(Game, walkingSteps, change.Mission.Value.ShotTarget);
+                Refresh(change.Mission?.ShotTarget ?? -1);
+                Coop?.Publish(Game, walkingSteps, change.Mission?.ShotTarget ?? -1);
             }
         }
 
@@ -255,6 +293,12 @@ namespace Grimbel.Map
                 Coop.Pump(Game, Adopt);
                 if (Coop.Host && previous != Coop.Current.Snapshot) ShowOrders();
             }
+            if (parkedHome != null) session.Pump(parkedHome, Adopt);
+            if (session is { Visit: true, Host: true } && Input.GetKeyDown(KeyCode.H))
+            {
+                SwitchVillage();
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.R)) Restart();
             if (Coop is { ThawStep: > 0 })
             {
@@ -269,7 +313,8 @@ namespace Grimbel.Map
             zoom = Mathf.Clamp(zoom - Input.mouseScrollDelta.y*.05f,.65f,1);
             var mouse = Input.mousePosition;
             bool over = HandleHud(mouse,Input.GetMouseButtonDown(0));
-            hover = over || Game.Mission.Finished ? -1 : land.Pick(camera.ScreenPointToRay(mouse));
+            if (Game.IsHome && !Coop.Host) { Frame(); return; }
+            hover = over || Game.Mission?.Finished == true ? -1 : land.Pick(camera.ScreenPointToRay(mouse));
             land.Aim(hover);
             if (Input.GetMouseButtonDown(0) && hover >= 0)
             {
@@ -323,15 +368,23 @@ namespace Grimbel.Map
             }
             var jobs = Board.Sections.Where(s=>s.State!=WorkState.Cancelled).GroupBy(s=>s.Order.OrderId).ToArray();
             if (!jobs.Any(j=>j.Key==selected)) selected = jobs.LastOrDefault()?.Key ?? 0;
+            if (Game.IsHome)
+            {
+                hud.DrawVillage(Board, jobs, selected, tool, grid, Coop, kind => tool=kind,
+                    id => selected=id, Change, ToggleGrid, SwitchVillage, Game.Paused, Begin);
+                hud.Markers(Game,land.Map,tool,stroke,hover,Available,models,null);
+                return;
+            }
             hud.Draw(Game,Board,jobs,selected,walkingSteps,tool,grid,notice,
                 (kind)=>{ tool=kind; notice=""; }, () => Place(tool,tool==WorkKind.Wall ? Gap : Tower),
-                id=>{ selected=id; notice=""; }, Change, ToggleGrid, Game.Mission.Finished ? Restart : Begin,forecastRoute!=null,Coop);
+                id=>{ selected=id; notice=""; }, Change, ToggleGrid, Game.Mission.Finished ? Restart : Begin,forecastRoute!=null,Coop,
+                parkedHome == null ? null : SwitchVillage);
             hud.Markers(Game,land.Map,tool,stroke,hover,Available,models,forecastRoute);
         }
 
         public void Dispose()
         {
-            Coop?.Dispose();
+            session?.Dispose();
             models.Dispose();
             hud.Dispose();
         }

@@ -80,12 +80,14 @@ namespace Grimbel.Map
                 var job=board.Sections[i];
                 sites.TryGetValue(i,out var old);
                 bool tower=job.Order.Kind is WorkKind.TowerUpgrade or WorkKind.Repair;
-                string stage=job.State==WorkState.Cancelled || job.State==WorkState.Done ? null :
+                bool wall=job.State==WorkState.Done && job.Order.Kind==WorkKind.Wall && job.Order.Cell!=Gap;
+                string stage=wall ? "Wall" : job.State==WorkState.Cancelled || job.State==WorkState.Done ? null :
                     job.Progress==0 ? "Stake" : job.Progress*3<job.Order.WorkSteps ? "Logs" : "Scaffold";
                 if (old && old.name==stage) continue;
                 if (old) { Release(old); sites.Remove(i); }
                 if (stage==null) continue;
-                var model=Place(stage,job.Order.Cell,tower ? 180 : 90,stage=="Stake" ? 1 : .65f);
+                var model=Place(stage,job.Order.Cell,tower ? 180 : 90,stage is "Stake" or "Wall" ? 1 : .65f);
+                if (wall) model.transform.localScale=Vector3.Scale(model.transform.localScale,new Vector3(.5f,1,1));
                 model.transform.position=Point(job.Order.Cell,map)+(tower ? Vector3.back*.87f : Vector3.zero);
                 sites.Add(i,model);
             }
@@ -130,10 +132,10 @@ namespace Grimbel.Map
             }
             if (shot>=0) { ShotTarget=shot; lastShot=game.Step; }
             if (game.Step-lastShot>=2) ShotTarget=-1;
-            var units=game.Mission.Capture().Attackers;
+            var units=game.Mission?.Capture().Attackers;
             for (int i=0;i<enemies.Length;i++)
             {
-                bool active=i<units.Length && (units[i].Active || i==ShotTarget);
+                bool active=units!=null && i<units.Length && (units[i].Active || i==ShotTarget);
                 enemies[i].gameObject.SetActive(active);
                 if (!active) continue;
                 var a=units[i];

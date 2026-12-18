@@ -125,7 +125,7 @@ namespace Grimbel.Map
         public void Draw(GameSimulation game,ConstructionSnapshot board,IGrouping<int,WorkSection>[] jobs,
             int selected,int walking,WorkKind tool,bool grid,string notice,Action<WorkKind> choose,
             Action confirm,Action<int> select,Action<WorkAction> change,Action toggle,Action start,bool hasForecast,
-            CoopSession coop)
+            CoopSession coop, Action returnHome = null)
         {
             images=texts=0;
             buttons.Clear();
@@ -152,6 +152,11 @@ namespace Grimbel.Map
             Label(285,20,190,$"WELLE   {m.Wave} / 2",17,Soft,true);
             Label(453,20,190,$"KESSEL   {m.Cauldron} / {rules.CauldronHealth}",17,m.Cauldron<=1 ? Coral : Mint,true);
             Button(left-172,15,152,36,grid ? "Raster aus   G" : "Raster ein   G",toggle);
+            if (returnHome!=null)
+            {
+                Button(left-320,15,140,36,"Heimatdorf   H",returnHome,m.Finished);
+                if (m.Finished && notice=="Speichern fehlgeschlagen") Label(x,410,270,notice,16,Coral);
+            }
             if (coop!=null)
             {
                 var state=coop.Current;
@@ -241,6 +246,77 @@ namespace Grimbel.Map
                 "Lücke offen    ·    Umweg am Turm",15,Paper);
         }
 
+        public void DrawVillage(ConstructionSnapshot board, IGrouping<int,WorkSection>[] jobs,
+            int selected, WorkKind tool, bool grid, CoopSession coop, Action<WorkKind> choose,
+            Action<int> select, Action<WorkAction> change, Action toggle, Action mission, bool paused, Action begin)
+        {
+            images=texts=0;
+            buttons.Clear();
+            header=74;
+            float left=width-Side, x=left+20;
+            var state=coop.Current;
+            Box(0,0,left,header,Ink);
+            Box(left,0,Side,height,Ink);
+            Box(0,height-52,left,52,Ink);
+            Label(24,18,240,"Heimatdorf",26,Paper,true);
+            Label(226,23,230,$"SIEGEL    {state.Seals.Length}",16,Gold,true);
+            Label(420,23,280,coop.Role+(coop.Connected ? "   ·   verbunden" : "   ·   wartet"),
+                16,coop.Connected ? Mint : Soft,true);
+            Button(left-172,19,152,36,grid ? "Raster aus   G" : "Raster ein   G",toggle);
+            Label(x,21,270,coop.Host ? "Dorf gestalten" : "Zu Besuch",25,Paper,true);
+            Label(x,68,270,$"Frei    {board.Free.Stone} Stein   /   {board.Free.Wood} Holz",17,Mint,true);
+            Box(x,109,272,2,Slate);
+            if (coop.Host)
+            {
+                Label(x,133,270,"BAUPLAN",14,Soft,true);
+                Button(x,168,128,40,"Mauer",()=>choose(WorkKind.Wall),tool==WorkKind.Wall);
+                Button(x+136,168,136,40,"Turmausbau",()=>choose(WorkKind.TowerUpgrade),tool==WorkKind.TowerUpgrade);
+                Button(x,216,272,40,"Graben ziehen",()=>choose(WorkKind.Trench),tool==WorkKind.Trench);
+                Label(x,269,270,tool==WorkKind.Trench ? "Über freie Felder ziehen" :
+                    tool==WorkKind.Wall ? "Freies Feld anklicken" : "Wachturm anklicken",16,Soft);
+                Label(x,298,270,tool==WorkKind.Trench ? "Nur Arbeitszeit" : "6 Stein   ·   2 Holz",15,Gold);
+            }
+            else
+            {
+                Label(x,143,270,"Nur Ansicht",20,Gold,true);
+                Label(x,190,270,"Sieh dich im Dorf um.",16,Paper);
+                Label(x,221,270,"Der Gastgeber baut weiter.",16,Paper);
+                Label(x,270,270,"Q / E    Drehen",16,Soft);
+                Label(x,298,270,"Mausrad    Zoom",16,Soft);
+            }
+            Box(x,344,272,2,Slate);
+            Label(x,366,270,$"AUFTRÄGE   {jobs.Length}",14,Soft,true);
+            if (jobs.Length>0)
+            {
+                int i=Array.FindIndex(jobs,j=>j.Key==selected);
+                var job=jobs[i];
+                var part=job.FirstOrDefault(s=>s.State!=WorkState.Done) ?? job.First();
+                int pct=(int)(100L*job.Sum(s=>s.Progress)/job.Sum(s=>s.Order.WorkSteps));
+                Button(x,404,38,34,"<",()=>select(jobs[(i+jobs.Length-1)%jobs.Length].Key));
+                Button(x+234,404,38,34,">",()=>select(jobs[(i+1)%jobs.Length].Key));
+                Label(x+40,409,192,$"{i+1}   {Title(part.Order.Kind)}",16,Paper,true,true);
+                Box(x,456,272,6,Slate);
+                Box(x,456,2.72f*pct,6,Mint);
+                Label(x,474,272,$"{State(part.State)}    {pct} %",16,Mint,true);
+                if (coop.Host && part.State!=WorkState.Done)
+                {
+                    bool pause=part.State==WorkState.Paused;
+                    Button(x,512,93,35,"Vorrang",()=>change(WorkAction.Prioritize));
+                    Button(x+99,512,80,35,pause ? "Weiter" : "Pause",()=>change(pause ? WorkAction.Resume : WorkAction.Pause));
+                    Button(x+185,512,87,35,"Abbruch",()=>change(WorkAction.Cancel));
+                }
+            }
+            if (coop.Host)
+            {
+                if (paused) Button(x,height-140,272,46,"Bau starten   ·   Leertaste",begin,true);
+                Button(x,height-79,272,50,"Zur Mission   H",mission,!paused);
+            }
+            else Label(x,height-66,270,"F8    Neu verbinden",16,Soft);
+            Label(23,height-38,255,"Q / E   Drehen    ·    Rad   Zoom",15,Soft);
+            Label(290,height-38,260,coop.Host ? "F5   Speichern     F9   Laden" : "Besuch   ·   Nur Ansicht",15,Mint,true);
+            Label(553,height-38,345,coop.Error ?? state.Event ?? state.HostResult ?? "",15,Gold,true);
+        }
+
         internal static IEnumerable<int> WeatherPath(GameSimulation game, int start, int worker)
         {
             int cell = start;
@@ -326,6 +402,7 @@ namespace Grimbel.Map
                 if (p.x<width-Side-radius && p.y>header+radius && p.y<height-52-radius)
                     Box(p.x-radius,p.y-radius,radius*2,radius*2,color).rectTransform.localRotation=Quaternion.Euler(0,0,45);
             }
+            if (!game.IsHome)
             foreach (var kind in new[]{AttackerKind.Walker,AttackerKind.Climber})
             {
                 int cell=Entrance;
@@ -349,8 +426,8 @@ namespace Grimbel.Map
                 for (int n=0;n<12;n++)
                     Dot(Vector3.Lerp(MissionModels.Point(Tower)+Vector3.up*2.7f,
                         models.Target+Vector3.up*.6f,n/12f),Gold,3);
-            int target=tool==WorkKind.Trench ? hover : tool==WorkKind.Wall ? Gap : Tower;
-            if (!game.Mission.Finished && target>=0 && (available(tool,target) || hover==target))
+            int target=game.IsHome || tool==WorkKind.Trench ? hover : tool==WorkKind.Wall ? Gap : Tower;
+            if (game.Mission?.Finished!=true && target>=0 && (available(tool,target) || hover==target))
             {
                 var at=MissionModels.Point(target,map);
                 Color color=available(tool,target) ? Paper : Coral;

@@ -14,7 +14,7 @@ namespace Grimbel.Simulation
         public int OrderId;
     }
 
-    public enum OrderResult { Accepted, Occupied, Insufficient, NotOwner, Invalid, Stale }
+    public enum OrderResult { Accepted, Occupied, Insufficient, NotOwner, Invalid, Stale, ReadOnly }
 
     public static class CoopOrders
     {
@@ -30,12 +30,15 @@ namespace Grimbel.Simulation
         }
 
         public static string Owner(SimulationSnapshot state, int id) =>
+            state.RuleVersion == HomeVillage.Rules ? Host :
             state.Mission.Commands.Concat(state.Pending).FirstOrDefault(c =>
                 c.Work.Action == WorkAction.Add && c.Work.OrderId == id).Author;
 
         public static OrderResult Submit(GameSimulation game, string epoch, string author, CoopRequest request)
         {
-            if (request == null || game.Mission.Rules.ThawStep != 0 || game.Mission.Finished || (author != Host && author != Guest))
+            if (game.IsHome && author != Host) return OrderResult.ReadOnly;
+            if (request == null || (author != Host && author != Guest) ||
+                (!game.IsHome && (game.Mission == null || game.Mission.Rules.ThawStep != 0 || game.Mission.Finished)))
                 return OrderResult.Invalid;
             if (request.Epoch != epoch) return OrderResult.Stale;
             var state = game.Capture();
@@ -53,7 +56,7 @@ namespace Grimbel.Simulation
                     return OrderResult.Invalid;
                 if (Owner(state, request.OrderId) != author) return OrderResult.NotOwner;
                 Schedule(new WorkCommand { OrderId = request.OrderId, Action = request.Action,
-                    Priority = 2 + state.Mission.Commands.Length + sequence,
+                    Priority = 2 + (state.Mission?.Commands.Length ?? board.Sections.Max(s => s.Order.Priority)) + sequence,
                     Urgent = request.Action == WorkAction.Prioritize });
                 return OrderResult.Accepted;
             }
@@ -70,7 +73,7 @@ namespace Grimbel.Simulation
             for (int i = 0; i < orders.Length; i++)
             {
                 var order = orders[i];
-                if (!order.IsValid() || !LastGapMission.Allows(order)) return OrderResult.Invalid;
+                if (!order.IsValid() || !(game.IsHome ? HomeVillage.Allows(order) : LastGapMission.Allows(order))) return OrderResult.Invalid;
                 if (board.Sections.Any(s => s.State != WorkState.Cancelled && s.Order.Cell == order.Cell))
                     return OrderResult.Occupied;
                 free -= order.Cost;

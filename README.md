@@ -305,6 +305,42 @@ auf dem Eis steht. Beide Läufe vergleichen acht Haltepunkte je Durchgang.
 Der zweite Durchgang lädt vor Frost und vor dem Tauen. Bilder, Spielstand,
 Prüfsummen und Protokolle liegen im jeweils ausgegebenen Testverzeichnis.
 
+### Heimatdorf mit Besuch
+
+Nach dem Mac-Build beide Fenster im Projektstamm starten. Andere lokale
+Koop-Fenster vorher schließen, da sie denselben Port nutzen.
+
+```sh
+bash Tools/coop.sh Unity/Builds/Grimbel.app --visit
+```
+
+1. Im Fenster **Gastgeber** mit „Graben ziehen“ freie Felder markieren.
+   „Mauer“ wählen und auf ein weiteres freies Feld klicken. Auch außerhalb
+   der Missionslücke ist Platz für Mauern. Die Balliste gehört auf den
+   Wachturm. Die Leertaste startet die Arbeiter. Der Dorfvorrat reicht
+   für zehn kostenpflichtige Bauabschnitte. Gräben kosten nur Arbeitszeit.
+2. Mit **H** das Dorf sichern und „Die letzte Lücke“ starten. Der Gast
+   kann das pausierte Dorf weiter ansehen. In der Mission die Lücke per
+   Mauer schließen und die Leertaste drücken. Nach dem Sieg mit **H**
+   zurückkehren. Die Mauer aus der Mission bleibt dort. Das Dorf behält
+   seine eigenen Arbeiten und erhält für diese Mission genau ein Siegel,
+   auch nach einem weiteren Sieg. Vorzeitige Rückkehr beendet die Mission
+   ohne Belohnung.
+3. **F5** speichert das Dorf in `home-1.json` im Unity-Speicherverzeichnis.
+   **F9** verwirft Änderungen seit der letzten Sicherung. Beim Start lädt
+   der Gastgeber den letzten Stand. Vor dem Schließen neue Arbeiten mit
+   F5 sichern. Missionsstart und Rückkehr speichern automatisch.
+4. Im Gastfenster mit **Q/E** drehen, per Mausrad zoomen und mit **F8**
+   neu verbinden. Weitere Bauten des Gastgebers erscheinen in beiden
+   Fenstern. Der Gast kann Aufträge ansehen und hat keine Baurechte.
+
+Für den automatisierten Vergleich `--check-visit` statt `--visit`
+verwenden. Der Prüflauf nutzt einen eigenen Speicherort neben den beiden
+Protokollen. Beide Spieler vergleichen ihre Zustände nach abgelehntem
+Gastauftrag, Bauabschluss, zweimaligem Sieg, Laden, Wiederverbindung
+und weiterem Bau. Die Bilder und Prüfsummen liegen im ausgegebenen
+`coop.*`-Ordner.
+
 ### Separates Kartenwerkzeug
 
 F2 verlässt die Mission und verwirft den Lauf. Erneut F2 startet eine

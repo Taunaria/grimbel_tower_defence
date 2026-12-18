@@ -35,6 +35,7 @@ namespace Grimbel.Simulation
         private long remainingTicks;
         private uint randomState;
 
+        public bool IsHome => RuleVersion == HomeVillage.Rules;
         public string MapId { get; }
         public string RuleVersion { get; }
         public uint Seed { get; }
@@ -96,6 +97,7 @@ namespace Grimbel.Simulation
 
         private bool IsValid(PlanCommand command) =>
             command.Step > 0 && command.Order >= 0 &&
+            (!IsHome || (command.Author == CoopOrders.Host && HomeVillage.Allows(command.Work))) &&
             !string.IsNullOrWhiteSpace(command.Author) &&
             !string.IsNullOrWhiteSpace(command.Settlement) &&
             (command.Work.Action == WorkAction.None
