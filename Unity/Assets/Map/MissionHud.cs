@@ -320,11 +320,24 @@ namespace Grimbel.Map
         public void Markers(GameSimulation game, LastGap map, WorkKind tool, List<int> stroke,
             int hover, Func<WorkKind,int,bool> available, MissionModels models, LastGapMission forecast)
         {
-            void Dot(Vector3 world,Color color,float radius)
+            void Dot(Vector3 world,Color color,float radius,bool outline=false)
             {
                 var p=Project(world);
-                if (p.y>header+radius && p.y<dock-radius && !shields.Exists(r=>r.Contains(p)))
-                    Box(p.x-radius,p.y-radius,radius*2,radius*2,color).rectTransform.localRotation=Quaternion.Euler(0,0,45);
+                float outer=outline ? radius+1 : radius;
+                if (p.y<=header+outer || p.y>=dock-outer || shields.Exists(r=>r.Contains(p))) return;
+                void Diamond(float size,Color tint)
+                {
+                    var rect=Box(p.x-size,p.y-size,size*2,size*2,tint).rectTransform;
+                    if (outline)
+                    {
+                        // Pooled panels normally rotate about the top left.
+                        rect.pivot=new Vector2(.5f,.5f);
+                        rect.anchoredPosition=new Vector2(p.x,-p.y);
+                    }
+                    rect.localRotation=Quaternion.Euler(0,0,45);
+                }
+                if (outline) Diamond(outer,Ink);
+                Diamond(radius,color);
             }
             if (!game.IsHome && (paths || Diagnostic))
             foreach (var kind in new[]{AttackerKind.Walker,AttackerKind.Climber})
@@ -333,7 +346,7 @@ namespace Grimbel.Map
                 for (int n=0;cell>=0 && n<Count;n++)
                 {
                     Dot(MissionModels.Point(cell,map)+Vector3.forward*(kind==AttackerKind.Walker ? -.14f : .14f),
-                        kind==AttackerKind.Walker ? Mint : Gold,3);
+                        kind==AttackerKind.Walker ? Mint : Gold,3,outline:true);
                     cell=game.Mission.NextCell(cell,kind);
                 }
             }
@@ -342,7 +355,7 @@ namespace Grimbel.Map
                 int cell=Entrance;
                 for (int n=0;cell>=0 && n<Count;n++)
                 {
-                    Dot(MissionModels.Point(cell,map),Paper,2);
+                    Dot(MissionModels.Point(cell,map),Paper,2,outline:true);
                     cell=forecast.NextCell(cell,AttackerKind.Walker);
                 }
             }

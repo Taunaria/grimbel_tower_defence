@@ -130,11 +130,16 @@ namespace Grimbel.Map
                         Crown(root + Vector3.up * size * (.22f + j*.39f), size * (.58f-j*.1f),
                             size, Color.Lerp(new Color(.014f,.12f,.09f), new Color(.12f,.44f,.13f), j*.42f));
                 }
-                else
+                else if (Roll() < (edge ? .58f : .23f))
                 {
-                    for (int j = 0; j < 4; j++)
-                        Crown(root + new Vector3((Roll()-.5f)*.55f,0,(Roll()-.5f)*.55f), .08f,
-                            .13f+Roll()*.16f, j == 0 ? new Color(1,.57f,.09f) : new Color(.26f,.49f,.07f));
+                    // Avoid exposed roots on slopes and newly cut edges.
+                    if (Mathf.Abs(columns[x*Samples,z*Samples+1]-map.Height(i))>.1f ||
+                        Mathf.Abs(columns[x*Samples+2,z*Samples+1]-map.Height(i))>.1f ||
+                        Mathf.Abs(columns[x*Samples+1,z*Samples]-map.Height(i))>.1f ||
+                        Mathf.Abs(columns[x*Samples+1,z*Samples+2]-map.Height(i))>.1f) continue;
+                    for (int j = 0; j < 3; j++)
+                        Crown(root + new Vector3((j-1)*.105f,0,(Roll()-.5f)*.16f), .075f,
+                            .17f+Roll()*.13f, j == 0 ? new Color(1,.51f,.035f) : new Color(.14f,.37f,.018f));
                 }
             }
             var mesh = new Mesh { name = "Ufer und Tannen" };

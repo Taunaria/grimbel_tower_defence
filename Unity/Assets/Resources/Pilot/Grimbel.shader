@@ -6,6 +6,7 @@ Shader "Grimbel/Pilot"
         _Normal("Tangent normal", 2D) = "bump" {}
         _ORM("Occlusion, roughness, metallic", 2D) = "white" {}
         _Blue("Blue hood", Float) = 0
+        _Timber("Timber and roof accents", Float) = 0
         _Cull("Cull", Float) = 2
     }
     SubShader
@@ -16,13 +17,11 @@ Shader "Grimbel/Pilot"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include_with_pragmas "Assets/Map/BoardLight.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_Normal);
             TEXTURE2D(_ORM);
-            float _Blue;
+            float _Blue, _Timber;
             struct Varyings
             {
                 float4 position : SV_POSITION;
@@ -52,17 +51,22 @@ Shader "Grimbel/Pilot"
                 half3 n = normalize(mul(bump, half3x3(i.tangent,i.bitangent,i.normal)));
                 // Separate the red cloth from skin, brass and leather in linear colour.
                 half cloth = smoothstep(2.9,5.5, albedo.r / max(.01,albedo.g));
+                half wood = _Timber * smoothstep(.035,.18,albedo.r-albedo.g) * (1-cloth) * (1-orm.b);
+                half edge = pow(1-saturate(dot(n,GetWorldSpaceNormalizeViewDir(i.world))),2);
+                albedo += wood * (.16+.42*edge) * half3(1,.52,.13);
+                albedo *= lerp(half3(1,1,1),half3(1.48,.8,.68),cloth*_Timber);
                 albedo = lerp(albedo,half3(.055,.85,1.9)*albedo.r,cloth*_Blue);
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
+                BoardLight sun = GetBoardLight(i.world,i.position,n);
                 half3 h = normalize(sun.direction + GetWorldSpaceNormalizeViewDir(i.world));
                 half diffuse = .18 + .82*saturate(dot(n,sun.direction));
                 half spec = pow(saturate(dot(n,h)),lerp(64,6,orm.g))*(1-orm.g);
                 half3 sheen = lerp(half3(.04,.04,.04),albedo,orm.b)*spec;
-                half3 ambient = (.43 + .19*n.y) * albedo * lerp(.5,1,orm.r);
-                return half4(ambient + (albedo*diffuse*.57 + sheen)*sun.color*sun.shadowAttenuation,1);
+                half3 ambient = sun.sky * albedo * lerp(.5,1,orm.r);
+                return half4(ambient + (albedo*diffuse*.57 + sheen)*sun.direct,1);
             }
             ENDHLSL
         }
         UsePass "Universal Render Pipeline/Lit/ShadowCaster"
+        UsePass "Universal Render Pipeline/Lit/DepthNormals"
     }
 }

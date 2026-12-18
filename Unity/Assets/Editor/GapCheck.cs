@@ -47,9 +47,13 @@ public static class GapCheck
         var view = camera.GetComponent<GapView>();
         var target = new RenderTexture(1120,760,24);
         camera.targetTexture = target;
+        bool asyncCompilation = ShaderUtil.allowAsyncCompilation;
         try
         {
+            // Warm the render passes before reading pixels, as in MissionCheck.
+            ShaderUtil.allowAsyncCompilation = false;
             view.Open();
+            camera.Render();
             var map = view.Map;
             var before = Frame(camera,"before");
             int slope = Cell(8,11);
@@ -92,6 +96,7 @@ public static class GapCheck
         }
         finally
         {
+            ShaderUtil.allowAsyncCompilation = asyncCompilation;
             camera.targetTexture = null;
             UnityEngine.Object.DestroyImmediate(target);
         }

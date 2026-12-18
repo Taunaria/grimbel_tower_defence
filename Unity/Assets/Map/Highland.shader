@@ -2,6 +2,7 @@ Shader "Grimbel/Highland"
 {
     Properties
     {
+        [HideInInspector] _Cull ("Cull", Float) = 2
         _Cells ("Cells", 2D) = "black" {}
         _Grid ("Grid", Float) = 0
         _Scenery ("Scenery", Float) = 0
@@ -16,9 +17,7 @@ Shader "Grimbel/Highland"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include_with_pragmas "Assets/Map/BoardLight.hlsl"
 
             TEXTURE2D(_Cells);
             SAMPLER(sampler_Cells);
@@ -50,7 +49,16 @@ Shader "Grimbel/Highland"
                 return frac((p.x+p.y)*p.x);
             }
 
-            float3 groundColor(Varyings i, float light, float grain)
+            // Continuous world coordinates keep patches and strata aligned across rebuilt tiles.
+            float field(float2 p)
+            {
+                float2 cell = floor(p);
+                float2 t = smoothstep(0,1,frac(p));
+                return lerp(lerp(noise(cell),noise(cell+float2(1,0)),t.x),
+                            lerp(noise(cell+float2(0,1)),noise(cell+1),t.x),t.y);
+            }
+
+            float3 groundColor(Varyings i, half3 light)
             {
                 float2 p = i.world.xz;
                 float y = i.world.y;
@@ -58,20 +66,24 @@ Shader "Grimbel/Highland"
                 float2 cell = floor(p);
                 float2 local = frac(p) - .5;
                 float4 data = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5)*_Cells_TexelSize.xy);
-                float patchiness = .45+.23*sin(p.x*2+p.y)+.17*cos(p.y*3-p.x)+.15*grain;
-                float3 color = lerp(float3(.12,.27,.055),float3(.46,.61,.12),patchiness);
-                float3 soil = lerp(float3(.105,.042,.032),float3(.42,.21,.08),saturate(y*.65));
-                soil *= .87+.15*sin(y*13+.4*sin(p.x*2+p.y));
-                color = lerp(soil,color,smoothstep(.35,.8,normal.y)*smoothstep(.85,1.46,y));
+                float meadow = field(p*.47);
+                float detail = field(p*2.7);
+                float meadowMix = smoothstep(.16,.88,.79*meadow+.21*detail);
+                float3 color = lerp(float3(.085,.245,.016),float3(.39,.57,.038),meadowMix);
+                float depth = y + .09*(meadow-.5) + .025*(detail-.5);
+                float3 soil = lerp(float3(.13,.045,.024),float3(.46,.17,.052),saturate(depth*.74));
+                soil *= .74 + .26*smoothstep(-.4,.4,sin(depth*13));
+                color = lerp(soil,color,smoothstep(.46,.74,normal.y)*smoothstep(1.13,1.43,y));
                 if (data.r > .5)
                 {
                     float2 offset = step(0,local)*2-1;
                     float east = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5+float2(offset.x,0))*_Cells_TexelSize.xy).r;
                     float north = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5+float2(0,offset.y))*_Cells_TexelSize.xy).r;
-                    float width = length(local*(1-float2(east,north)))+.05*sin(5*p.x+3*p.y)+.07*grain;
-                    color = lerp(color,float3(.72,.42,.18),(.88+.1*grain)*(1-smoothstep(.35,.52,width)));
+                    float width = length(local*(1-float2(east,north)))+.08*(detail-.5);
+                    float3 path = lerp(float3(.86,.39,.135),float3(.58,.235,.064),smoothstep(.27,.44,width));
+                    color = lerp(color,path,(1-smoothstep(.37,.46,width))*smoothstep(.42,.72,normal.y));
                 }
-                if (data.g > .5) color = soil*.71;
+                if (data.g > .5) color = soil*.82;
                 if (i.tint.b > .5 && i.tint.r < .1) color = lerp(color,float3(.82,.61,.32),.78);
                 if (i.tint.g > .5 && i.tint.r < .1) color = lerp(color,float3(.33,.47,.54),.78);
                 if (i.tint.r > .5)
@@ -89,7 +101,7 @@ Shader "Grimbel/Highland"
                     if (abs(radius-.37)<.029 || abs(local.x)+abs(local.y)<.13)
                         color = float3(1,.7,.18);
                 }
-                color *= light * (.9+.16*grain);
+                color *= light * (.95+.10*detail);
                 float edge = max(abs(local.x),abs(local.y));
                 float gridLine = smoothstep(.5-max(.017,fwidth(edge)),.5,edge);
                 color = lerp(color,float3(.94,.89,.54),gridLine*_Grid*.62*smoothstep(.15,.55,normal.y));
@@ -106,7 +118,7 @@ Shader "Grimbel/Highland"
             float3 waterColor(float2 p, float grain, float frozen)
             {
                 float wave = sin(30*p.y + .7*sin(4*p.x) + sin(p.x*7+p.y));
-                float3 water = lerp(float3(.018,.28,.34),float3(.26,.86,.75),
+                float3 water = lerp(float3(.007,.16,.28),float3(.065,.65,.79),
                     .21+.12*wave+.48*step(.97,wave)*step(.1,sin(p.x*6+p.y*4)));
                 float seam = abs(frac(p.x*2.7 + p.y*1.6 + .09*sin(p.y*14)) - .5);
                 float3 ice = lerp(float3(.41,.78,1),float3(.97,1,1),
@@ -116,21 +128,19 @@ Shader "Grimbel/Highland"
 
             half4 frag(Varyings i) : SV_Target
             {
-                float light = .62 + .55 * saturate(dot(normalize(i.normal),normalize(float3(-.5,.9,.28))));
-                float grain = noise(floor(i.world.xz*22));
-                half4 color = half4(i.tint.rgb * light,1);
-                if (_Scenery <= .5)
-                    color.rgb = groundColor(i,light,grain);
-                else if (i.tint.a < .1)
-                    color.rgb = waterColor(i.world.xz,grain,_Frozen * step(.02,i.tint.a));
+                half3 normal = normalize(i.normal);
+                half3 light = .62 + .55 * saturate(dot(normal,normalize(float3(-.5,.9,.28))));
                 if (_Pilot > .5)
-                {
-                    Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
-                    color.rgb *= half3(.19,.24,.34) + .32 * sun.color * sun.shadowAttenuation;
-                }
-                return color;
+                    light = BoardDiffuse(GetBoardLight(i.world,i.position,normal),normal);
+                if (_Scenery <= .5)
+                    return half4(groundColor(i,light),1);
+                if (i.tint.a < .1)
+                    return half4(waterColor(i.world.xz,field(i.world.xz*2.7),_Frozen * step(.02,i.tint.a)) * light,1);
+                return half4(i.tint.rgb * light,1);
             }
             ENDHLSL
         }
+        UsePass "Universal Render Pipeline/Lit/ShadowCaster"
+        UsePass "Universal Render Pipeline/Lit/DepthNormals"
     }
 }

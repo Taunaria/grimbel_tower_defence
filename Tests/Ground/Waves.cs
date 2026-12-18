@@ -80,7 +80,12 @@ public static partial class GroundCheck
             var bill=View.Bill;
             Check(View.Tool==brush && bill!=null,"guide "+brush+" "+View.Notice);
             int[] predicted=PathToGoal(bill.Route,AttackerKind.Walker);
-            if(brush==Brush.Erdwall) Capture("forecast");
+            if(brush==Brush.Erdwall)
+            {
+                View.ToggleGrid();
+                Capture("forecast");
+                View.ToggleGrid();
+            }
             Debug.Log($"G5 {brush} tick={Game.Step} at={Point(View.CellSelected)} length={View.Length} cost={bill.Soil} return={bill.Recovered}");
             View.Place(WorkKind.Terrain);
             Check(S.Order>0 && S.HeldSoil==bill.Soil,"reserve "+brush);
@@ -88,6 +93,7 @@ public static partial class GroundCheck
             Until(()=>S.Order==0);
             View.Toggle();
             await Settle(brush.ToString());
+            Capture(brush.ToString());
             soil+=bill.Recovered-bill.Soil;
             Check(Game.Step<450 && S.Soil==soil && S.HeldSoil==0 && S.Fill==36 &&
                 predicted.SequenceEqual(PathToGoal(Game.Mission,AttackerKind.Walker)),"plan "+brush);
@@ -106,6 +112,12 @@ public static partial class GroundCheck
         Debug.Log("G5 walker "+string.Join(" ",walker.Select(Point)));
         Debug.Log("G5 climber "+string.Join(" ",climber.Select(Point)));
         Capture("ready");
+        // Show both routes through the same options menu as the player.
+        float scale=Mathf.Min(eye.pixelWidth/1220f,eye.pixelHeight/720f);
+        Check(View.HandleHud(new Vector3(eye.pixelWidth/2f+570*scale,eye.pixelHeight-30*scale),true),"options");
+        View.Frame();
+        Check(View.HandleHud(new Vector3(eye.pixelWidth/2f+120*scale,eye.pixelHeight/2f+52*scale),true),"paths");
+        Capture("routes");
         View.Toggle();
         Until(()=>Game.Mission.Phase==MissionPhase.Recovery);
         View.Toggle();

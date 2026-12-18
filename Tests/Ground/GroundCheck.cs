@@ -322,8 +322,12 @@ public static partial class GroundCheck
         Check(S.Fill==27 && S.Soil==9,"exchange");
         Earth(Brush.Rampe,Cell(14,7));
         Until(()=>S.Order==0);
+        await Settle("ramp");
+        Capture("ramp");
         Earth(Brush.Planieren,Cell(14,7));
         Until(()=>S.Order==0);
+        await Settle("level");
+        Capture("level");
         Earth(Brush.Graben,Cell(14,7));
         Until(()=>S.Order==0);
         Earth(Brush.Glätten,Cell(14,7));

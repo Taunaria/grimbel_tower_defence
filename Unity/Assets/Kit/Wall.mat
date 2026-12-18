@@ -39,6 +39,7 @@ Material:
     m_Floats:
     - _Blue: 0
     - _Cull: 2
+    - _Timber: 1
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1
