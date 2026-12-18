@@ -30,6 +30,32 @@ namespace Grimbel.Map
 
         public MissionView Mission { get; private set; }
 
+#if GTD_V5
+        internal bool GroundRequested;
+        internal GroundView Ground { get; private set; }
+
+        internal void Present(LastGap map)
+        {
+            Map=map;
+            land.gameObject.SetActive(false);
+            UpdateOverlay();
+        }
+
+        internal void StartGround()
+        {
+            var cells=GroundVolume.Read(Path.Combine(Application.streamingAssetsPath,"L5"));
+            Mission?.Dispose();
+            Mission=null;
+            Ground?.Dispose();
+            terrain.SetFloat("_Pilot",1);
+            paint.SetFloat("_Pilot",1);
+            var prior=scenery.sharedMesh;
+            scenery.sharedMesh=new GapSurface(new LastGap(),false).Landscape(true,true);
+            Release(prior);
+            Ground=new GroundView(this,eye,terrain,cells);
+        }
+#endif
+
         private void Start()
         {
             Open();
@@ -39,6 +65,11 @@ namespace Grimbel.Map
         public void StartMission()
         {
             Mission?.Dispose();
+#if GTD_V5
+            Ground?.Dispose();
+            Ground=null;
+            land.gameObject.SetActive(true);
+#endif
             Mission = new MissionView(this, eye);
             Mission.Restart();
         }
@@ -164,6 +195,16 @@ namespace Grimbel.Map
 
         private void Update()
         {
+#if GTD_V5
+            if ((GroundRequested || Input.GetKeyDown(KeyCode.F4)) && (Ground!=null || Mission!=null))
+            {
+                GroundRequested=false;
+                if(Ground!=null) StartMission();
+                else StartGround();
+                return;
+            }
+            if (Ground!=null) { Ground.Update(); return; }
+#endif
             if (Input.GetKeyDown(KeyCode.F2) && Pilot == null && kit == null)
             {
                 if (Mission == null) StartMission();
@@ -235,6 +276,9 @@ namespace Grimbel.Map
 
         private void OnGUI()
         {
+#if GTD_V5
+            if (Ground!=null) return;
+#endif
             if (Map == null || Mission != null) return;
             if (kit != null) { kit.Draw(); return; }
             if (Pilot != null)
@@ -275,7 +319,7 @@ namespace Grimbel.Map
         private static readonly string[] Tools = { "Abtragen", "Aufschütten", "Graben" };
         private static readonly int[] Sites = Enumerable.Range(0,Count).Where(i => Site(i) != Plot.None).ToArray();
 
-        private static void Release(UnityEngine.Object item)
+        internal static void Release(UnityEngine.Object item)
         {
             if (!item) return;
             if (Application.isPlaying) Destroy(item);
@@ -284,6 +328,9 @@ namespace Grimbel.Map
 
         private void OnDestroy()
         {
+#if GTD_V5
+            Ground?.Dispose();
+#endif
             Mission?.Dispose();
             kit?.Dispose();
             Pilot?.Dispose();

@@ -84,6 +84,8 @@ Shader "Grimbel/Highland"
                     color = lerp(color,float3(.72,.42,.18),(.88+.1*grain)*(1-smoothstep(.35,.52,width)));
                 }
                 if (data.g > .5) color = soil*.71;
+                if (i.tint.b > .5 && i.tint.r < .1) color = lerp(color,float3(.82,.61,.32),.78);
+                if (i.tint.g > .5 && i.tint.r < .1) color = lerp(color,float3(.33,.47,.54),.78);
                 if (i.tint.r > .5)
                 {
                     float course = y*4;

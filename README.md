@@ -139,6 +139,10 @@ kontrolliert die Assembly-Verweise. Die Bildausgabe wird dabei nicht bewertet.
 
 ## Die letzte Lücke
 
+Die [Geländevariante G4](Tests/Ground/README.md) ergänzt Erdarbeiten, Reparatur
+und einen eigenen Spielstand in einer lokalen V5-Kopie. Dort wechselt F4
+zwischen den beiden Varianten. Die normale Szene startet wie bisher.
+
 Im Play-Modus von `SampleScene` startet die Mission mit angehaltener Uhr.
 Q/E dreht die Kamera, das Mausrad zoomt, G schaltet das Raster um.
 Mauer oder Turmausbau wählen und über „Lücke schließen“ oder „Balliste bauen“

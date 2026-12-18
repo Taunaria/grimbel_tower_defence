@@ -79,7 +79,7 @@ namespace Grimbel.Map
             {
                 var job=board.Sections[i];
                 sites.TryGetValue(i,out var old);
-                bool tower=job.Order.Kind==WorkKind.TowerUpgrade;
+                bool tower=job.Order.Kind is WorkKind.TowerUpgrade or WorkKind.Repair;
                 string stage=job.State==WorkState.Cancelled || job.State==WorkState.Done ? null :
                     job.Progress==0 ? "Stake" : job.Progress*3<job.Order.WorkSteps ? "Logs" : "Scaffold";
                 if (old && old.name==stage) continue;
@@ -120,7 +120,7 @@ namespace Grimbel.Map
                         action=Motion.Walk;
                     }
                     else if (job.State==WorkState.Working && Mathf.Abs(facing.x)+Mathf.Abs(facing.z)<1.1f)
-                        action=job.Order.Kind==WorkKind.Trench ? Motion.Dig : Motion.Hammer;
+                        action=job.Order.Kind is WorkKind.Trench or WorkKind.Terrain ? Motion.Dig : Motion.Hammer;
                     else action=Motion.Walk;
                 }
                 var offset=Vector3.Cross(Vector3.up,facing.normalized)*(i==0 ? -.5f : .5f);

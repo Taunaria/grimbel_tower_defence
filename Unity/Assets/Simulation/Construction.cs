@@ -21,6 +21,9 @@ namespace Grimbel.Simulation
         private LastGap map = new();
 
         public Materials Free { get; private set; }
+        internal ITerrainOrders Earth { get; set; }
+        public bool TowerDamaged { get; internal set; }
+        public int RepairWood { get; internal set; }
         internal Materials Initial => initial;
         public bool IsWall(int cell) => LastGap.Wall(cell) || walls[cell];
         public bool IsTrench(int cell) => map.IsTrench(cell);
@@ -41,6 +44,17 @@ namespace Grimbel.Simulation
             this.terrainCost = terrainCost;
             if (!stock.Valid) throw new ArgumentOutOfRangeException(nameof(stock));
             initial = Free = stock;
+        }
+
+        // A path forecast is a separate board with no workers or pending changes.
+        // Never consume the live movement cache while drawing a preview.
+        internal Construction Forecast(IEnumerable<(int cell, int height, bool trench)> changes)
+        {
+            var copy = new Construction(default) { map = LastGap.Load(map.Save()) };
+            walls.CopyTo(copy.walls, 0);
+            foreach (var (cell, height, trench) in changes)
+                copy.map.Publish(cell, height, trench);
+            return copy;
         }
 
         private static Goblin Idle(int cell) => new() { Cell = cell, Section = -1, NextCell = -1 };
@@ -66,6 +80,7 @@ namespace Grimbel.Simulation
                     return;
             }
 
+            if (command.Action == WorkAction.Cancel) Earth?.Cancel(command.OrderId);
             foreach (var section in sections)
             {
                 if (section.Order.OrderId != command.OrderId || section.Closed) continue;
@@ -91,11 +106,16 @@ namespace Grimbel.Simulation
             // Resolve conflicting placements in command order, before reserving anything.
             if (sections.Any(s => s.Order.OrderId == command.OrderId &&
                 (s.Order.Kind != command.Kind || (s.Closed && command.Kind != WorkKind.Terrain)))) return;
-            if (command.Kind != WorkKind.Delivery && command.Kind != WorkKind.Terrain)
+            if (command.Kind == WorkKind.Repair)
+            {
+                if (!TowerDamaged || RepairWood == 0 ||
+                    sections.Any(s => !s.Closed && s.Order.Kind == WorkKind.Repair)) return;
+            }
+            else if (command.Kind != WorkKind.Delivery && command.Kind != WorkKind.Terrain)
             {
                 foreach (var s in sections)
                 {
-                    if (s.Order.Cell != command.Cell || s.Order.Kind == WorkKind.Delivery ||
+                    if (s.Order.Cell != command.Cell || s.Order.Kind is WorkKind.Delivery or WorkKind.Repair ||
                         s.State == WorkState.Cancelled) continue;
                     if (command.Kind != WorkKind.TowerUpgrade) return;
                     if (s.Order.OrderId != command.OrderId && (!s.Closed || TowerUpgraded)) return;
@@ -159,7 +179,7 @@ namespace Grimbel.Simulation
         private bool PreviousStagePending(int index)
         {
             var order = sections[index].Order;
-            if (order.Kind != WorkKind.TowerUpgrade) return false;
+            if (order.Kind != WorkKind.TowerUpgrade && order.Kind != WorkKind.Terrain) return false;
             for (int j = 0; j < index; j++)
                 if (sections[j].Order.OrderId == order.OrderId && !sections[j].Closed) return true;
             return false;
@@ -250,6 +270,26 @@ namespace Grimbel.Simulation
             w.NextCell = -1;
             w.TravelLeft = 0;
             var order = s.Order;
+            if (s.Progress + 1 == order.WorkSteps)
+            {
+                if (order.Kind == WorkKind.Terrain && Earth != null)
+                {
+                    if (!Earth.TryConfirm(order.OrderId, order.Cell, out int height, out bool trench))
+                    {
+                        Apply(new WorkCommand { Action = WorkAction.Cancel, OrderId = order.OrderId });
+                        for (int j = 0; j < workers.Length; j++)
+                            if (workers[j].Section >= 0 && sections[workers[j].Section].Closed)
+                                workers[j] = Idle(workers[j].Cell);
+                        return;
+                    }
+                    map.Publish(order.Cell, height, trench);
+                }
+                if (order.Kind == WorkKind.Repair)
+                {
+                    RepairWood--;
+                    TowerDamaged = false;
+                }
+            }
             var before = s.Used;
             s.Progress++;
             s.Reserved -= s.Used - before;

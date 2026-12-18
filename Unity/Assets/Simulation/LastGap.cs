@@ -96,6 +96,13 @@ namespace Grimbel.Simulation
             return true;
         }
 
+        internal void Publish(int cell, int height, bool trench)
+        {
+            heights[cell] = height;
+            trenches[cell] = trench;
+            Revision++;
+        }
+
         public void Cancel() => pending.Clear();
 
         // The map tool supplies a completion explicitly. Later the worker simulation can

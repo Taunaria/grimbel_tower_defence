@@ -61,7 +61,7 @@ namespace Grimbel.Map
         }
 
         // Combine the small decorative meshes in one draw. No colliders or gameplay.
-        public Mesh Landscape(bool mission)
+        public Mesh Landscape(bool mission, bool dynamicGround=false)
         {
             var vertices = new List<Vector3>();
             var colors = new List<Color>();
@@ -101,6 +101,9 @@ namespace Grimbel.Map
                     Face(a,c,d,water);
                     continue;
                 }
+#if GTD_V5
+                if (dynamicGround && GroundSession.Editable(i)) continue;
+#endif
                 if (Road(i) || Wall(i) || Site(i) != Plot.None) continue;
                 // Keep the workshop door and the two starting workers in view.
                 if (mission && x >= 18 && z >= 9 && z <= 12) continue;

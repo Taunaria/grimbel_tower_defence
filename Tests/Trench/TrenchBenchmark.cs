@@ -9,16 +9,20 @@ using taunaria.voxelnexus.core.chunk;
 using UnityEngine;
 using Clock = System.Diagnostics.Stopwatch;
 
-// Compiled only in the disposable V4 benchmark, with the same driver on both hosts.
+// Compiled only in the disposable V4 or V5 benchmark, with the same driver on both hosts.
 public static partial class LandscapeCheck
 {
+#if GTD_V5
+    const string Version = "0.2.0-v5.813.gdec16da.2dad438c";
+#else
     const string Version = "0.2.0-v4.776.gf9eb5ba.0fa33fad";
+#endif
 
 #if UNITY_EDITOR
     public static void Trench812()
     {
         var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(VoxelNexus.Unity.HybridMesher).Assembly);
-        Check(package.version == Version, "expected V4");
+        Check(package.version == Version, "expected " + Version);
         UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
         RunTrench(Path.GetDirectoryName(Application.dataPath));
     }
@@ -44,7 +48,7 @@ public static partial class LandscapeCheck
             DataRoot = Path.GetFullPath(root);
             Directory.CreateDirectory(SaveDir);
             Directory.CreateDirectory(Path.Combine(DataRoot, "artifacts/770"));
-            Debug.Log($"812 host={Application.platform} unity={Application.unityVersion} v4={Version} seed=779 cpu={SystemInfo.processorType}");
+            Debug.Log($"812 host={Application.platform} unity={Application.unityVersion} kit={Version} seed=779 cpu={SystemInfo.processorType}");
             try
             {
                 Import("missing");

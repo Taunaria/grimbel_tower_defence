@@ -99,6 +99,12 @@ namespace Grimbel.Simulation
             ? climbing ??= new WorkRoutes(board, true)
             : walking ??= new WorkRoutes(board, false);
 
+        public LastGapMission Forecast(IEnumerable<(int cell, int height, bool trench)> changes)
+        {
+            if (board.Earth == null) throw new InvalidOperationException("Ground mission required.");
+            return new LastGapMission(board.Forecast(changes), rules);
+        }
+
         public int NextCell(int cell, AttackerKind kind)
         {
             if ((uint)cell >= Count) throw new ArgumentOutOfRangeException(nameof(cell));
@@ -135,6 +141,8 @@ namespace Grimbel.Simulation
                     PhaseStart = step;
                     Phase = Cauldron == 0 ? MissionPhase.Defeat :
                         Wave == 2 ? MissionPhase.Victory : MissionPhase.Recovery;
+                    if (Phase == MissionPhase.Recovery && board.Earth != null)
+                        board.TowerDamaged = true;
                 }
             }
             return new MissionStep(this, target, attackers);

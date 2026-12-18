@@ -21,8 +21,15 @@ namespace Grimbel.Simulation
     }
 
     public enum WorkAction { None, Add, Prioritize, Pause, Resume, Cancel, Shares, Block, Open }
-    public enum WorkKind { Delivery, Trench, Wall, TowerUpgrade, Terrain }
+    public enum WorkKind { Delivery, Trench, Wall, TowerUpgrade, Terrain, Repair }
     public enum WorkState { Waiting, Walking, Working, Paused, Disabled, NoAccess, MissingMaterials, Cancelled, Done }
+
+    // The host owns the V5 grid. Only a completed section may consume its reservation.
+    public interface ITerrainOrders
+    {
+        bool TryConfirm(int orderId, int cell, out int height, out bool trench);
+        void Cancel(int orderId);
+    }
 
     // One Add per section. The same positive OrderId groups sections for later commands.
     [Serializable]
@@ -47,6 +54,7 @@ namespace Grimbel.Simulation
                     WorkKind.Trench or WorkKind.Wall => LastGap.Site(Cell) == Plot.None &&
                         !LastGap.Wall(Cell) && !LastGap.Pond(Cell) && Cell != LastGap.Entrance,
                     WorkKind.Delivery => Cost.Empty,
+                    WorkKind.Repair => terrainBoard && Cost.Empty && Cell == LastGap.Tower,
                     WorkKind.Terrain => terrainBoard && Cost.Empty && LastGap.Site(Cell) == Plot.None &&
                         !LastGap.Wall(Cell) && !LastGap.Pond(Cell) && Cell != LastGap.Entrance,
                     _ => false

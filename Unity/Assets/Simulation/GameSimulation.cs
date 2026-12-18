@@ -50,9 +50,19 @@ namespace Grimbel.Simulation
             return game;
         }
 
+        // G4 saves an ordered input log. Never load a grid-less legacy snapshot into it.
+        public static GameSimulation CreateGroundMission(ITerrainOrders orders)
+        {
+            var game = CreateLastGap("last-gap-ground-1", 758, new Materials(6, 2));
+            game.Construction.Earth = orders ?? throw new ArgumentNullException(nameof(orders));
+            game.Construction.RepairWood = 1;
+            game.Mission = new LastGapMission(game.Construction, new MissionRules());
+            return game;
+        }
+
         public GameSimulation RestartMission()
         {
-            if (Mission == null) throw new InvalidOperationException("No mission to restart.");
+            if (Mission == null || Construction.Earth != null) throw new InvalidOperationException("No mission to restart.");
             return CreateMission(Seed, Construction.Initial, Mission.Rules);
         }
 
@@ -74,7 +84,7 @@ namespace Grimbel.Simulation
             !string.IsNullOrWhiteSpace(command.Settlement) &&
             (command.Work.Action == WorkAction.None
                 ? !string.IsNullOrWhiteSpace(command.Focus)
-                : Construction != null && command.Work.IsValid() &&
+                : Construction != null && command.Work.IsValid(Construction.Earth != null) &&
                   (Mission == null || LastGapMission.Allows(command.Work)));
 
         public void Schedule(PlanCommand command)

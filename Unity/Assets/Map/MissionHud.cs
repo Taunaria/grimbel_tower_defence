@@ -10,7 +10,7 @@ namespace Grimbel.Map
 {
     // One camera canvas for the game and rendered editor checks. Reuse its graphics
     // and hit rectangles, including the projected route markers.
-    internal sealed class MissionHud : IDisposable
+    internal sealed partial class MissionHud : IDisposable
     {
         public const int Side=312;
         private readonly Camera camera;
@@ -142,6 +142,9 @@ namespace Grimbel.Map
             Box(0,64,left,2,Slate);
             Box(left,0,2,height,Slate);
             Label(24,16,270,"Die letzte Lücke",25,Paper,true);
+#if GTD_V5
+            Button(left-310,15,126,36,"Gelände   F4",()=>camera.GetComponent<GapView>().GroundRequested=true);
+#endif
             Label(285,20,190,$"WELLE   {m.Wave} / 2",17,Soft,true);
             Label(453,20,190,$"KESSEL   {m.Cauldron} / {rules.CauldronHealth}",17,m.Cauldron<=1 ? Coral : Mint,true);
             Button(left-172,15,152,36,grid ? "Raster aus   G" : "Raster ein   G",toggle);
@@ -263,6 +266,11 @@ namespace Grimbel.Map
                 for (int n=0;n<16;n++) Dot(at+Quaternion.Euler(0,n*22.5f,0)*Vector3.forward*.68f,color,3);
                 foreach (int i in stroke) Dot(MissionModels.Point(i,map),available(tool,i) ? Mint : Coral,7);
             }
+            Trim();
+        }
+
+        private void Trim()
+        {
             for (int i=images;i<panels.Count;i++) panels[i].enabled=false;
             for (int i=texts;i<labels.Count;i++) labels[i].enabled=false;
         }
