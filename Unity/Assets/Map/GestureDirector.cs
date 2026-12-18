@@ -4,10 +4,10 @@ using Grimbel.Simulation;
 
 namespace Grimbel.Map
 {
-    internal enum Gesture { None, Wipe, Doze, Measure }
+    internal enum Gesture { None, Wipe, Doze, Measure, Shake }
 
-    // One director per visible board. Only confirmed ticks offer occasions. Nothing queues.
-    internal sealed class GestureDirector
+    // One director per visible board. Each view supplies its own clock and actors. Nothing queues.
+    internal sealed class GestureDirector<TActor> where TActor : class
     {
         const int Hz=SimulationTime.StepsPerSecond;
         readonly Dictionary<Gesture,long> ready=new();
@@ -18,7 +18,7 @@ namespace Grimbel.Map
         long next, start;
         int duration;
         internal Gesture Active { get; private set; }
-        internal MissionActor Owner { get; private set; }
+        internal TActor Owner { get; private set; }
 #if UNITY_EDITOR
         internal Func<Gesture,bool> Select;
 #endif
@@ -41,7 +41,7 @@ namespace Grimbel.Map
             if (blocked || step-start>=duration) Cancel();
         }
 
-        internal void Offer(Gesture motif,MissionActor actor,long step,int ticks)
+        internal void Offer(Gesture motif,TActor actor,long step,int ticks)
         {
             if (Owner!=null || step<next || ready.TryGetValue(motif,out long due) && step<due) return;
 #if UNITY_EDITOR

@@ -27,6 +27,33 @@ dem Winkel und dem stärksten normalen Zoom aus MissionHud und MissionView
 bei 16:9. Die Kamera zentriert die neue Strecke. Die Nahansicht folgt dem
 ersten Boten. Die Bilddateien zeigen die Welt ohne Bedienhinweise.
 
+## Ausschütteln nach dem Landgang (#960)
+
+Nach dem Abstützen darf ein schwimmender Bote im Weiterlaufen Kopf und
+Schultern schütteln. Der Schwanz folgt bis zur Spitze, von der sich ein
+letzter Tropfen löst. Pro Ausstieg gibt es höchstens einen Versuch mit
+20 % Chance. Beide Boten teilen sich die Pausen aus der Gestenauswahl
+der Karte (18 s allgemein, 60 s für dasselbe Motiv). Ein Wegwechsel
+bricht die Geste ab. Auf Eis und auf der Brücke entfällt sie. Die Probe
+liest beim Start die Einstellung „Bewegung reduzieren“ der Werkstatt.
+Die Kontaktprüfung oben blendet die Zusatzgeste für ihren Vergleich aus.
+
+Für den gezielten Vergleich in derselben Kopie ohne Kamerazoom ausführen.
+
+```sh
+"$EDITOR" -batchmode -quit -projectPath "$P" -executeMethod ShakeCheck.Run -logFile "$P/shake.log"
+grep '^ShakeCheck ' "$P/shake.log"
+```
+
+Erwartet werden „ShakeCheck passed“ und unter `$P/artifacts/960/` je elf
+Spielkamerabilder mit 1280×720 und 1920×1080 Pixeln. Die letzte Zahl im
+Namen gibt Hundertstelsekunden an. Bei „Umkehr“ wechselt der vordere
+Bote bei 7,65 s die Richtung. Danach dürfen weder Ausschütteln noch
+Schlusstropfen zu sehen sein. Unter `normal/` folgt ein durchgängiger
+120-Sekunden-Lauf bei 720p mit zehn Bildern pro Sekunde und normaler
+Zufallsauswahl. Anzahl und Zeitpunkt variieren. Die gezielte Auswahl und
+Umkehr stehen ausschließlich dem Editorprüflauf zur Verfügung.
+
 ## Wiedergabe im Editor
 
 Die Kopie mit Unity 6000.3.21f1 öffnen. In `Assets/Scenes/Uferprobe.unity`

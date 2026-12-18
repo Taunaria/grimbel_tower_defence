@@ -10,6 +10,9 @@ namespace ShoreProbe
         readonly Transform[] drops=new Transform[3], foam=new Transform[12];
         readonly Vector3[] previous=new Vector3[4];
         float emitted=-1;
+        Vector3 release;
+        public bool Late { get; private set; }
+        public Vector3 DropPosition => drops[0].position;
         public int Contacts { get; private set; }
         public int Visible { get; private set; }
         public int Waves { get; private set; }
@@ -23,7 +26,8 @@ namespace ShoreProbe
                         new Color(.78f,1,1),default,Vector3.one);
         }
 
-        public void Sample(Transform[] pads,Transform root,float time,bool active,bool reset)
+        public void Sample(Transform[] pads,Transform root,float time,bool active,bool reset,
+                           float shakeAge,Vector3 tip)
         {
             Visible=Waves=0;
             if (reset || !active)
@@ -56,6 +60,20 @@ namespace ShoreProbe
                 drop.localScale=new Vector3(.079f,.13f,.079f)*(1-u*.58f);
                 Visible++;
             }
+            // The contact burst has long expired. Borrow its first drop, detach
+            // once in world space and let it fall behind the moving tail.
+            float flight=shakeAge-1.08f;
+            bool falling=active && flight>=0 && flight<.37f;
+            if (falling)
+            {
+                if (!Late) release=tip;
+                var drop=drops[0];
+                drop.gameObject.SetActive(true);
+                drop.position=release+new Vector3(0,1.55f*flight-4.9f*flight*flight,-.88f*flight);
+                drop.localScale=new Vector3(.14f,.22f,.14f)*(1-SmoothStep(0,1,InverseLerp(.28f,.37f,flight)));
+                Visible++;
+            }
+            Late=falling;
             // A distance-based trail stays on the surface as the snout climbs out.
             for (int i=0;i<foam.Length;i++)
             {

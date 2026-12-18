@@ -34,6 +34,8 @@ public static class ShoreCheck
         EditorSceneManager.OpenScene(Scene);
         var probe=Object.FindFirstObjectByType<ShorePlayback>();
         probe.Open();
+        // Keep the original dry-bank and contact regression free of extra drops.
+        probe.SelectForCheck(()=>false);
         Directory.CreateDirectory(Output);
         Verify(probe);
         foreach (int width in new[]{1280,1920})
@@ -152,7 +154,7 @@ public static class ShoreCheck
         Check(Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include,FindObjectsSortMode.None).Length==pool,"pool growth");
     }
 
-    static void Capture(ShorePlayback p,string name)
+    public static void Capture(ShorePlayback p,string name,string output=Output)
     {
         p.Frame();
         var rt=p.Eye.targetTexture;
@@ -164,11 +166,11 @@ public static class ShoreCheck
             RenderTexture.active=rt;
             image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0,false);
             var pixels=image.GetPixels32();
-            File.WriteAllBytes(Output+name+".jpg",image.EncodeToJPG(93));
+            File.WriteAllBytes(output+name+".jpg",image.EncodeToJPG(93));
             int colors=pixels.Distinct().Take(500).Count();
             int pink=pixels.Count(c=>c.r>248 && c.b>248 && c.g<8);
             Check(colors==500 && pink==0,$"{name} colors={colors} pink={pink}");
-            if (!p.Close)
+            if (!p.Close && !p.DefaultZoom)
                 Check(pixels.Count(c=>c.b>c.r*1.6f && c.g>c.r*1.5f && c.g>115)>pixels.Length*.12f,"river coverage");
             Debug.Log($"ShoreCheck {name} {rt.width}x{rt.height} t={p.Seconds:F3} size={p.Eye.orthographicSize:F3}");
         }

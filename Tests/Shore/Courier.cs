@@ -1,4 +1,5 @@
 using UnityEngine;
+using Grimbel.Map;
 using static UnityEngine.Mathf;
 
 namespace ShoreProbe
@@ -12,6 +13,10 @@ namespace ShoreProbe
         readonly Transform[] upper=new Transform[4], lower=new Transform[4];
         readonly float offset;
         readonly Spray spray;
+        bool wet;
+        float shakeStart;
+        public bool LateDrop => spray.Late;
+        public Vector3 DropPosition => spray.DropPosition;
         public readonly Transform[] Pads=new Transform[4];
         public readonly bool[] Planted=new bool[4];
         public Vector3 Nose => head.position;
@@ -91,10 +96,19 @@ namespace ShoreProbe
 
         static float Ease(float a,float b,float x) => SmoothStep(0,1,InverseLerp(a,b,x));
 
-        internal void Pose(float x,float yaw,float lane,float distance,float time,bool ice,bool effects,bool reset)
+        // A damped lateral pulse travels from the collar to the free end.
+        static float Ripple(float age)
         {
+            float t=Clamp01(age/.52f);
+            return Sin(PI*t)*Sin(4*PI*t);
+        }
+
+        internal void Pose(float x,float yaw,float lane,float distance,float time,bool ice,bool effects,bool reset,
+                           GestureDirector<Courier> gestures,long gestureTick,bool reduced)
+        {
+            bool changed=Abs(DeltaAngle(root.eulerAngles.y,yaw))>.01f;
             root.SetPositionAndRotation(new(x,0,lane),Quaternion.Euler(0,yaw,0));
-            float along=x*root.right.x;
+            float along=distance>=18 ? Abs(x) : x*root.right.x;
             bool river=!cart && !ice;
             float Floor(float dx)
             {
@@ -105,6 +119,22 @@ namespace ShoreProbe
             float enter=river ? Ease(-4.48f,-3.04f,along) : 0;
             float exit=river ? Ease(3.05f,4.38f,along) : 0;
             Swim=enter-exit;
+            // Turning on dry ground can sweep the projected x across both banks.
+            // Only a continuous swim followed by a completed brace counts.
+            if (reset || changed || !river || reduced)
+            {
+                wet=false;
+                if (gestures.Owner==this) gestures.Cancel();
+            }
+            else if (Swim==1) wet=true;
+            else if (wet && exit==1)
+            {
+                wet=false;
+                gestures.Offer(Gesture.Shake,this,gestureTick,16);
+                if (gestures.Owner==this) shakeStart=time;
+            }
+            float age=gestures.Owner==this ? time-shakeStart : -1;
+            float shake=Ripple(age);
             float push=Sin(PI*enter), brace=Sin(PI*exit);
             Phase=Repeat(distance+offset,1);
             float beat=2*PI*(time*1.12f+offset);
@@ -112,9 +142,10 @@ namespace ShoreProbe
                        -.1f*push-.035f*brace;
             var hip=new Vector3(-.14f,hipY,0);
             Hip=root.TransformPoint(hip);
-            var neck=new Vector3(.21f+.24f*Swim,hipY+.32f-.22f*Swim+.07f*brace,0);
+            var neck=new Vector3(.21f+.24f*Swim,hipY+.32f-.22f*Swim+.07f*brace,.17f*Ripple(age-.055f));
             Link(body,hip,neck,.46f);
-            head.localPosition=neck+new Vector3(.16f,.13f-.09f*Swim,.039f*Swim*Sin(beat));
+            head.localPosition=neck+new Vector3(.16f,.13f-.09f*Swim,.039f*Swim*Sin(beat)+.19f*shake);
+            head.localRotation=Quaternion.Euler(19*shake,-39*shake,0);
             scarf.localPosition=neck-new Vector3(.075f,.01f,0);
             scarf.localRotation=body.localRotation;
             if (pack)
@@ -132,9 +163,11 @@ namespace ShoreProbe
             var end=hip;
             for (int k=0;k<tail.Length;k++)
             {
-                float wave=Sin(beat-.55f*k)*Lerp(.16f,.69f,Swim);
+                float ripple=Ripple(age-.23f-.052f*k);
+                float wave=Sin(beat-.55f*k)*Lerp(.16f,.69f,Swim)+.95f*ripple;
                 var next=end+new Vector3(-.166f*Cos(wave),0,.166f*Sin(wave));
                 next.y=Max(Floor(next.x)+.115f,hipY-.022f*k+.0018f*k*k+.013f*k*Swim);
+                next.y+=.035f*k*Abs(ripple);
                 Link(tail[k],end,next,.25f-.022f*k);
                 end=next;
             }
@@ -166,7 +199,7 @@ namespace ShoreProbe
                 Link(upper[k],joint,elbow,hand ? .116f : .18f);
                 Link(lower[k],elbow,target,.113f);
             }
-            spray.Sample(Pads,root,time,river && effects,reset);
+            spray.Sample(Pads,root,time,river && effects,reset,age,root.TransformPoint(end));
         }
     }
 }

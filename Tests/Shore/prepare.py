@@ -16,4 +16,5 @@ target.mkdir()
 for name in ('ShoreStage', 'Courier', 'Spray', 'ShorePlayback'):
     shutil.copy2(source / (name + '.cs'), target)
 shutil.copy2(source / 'ShoreCheck.cs', project / 'Assets' / 'Editor')
+shutil.copy2(source / 'ShakeCheck.cs', project / 'Assets' / 'Editor')
 print(project)
