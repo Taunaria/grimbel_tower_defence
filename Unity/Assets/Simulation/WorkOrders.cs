@@ -38,10 +38,18 @@ namespace Grimbel.Simulation
         public WorkAction Action;
         public int OrderId, Priority;
         public bool Urgent;
+        public bool ReserveOnAdd;
         public WorkKind Kind;
         public int Cell, WorkSteps;
         public Materials Cost;
         public int Resources, Terrain, Buildings;
+
+        public static WorkCommand Build(int id, WorkKind kind, int cell) => new()
+        {
+            Action = WorkAction.Add, OrderId = id, Priority = 1, Cell = cell, Kind = kind,
+            WorkSteps = kind == WorkKind.Trench ? 80 : 600,
+            Cost = kind == WorkKind.Trench ? default : new Materials(6, 2)
+        };
 
         internal int Area => Kind == WorkKind.Delivery ? 0 : Kind is WorkKind.Trench or WorkKind.Terrain ? 1 : 2;
 

@@ -1,0 +1,84 @@
+using System;
+using System.Linq;
+
+namespace Grimbel.Simulation
+{
+    // Only intentions cross from the guest. The host supplies identity, costs, IDs and step.
+    [Serializable]
+    public sealed class CoopRequest
+    {
+        public string Epoch;
+        public WorkAction Action;
+        public WorkKind Kind;
+        public int[] Cells;
+        public int OrderId;
+    }
+
+    public enum OrderResult { Accepted, Occupied, Insufficient, NotOwner, Invalid, Stale }
+
+    public static class CoopOrders
+    {
+        public const string Host = "Gastgeber", Guest = "Gast";
+
+        // Include all previously committed inputs for the next step without moving a worker.
+        public static ConstructionSnapshot Project(SimulationSnapshot state)
+        {
+            if (state.Pending.Length == 0) return state.Construction;
+            var board = Construction.Restore(state.Construction);
+            foreach (var command in state.Pending) board.Apply(command.Work);
+            return board.Capture();
+        }
+
+        public static string Owner(SimulationSnapshot state, int id) =>
+            state.Mission.Commands.Concat(state.Pending).FirstOrDefault(c =>
+                c.Work.Action == WorkAction.Add && c.Work.OrderId == id).Author;
+
+        public static OrderResult Submit(GameSimulation game, string epoch, string author, CoopRequest request)
+        {
+            if (request == null || game.Mission.Finished || (author != Host && author != Guest))
+                return OrderResult.Invalid;
+            if (request.Epoch != epoch) return OrderResult.Stale;
+            var state = game.Capture();
+            var board = Project(state);
+            int sequence = state.Pending.Length;
+            void Schedule(WorkCommand work) => game.Schedule(new PlanCommand
+            {
+                Step = state.Step + 1, Order = sequence++, Author = author, Settlement = "Dorf", Work = work
+            });
+
+            if (request.Action != WorkAction.Add)
+            {
+                if (request.Action is not (WorkAction.Cancel or WorkAction.Pause or WorkAction.Resume or WorkAction.Prioritize)
+                    || !board.Sections.Any(s => s.Order.OrderId == request.OrderId && !s.Closed))
+                    return OrderResult.Invalid;
+                if (Owner(state, request.OrderId) != author) return OrderResult.NotOwner;
+                Schedule(new WorkCommand { OrderId = request.OrderId, Action = request.Action,
+                    Priority = 2 + state.Mission.Commands.Length + sequence,
+                    Urgent = request.Action == WorkAction.Prioritize });
+                return OrderResult.Accepted;
+            }
+
+            var cells = request.Cells;
+            if (request.Kind is not (WorkKind.Wall or WorkKind.TowerUpgrade or WorkKind.Trench) ||
+                cells == null || cells.Length == 0 || cells.Length > LastGap.Count ||
+                cells.Distinct().Count() != cells.Length) return OrderResult.Invalid;
+
+            // Check the whole stroke before scheduling any section. Cancelled IDs stay retired.
+            int id = 1 + board.Sections.Select(s => s.Order.OrderId).DefaultIfEmpty().Max();
+            var orders = cells.Select(cell => WorkCommand.Build(id, request.Kind, cell)).ToArray();
+            var free = board.Free;
+            for (int i = 0; i < orders.Length; i++)
+            {
+                var order = orders[i];
+                if (!order.IsValid() || !LastGapMission.Allows(order)) return OrderResult.Invalid;
+                if (board.Sections.Any(s => s.State != WorkState.Cancelled && s.Order.Cell == order.Cell))
+                    return OrderResult.Occupied;
+                free -= order.Cost;
+                if (!free.Valid) return OrderResult.Insufficient;
+                orders[i].ReserveOnAdd = true;
+            }
+            foreach (var order in orders) Schedule(order);
+            return OrderResult.Accepted;
+        }
+    }
+}

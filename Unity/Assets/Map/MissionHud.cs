@@ -21,6 +21,7 @@ namespace Grimbel.Map
         private readonly List<Text> labels=new();
         private readonly List<(Rect area,Action click)> buttons=new();
         private int images, texts;
+        private int header;
         private float width,height,scale;
         private Vector2 cursor;
         private static readonly Color Ink=new Color32(16,32,39,255), Slate=new Color32(33,57,63,255),
@@ -106,7 +107,7 @@ namespace Grimbel.Map
                     if (pressed) b.click();
                     return true;
                 }
-            return cursor.x>=width-Side || cursor.y<66 || cursor.y>height-55;
+            return cursor.x>=width-Side || cursor.y<header || cursor.y>height-55;
         }
 
         private static string Title(WorkKind kind) => kind switch
@@ -123,11 +124,14 @@ namespace Grimbel.Map
 
         public void Draw(GameSimulation game,ConstructionSnapshot board,IGrouping<int,WorkSection>[] jobs,
             int selected,int walking,WorkKind tool,bool grid,string notice,Action<WorkKind> choose,
-            Action confirm,Action<int> select,Action<WorkAction> change,Action toggle,Action start,bool hasForecast)
+            Action confirm,Action<int> select,Action<WorkAction> change,Action toggle,Action start,bool hasForecast,
+            CoopSession coop)
         {
             images=texts=0;
             buttons.Clear();
             float left=width-Side, x=left+20;
+            header=coop==null ? 66 : 125;
+            bool guest=coop is { Host: false };
             var m=game.Mission;
             var rules=m.Rules;
             string phase=m.Phase switch {
@@ -148,6 +152,19 @@ namespace Grimbel.Map
             Label(285,20,190,$"WELLE   {m.Wave} / 2",17,Soft,true);
             Label(453,20,190,$"KESSEL   {m.Cauldron} / {rules.CauldronHealth}",17,m.Cauldron<=1 ? Coral : Mint,true);
             Button(left-172,15,152,36,grid ? "Raster aus   G" : "Raster ein   G",toggle);
+            if (coop!=null)
+            {
+                var state=coop.Current;
+                Box(0,66,left,59,Ink);
+                Label(24,70,260,$"{coop.Role}   ·   {(coop.Connected ? "verbunden" : "warte auf Verbindung")}",
+                    14,coop.Connected ? Mint : Coral,true);
+                Label(24,95,260,coop.Host ? "F5  Speichern     F9  Laden" : "F8  Neu verbinden",14,Soft);
+                Label(305,70,280,"Gastgeber   ·   "+(state.HostResult ?? "–"),14,Paper,true);
+                Label(305,95,280,"Gast   ·   "+(state.GuestResult ?? "–"),14,Paper,true);
+                Label(600,70,280,$"Reserviert   {board.Sections.Sum(s=>s.Reserved.Stone)} Stein   /   " +
+                    $"{board.Sections.Sum(s=>s.Reserved.Wood)} Holz",15,Gold,true);
+                Label(600,95,280,coop.Error ?? state.Event ?? "Gemeinsames Dorf",14,coop.Error==null ? Soft : Coral);
+            }
             Label(x,15,265,phase,27,m.Phase==MissionPhase.Defeat ? Coral : Gold,true);
             Label(x,50,268,timer,17,Paper);
             Box(x,90,272,2,Slate);
@@ -163,11 +180,12 @@ namespace Grimbel.Map
                     Label(x,y,270,$"{Title(group.Key)}   ×  {group.Count()}",18,Paper);
                     y+=32;
                 }
-                Button(x,height-75,272,52,"Neu starten   R",start,true);
+                if (!guest) Button(x,height-75,272,52,"Neu starten   R",start,true);
+                else Label(x,height-64,268,"Neustart beim Gastgeber",17,Soft,true);
             }
             else
             {
-                var free=game.Construction.Free;
+                var free=coop==null ? game.Construction.Free : board.Free;
                 Label(x,105,270,$"Frei     {free.Stone} Stein    /    {free.Wood} Holz",17,Mint,true);
                 Label(x,147,270,"BAUPLAN",13,Soft,true);
                 Button(x,177,128,38,"Mauer",()=>choose(WorkKind.Wall),tool==WorkKind.Wall);
@@ -181,6 +199,8 @@ namespace Grimbel.Map
                 Label(x,373,270,notice,14,Gold);
                 Box(x,409,272,2,Slate);
                 Label(x,423,270,$"AUFTRÄGE   {jobs.Length}",14,Soft,true);
+                var owner=coop!=null && selected!=0 ? CoopOrders.Owner(coop.Current.Snapshot,selected) : null;
+                if (owner!=null) Label(x+126,423,146,"Von "+owner,14,Gold,true);
                 if (jobs.Length==0) Label(x,465,270,"Noch keine Aufträge",16,Paper);
                 else
                 {
@@ -196,7 +216,7 @@ namespace Grimbel.Map
                     Box(x,503,2.72f*pct,6,Mint);
                     string status=game.Paused && !blocked && active.State!=WorkState.Paused ? "Geplant" : State(active.State);
                     Label(x,517,272,$"{status}    {pct} %",16,blocked ? Coral : Mint,true);
-                    if (active.State!=WorkState.Done)
+                    if (active.State!=WorkState.Done && (coop==null || owner==coop.Role))
                     {
                         bool pause=active.State==WorkState.Paused;
                         Button(x,550,93,35,"Vorrang",()=>change(WorkAction.Prioritize));
@@ -209,7 +229,8 @@ namespace Grimbel.Map
                 Label(x,591,270,$"Soll   {board.Shares[0]} % Vorrat  /  {board.Shares[1]} % Erde  /  {board.Shares[2]} % Bau",14,Soft);
                 Label(x,614,270,$"Einsatz   0 Vorrat  /  {Assigned(WorkKind.Trench)} Erde  /  " +
                     $"{Assigned(WorkKind.Wall)+Assigned(WorkKind.TowerUpgrade)} Bau",14,Paper);
-                if (game.Paused) Button(x,height-75,272,52,"Start   ·   Leertaste",start,true);
+                if (guest) Label(x,height-64,268,"Spielzeit beim Gastgeber",17,Soft,true);
+                else if (game.Paused) Button(x,height-75,272,52,"Start   ·   Leertaste",start,true);
                 else Label(x,height-64,268,"R    Neu starten",17,Paper,true);
             }
             Box(0,height-52,left,52,Ink);
@@ -232,7 +253,7 @@ namespace Grimbel.Map
             void Dot(Vector3 world,Color color,float radius)
             {
                 var p=Project(world);
-                if (p.x<width-Side-radius && p.y>66+radius && p.y<height-52-radius)
+                if (p.x<width-Side-radius && p.y>header+radius && p.y<height-52-radius)
                     Box(p.x-radius,p.y-radius,radius*2,radius*2,color).rectTransform.localRotation=Quaternion.Euler(0,0,45);
             }
             foreach (var kind in new[]{AttackerKind.Walker,AttackerKind.Climber})

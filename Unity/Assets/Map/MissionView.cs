@@ -26,6 +26,8 @@ namespace Grimbel.Map
         private long elapsedTicks;
         private LastGapMission forecastRoute;
         private WorkKind tool;
+        internal CoopSession Coop { get; }
+        private string epoch;
 
         public GameSimulation Game { get; private set; }
         public ConstructionSnapshot Board { get; private set; }
@@ -35,13 +37,17 @@ namespace Grimbel.Map
         {
             this.land = land;
             this.camera = camera;
+            Coop = CoopSession.Open();
             models = new MissionModels();
             hud = new MissionHud(camera);
         }
 
         public void Restart()
         {
+            if (Coop is { Host: false } && Game != null) return;
             Game = Game == null ? GameSimulation.CreateMission(758, new Materials(6,2)) : Game.RestartMission();
+            Coop?.Reset(Game);
+            epoch = Coop?.Current.Epoch;
             sequence = nextId = selected = pendingSelection = walkingSteps = 0;
             priority = 1;
             elapsedTicks = 0;
@@ -81,6 +87,11 @@ namespace Grimbel.Map
 
         public bool Place(WorkKind kind, params int[] cells)
         {
+            if (Coop != null)
+            {
+                Request(new CoopRequest { Action = WorkAction.Add, Kind = kind, Cells = cells });
+                return true; // Submitted for host arbitration. Only a snapshot confirms placement.
+            }
             if (Game.Mission.Finished || cells.Length == 0 || cells.Distinct().Count() != cells.Length ||
                 cells.Any(c => !Available(kind,c)))
             {
@@ -90,10 +101,7 @@ namespace Grimbel.Map
             int id = ++nextId;
             if (Game.Paused) selected = id;
             else pendingSelection = id;
-            foreach (int cell in cells)
-                Send(new WorkCommand { Action = WorkAction.Add, OrderId = id,
-                    Priority = 1, Cell = cell, Kind = kind, WorkSteps = kind == WorkKind.Trench ? 80 : 600,
-                    Cost = kind == WorkKind.Trench ? default : new Materials(6,2) });
+            foreach (int cell in cells) Send(WorkCommand.Build(id, kind, cell));
             Preview();
             return true;
         }
@@ -101,10 +109,49 @@ namespace Grimbel.Map
         public void Change(WorkAction action)
         {
             if (selected == 0 || Game.Mission.Finished) return;
+            if (Coop != null)
+            {
+                Request(new CoopRequest { Action = action, OrderId = selected });
+                return;
+            }
             Send(new WorkCommand { Action = action, OrderId = selected,
                 Priority = ++priority, Urgent = action == WorkAction.Prioritize });
             Preview();
         }
+
+        private void Request(CoopRequest request)
+        {
+            Coop.Submit(Game, request);
+            if (Coop.Host) ShowOrders();
+        }
+
+        private void ShowOrders()
+        {
+            var before = Board.Sections.Length;
+            Board = CoopOrders.Project(Coop.Current.Snapshot);
+            if (Board.Sections.Length > before) selected = Board.Sections.Last().Order.OrderId;
+            models.Sites(Board, land.Map, Game.Construction);
+        }
+
+        private void Adopt(CoopSession.State state, GameSimulation game)
+        {
+            if (epoch != state.Epoch)
+            {
+                epoch = state.Epoch;
+                models.Reset();
+                stroke.Clear();
+                selected = 0;
+                elapsedTicks = 0;
+            }
+            if (!state.Snapshot.Construction.Map.SequenceEqual(Board.Map))
+                land.Display(LastGap.Load(state.Snapshot.Construction.Map));
+            Game = game;
+            walkingSteps = state.Walking;
+            ShowOrders();
+            models.Pose(state.Snapshot.Construction, Game, land.Map, state.Shot);
+        }
+
+        internal void SaveOrLoad(bool load) => Coop.SaveOrLoad(load, Adopt);
 
         // Show reservations and reasons for blocking before Start, without moving a worker
         // or modifying the authoritative map. All pending commands target the next tick.
@@ -143,14 +190,16 @@ namespace Grimbel.Map
 
         public void Begin()
         {
+            if (Coop is { Host: false }) return;
             Game.Paused = false;
+            Coop?.Publish(Game, walkingSteps, -1);
             forecastRoute = null;
             notice = "";
         }
 
         public void Advance(TimeSpan elapsed)
         {
-            if (Game.Paused || Game.Mission.Finished) return;
+            if (Coop is { Host: false } || Game.Paused || Game.Mission.Finished) return;
             // Keep fractional frame time outside the logical snapshots. Process all
             // ticks even on slow frames, including intermediate completions and shots.
             elapsedTicks += elapsed.Ticks;
@@ -167,6 +216,7 @@ namespace Grimbel.Map
                 if (Board.Workers.Where((w,i) => w.NextCell >= 0 || w.Cell != previous[i].Cell).Any())
                     walkingSteps++;
                 Refresh(change.Mission.Value.ShotTarget);
+                Coop?.Publish(Game, walkingSteps, change.Mission.Value.ShotTarget);
             }
         }
 
@@ -180,6 +230,15 @@ namespace Grimbel.Map
 
         public void Update()
         {
+            if (Coop != null)
+            {
+                if (Coop.Host && Input.GetKeyDown(KeyCode.F5)) SaveOrLoad(false);
+                if (Coop.Host && Input.GetKeyDown(KeyCode.F9)) SaveOrLoad(true);
+                if (!Coop.Host && Input.GetKeyDown(KeyCode.F8)) Coop.Disconnect();
+                var previous = Coop.Current.Snapshot;
+                Coop.Pump(Game, Adopt);
+                if (Coop.Host && previous != Coop.Current.Snapshot) ShowOrders();
+            }
             if (Input.GetKeyDown(KeyCode.R)) Restart();
             if (Input.GetKeyDown(KeyCode.Space)) Begin();
             if (Input.GetKeyDown(KeyCode.G)) ToggleGrid();
@@ -237,12 +296,13 @@ namespace Grimbel.Map
             if (!jobs.Any(j=>j.Key==selected)) selected = jobs.LastOrDefault()?.Key ?? 0;
             hud.Draw(Game,Board,jobs,selected,walkingSteps,tool,grid,notice,
                 (kind)=>{ tool=kind; notice=""; }, () => Place(tool,tool==WorkKind.Wall ? Gap : Tower),
-                id=>{ selected=id; notice=""; }, Change, ToggleGrid, Game.Mission.Finished ? Restart : Begin,forecastRoute!=null);
+                id=>{ selected=id; notice=""; }, Change, ToggleGrid, Game.Mission.Finished ? Restart : Begin,forecastRoute!=null,Coop);
             hud.Markers(Game,land.Map,tool,stroke,hover,Available,models,forecastRoute);
         }
 
         public void Dispose()
         {
+            Coop?.Dispose();
             models.Dispose();
             hud.Dispose();
         }

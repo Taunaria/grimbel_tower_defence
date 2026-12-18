@@ -1,0 +1,24 @@
+#!/bin/bash
+# Two independent macOS players. Keep the two logs together in a fresh directory.
+set -eu
+app=${1:-"$PWD/Unity/Builds/Grimbel.app"}
+exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+player="$app/Contents/MacOS/$exe"
+output=$(mktemp -d "$(dirname "$app")/coop.XXXXXX")
+echo "Koop-Protokolle in $output"
+options=(-screen-fullscreen 0 -screen-width 1280 -screen-height 760)
+if [[ ${2:-} == --check ]]; then
+    options+=(-checkCoop)
+fi
+"$player" -coopHost "${options[@]}" -logFile "$output/host.log" &
+host=$!
+"$player" -coopGuest "${options[@]}" -logFile "$output/guest.log" &
+guest=$!
+result=0
+wait "$host" || result=1
+wait "$guest" || result=1
+if [[ ${2:-} == --check ]]; then
+    grep 'CoopCheck passed host' "$output/host.log" || result=1
+    grep 'CoopCheck passed guest' "$output/guest.log" || result=1
+fi
+exit "$result"

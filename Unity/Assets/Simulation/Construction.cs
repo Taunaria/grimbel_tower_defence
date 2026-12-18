@@ -121,7 +121,10 @@ namespace Grimbel.Simulation
                     if (s.Order.OrderId != command.OrderId && (!s.Closed || TowerUpgraded)) return;
                 }
             }
-            sections.Add(new WorkSection { Order = command });
+            var section = new WorkSection { Order = command };
+            // A confirmed shared order holds its materials even while both workers are busy.
+            if (command.ReserveOnAdd && !Reserve(section, true)) return;
+            sections.Add(section);
         }
 
         private WorkRoutes Routes(int index)

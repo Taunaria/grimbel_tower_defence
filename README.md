@@ -222,6 +222,50 @@ um. Der Kletterer kommt durch. Mit Balliste bleibt der kurze Weg offen.
 Am Ende bleiben 2/3 bzw. 3/3 Kesselpunkte, ohne Auftrag 0/3.
 Nach jedem Ergebnis prüft die App den Neustart gegen den ersten Spielstand.
 
+### Lokaler Koop-Test mit zwei Fenstern
+
+Nach dem Mac-Build im Repository-Stamm ausführen. Für einen abweichenden
+Buildpfad das App-Verzeichnis als erstes Argument angeben.
+
+```sh
+bash Tools/coop.sh
+```
+
+Die beiden Prozesse laufen auf demselben Mac. Der Gastgeber
+(`-coopHost`) hört nur auf 127.0.0.1, Port 24762. Der Gast
+(`-coopGuest`) verbindet sich automatisch. Nur ein Paar gleichzeitig
+starten. Der Test setzt einen vertrauenswürdigen lokalen Rechner voraus.
+Ein normaler Start ohne Rollenargument bleibt ein Einzelspiel.
+
+1. In beiden Fenstern auf „verbunden“ warten. Vor dem Start in beiden
+   „Lücke schließen“ wählen. Der Gastgeber nimmt den ersten eingetroffenen
+   Auftrag an. Beide sehen denselben Urheber, eine Ablehnung und einmal
+   6 Stein und 2 Holz reserviert. Noch die Balliste versuchen. Dafür fehlt
+   das Material. Nur der Urheber kann seinen Auftrag ändern oder abbrechen.
+2. Beim Gastgeber mit der Leertaste starten. Während des Baus F5 drücken.
+   Beim Gast trennt F8 die Verbindung kurz. Die Uhr läuft beim Gastgeber
+   weiter. Nach der Rückkehr sollen beide Fenster denselben Baufortschritt,
+   Vorrat und Weg zeigen. Getrennte Eingaben werden nicht nachgesendet.
+3. Nach Mauerschluss geht Türkis am Turm vorbei, Gold weiter durch die
+   Lücke. F9 beim Gastgeber lädt für beide den unfertigen Bau. Der kurze
+   Weg ist wieder offen, bis die Mauer erneut fertig ist. Es fallen keine
+   weiteren Kosten an. R beim Gastgeber beginnt eine neue Partie.
+
+F5 ersetzt den lokalen Koop-Spielstand `last-gap-coop.json` im
+Unity-Speicherverzeichnis. F9 verwirft den Fortschritt seit dem Speichern.
+Für die automatische Wiederholung ohne Spielereingaben und mit separatem
+Testspielstand beide Fenster erst schließen, dann ausführen
+
+```sh
+bash Tools/coop.sh "$PWD/Unity/Builds/Grimbel.app" --check
+```
+
+Beide Prozesse müssen mit „CoopCheck passed“ enden. Im ausgegebenen
+Verzeichnis stehen host.log und guest.log, Bilder und SHA-256-Vergleiche
+von Simulation, Auftragsansicht und vollständigen Wegen beider Gegnertypen.
+Die Prüfdateien synchronisieren nur die Prüfpunkte. Die Spielstände laufen
+über die lokale TCP-Verbindung.
+
 ### Separates Kartenwerkzeug
 
 F2 verlässt die Mission und verwirft den Lauf. Erneut F2 startet eine
