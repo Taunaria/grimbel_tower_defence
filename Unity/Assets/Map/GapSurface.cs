@@ -61,7 +61,7 @@ namespace Grimbel.Map
         }
 
         // Combine the small decorative meshes in one draw. No colliders or gameplay.
-        public Mesh Landscape(bool mission, bool dynamicGround=false)
+        public Mesh Landscape(bool mission, bool dynamicGround=false, bool flooded=false)
         {
             var vertices = new List<Vector3>();
             var colors = new List<Color>();
@@ -92,6 +92,15 @@ namespace Grimbel.Map
             for (int i = 0; i < Count; i++)
             {
                 int x = i % Width, z = i / Width;
+                if (flooded && i == Gap)
+                {
+                    Vector3 a = new(x, 1.49f, z), b = a + Vector3.forward;
+                    Vector3 c = b + Vector3.right, d = a + Vector3.right;
+                    Color crossing = new(.04f, .52f, .64f, .05f);
+                    Face(a,b,c,crossing);
+                    Face(a,c,d,crossing);
+                    continue;
+                }
                 if (Pond(i))
                 {
                     Vector3 a = new(x-.16f, 1.04f, z-.16f), b = a + Vector3.forward * 1.32f;

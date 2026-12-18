@@ -47,6 +47,21 @@ namespace Grimbel.Simulation
         {
             var game = CreateLastGap(LastGapMission.Version, seed, stock);
             game.Mission = new LastGapMission(game.Construction, rules ?? new MissionRules());
+            game.Mission.UpdateWeather(0);
+            return game;
+        }
+
+        public static GameSimulation CreateWeatherTrial(int thawStep = 51)
+        {
+            if (thawStep <= MissionRules.FrostStep) throw new ArgumentOutOfRangeException(nameof(thawStep));
+            var game = CreateMission(764, new Materials(6, 2), new MissionRules
+                { BuildSeconds = 1, AttackerHealth = 100, ThawStep = thawStep });
+            // A second excavation on the far bank keeps both goblins travelling at frost.
+            game.Schedule(new PlanCommand
+            {
+                Step = 23, Author = CoopOrders.Host, Settlement = "Dorf",
+                Work = WorkCommand.Build(1, WorkKind.Trench, LastGap.Cell(5, 7))
+            });
             return game;
         }
 
@@ -63,7 +78,8 @@ namespace Grimbel.Simulation
         public GameSimulation RestartMission()
         {
             if (Mission == null || Construction.Earth != null) throw new InvalidOperationException("No mission to restart.");
-            return CreateMission(Seed, Construction.Initial, Mission.Rules);
+            return Mission.Rules.ThawStep == 0 ? CreateMission(Seed, Construction.Initial, Mission.Rules)
+                : CreateWeatherTrial(Mission.Rules.ThawStep);
         }
 
         public static GameSimulation CreateLastGap(string ruleVersion, uint seed, Materials stock) =>
@@ -136,6 +152,7 @@ namespace Grimbel.Simulation
                 Construction?.Apply(command.Work);
                 (changes ??= new List<PlanCommand>()).Add(command);
             }
+            Mission?.UpdateWeather(Step);
             var completed = Construction?.Tick() ?? Array.Empty<int>();
             return new StepCompleted(Step, randomState,
                 changes == null ? Array.Empty<PlanCommand>() : changes.AsReadOnly(), completed,

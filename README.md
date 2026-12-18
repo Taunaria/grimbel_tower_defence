@@ -266,6 +266,45 @@ von Simulation, Auftragsansicht und vollständigen Wegen beider Gegnertypen.
 Die Prüfdateien synchronisieren nur die Prüfpunkte. Die Spielstände laufen
 über die lokale TCP-Verbindung.
 
+### Wettertest im lokalen Koop
+
+Für den begrenzten Versuch auf „Die letzte Lücke“ beide anderen Koop-Fenster
+schließen. Das fertige Grabenfeld in der Mauerlücke ist mit Wasser gefüllt.
+Die beiden Arbeiter haben ab Schritt 23 denselben Auftrag am Westufer.
+Die Einheit der ersten Welle hat für diesen Versuch erhöhte Lebenspunkte.
+Bauaufträge und Wetterfolge sind fest vorgegeben.
+
+```sh
+bash Tools/coop.sh "$PWD/Unity/Builds/Grimbel.app" --weather
+```
+
+Beim Gastgeber nach der Verbindung mit der Leertaste von Halt zu Halt
+gehen. Vor jedem Weiterschalten denselben Schritt in beiden Fenstern
+abwarten. Gold zeigt den gemeinsamen Weg der Arbeitsgoblins, Türkis den
+des Angreifers.
+
+1. Schritt 25 zeigt den Umweg. Bei 26 öffnet Frost die Abkürzung für beide.
+2. Bei 50 stehen die Arbeiter auf dem Eis. F5 ersetzt nur den Wetterspielstand
+   `last-gap-weather-51.json`. Mit der Leertaste zu 51 gehen. Der Angreifer
+   nimmt wieder den Umweg. **Testannahme** für das einzelne Feld ist, dass
+   Einheiten auf dem Eis ihren Weg ans Ufer fortsetzen dürfen. Wer den
+   Einstieg erst begonnen hat, muss vom letzten bestätigten Feld umplanen.
+3. Mit F9 zurück zu Schritt 50 laden und wieder bis 85 weitergehen. In beiden
+   Fenstern müssen dieselben Wege erscheinen und der Auftrag muss Fortschritt
+   zeigen. R startet den Versuch neu.
+
+Für den automatisierten Vergleich mit und ohne Laden nacheinander ausführen
+
+```sh
+bash Tools/coop.sh "$PWD/Unity/Builds/Grimbel.app" --check-weather
+bash Tools/coop.sh "$PWD/Unity/Builds/Grimbel.app" --check-weather-enemy
+```
+
+Der zweite Lauf verschiebt das Tauen auf Schritt 61, wenn der Angreifer
+auf dem Eis steht. Beide Läufe vergleichen acht Haltepunkte je Durchgang.
+Der zweite Durchgang lädt vor Frost und vor dem Tauen. Bilder, Spielstand,
+Prüfsummen und Protokolle liegen im jeweils ausgegebenen Testverzeichnis.
+
 ### Separates Kartenwerkzeug
 
 F2 verlässt die Mission und verwirft den Lauf. Erneut F2 startet eine

@@ -5,6 +5,8 @@ using System.Linq;
 
 namespace Grimbel.Simulation
 {
+    public enum Crossing { Dry, Water, Ice, Thawed }
+
     // One settlement on LastGap. All mutations run on GameSimulation's fixed step.
     public sealed class Construction
     {
@@ -30,14 +32,41 @@ namespace Grimbel.Simulation
         public bool TowerUpgraded => sections.Any(s => s.Order.Kind == WorkKind.TowerUpgrade &&
             s.State == WorkState.Done && !sections.Any(t => t.Order.OrderId == s.Order.OrderId &&
                 t.State != WorkState.Done));
-        internal bool Closed(int cell) => (uint)cell >= LastGap.Count || blocked[cell] || IsWall(cell) || LastGap.Pond(cell);
+        public Crossing CrossingState { get; private set; }
+
+        internal void SetCrossing(Crossing phase)
+        {
+            if (CrossingState == Crossing.Dry && !map.IsTrench(LastGap.Gap))
+            {
+                if (!map.Plan(LastGap.Gap, Earthwork.Trench) || !map.Complete(LastGap.Gap))
+                    throw new InvalidOperationException("Cannot prepare the crossing.");
+            }
+            CrossingState = phase;
+            routes.Clear();
+        }
+
+        // Test assumption: only confirmed occupants may finish leaving the single ice cell.
+        // The reverse search still reaches it from dry land, but never routes through water.
+        private bool Submerged(int cell) => cell == LastGap.Gap &&
+            CrossingState is Crossing.Water or Crossing.Thawed;
+
+        internal bool Closed(int cell) => (uint)cell >= LastGap.Count || Submerged(cell) || blocked[cell] || IsWall(cell) || LastGap.Pond(cell);
         // The isolated terrain board owns its surface and publishes only confirmed heights.
         private readonly Func<int, int, int> terrainCost;
-        private int Cost(int from, int to) => terrainCost?.Invoke(from, to) ?? map.TravelCost(from, to);
+        private int Cost(int from, int to) => terrainCost?.Invoke(from, to) ?? map.TravelCost(from, to, false, CrossingState != Crossing.Dry);
         public int TravelCost(int from, int to) => Closed(from) || Closed(to) ? -1 : Cost(from, to);
         // A goblin on a newly closed cell may leave it, but no one can enter it.
-        internal int ExitCost(int from, int to) => Closed(to) ? -1 : Cost(from, to);
-        internal int ClimbCost(int from, int to) => map.TravelCost(from, to, true);
+        public int ExitCost(int from, int to) => Closed(to) ? -1 : Cost(from, to);
+        internal int ClimbCost(int from, int to) => Submerged(to) ? -1 :
+            map.TravelCost(from, to, true, CrossingState != Crossing.Dry);
+
+        public int NextWorkCell(int worker, int cell)
+        {
+            int index = workers[worker].Section;
+            if (index < 0 || (uint)cell >= LastGap.Count) return -1;
+            var route = Routes(index);
+            return route.Distance(cell) is 0 or int.MaxValue ? -1 : route.Next(cell);
+        }
 
         internal Construction(Materials stock, Func<int, int, int> terrainCost = null)
         {

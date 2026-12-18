@@ -20,6 +20,7 @@ namespace Grimbel.Map
         }
 
         public readonly bool Host;
+        public readonly int ThawStep;
         private readonly CoopLink link;
         private readonly string savePath;
         private readonly bool previousBackground;
@@ -39,11 +40,14 @@ namespace Grimbel.Map
             // Keep the automated run away from a player's own save.
             string path = args.Contains("-checkCoop") ? Path.GetDirectoryName(Application.consoleLogPath)
                 : Application.persistentDataPath;
-            return new CoopSession(host, Path.Combine(path, "last-gap-coop.json"));
+            int thaw = args.Contains("-weather") ? (args.Contains("-lateThaw") ? 61 : 51) : 0;
+            return new CoopSession(host, Path.Combine(path, thaw == 0 ? "last-gap-coop.json" :
+                $"last-gap-weather-{thaw}.json"), thaw);
         }
 
-        private CoopSession(bool host, string path)
+        private CoopSession(bool host, string path, int thaw)
         {
+            ThawStep = thaw;
             Host = host;
             savePath = path;
             link = new CoopLink(host);
@@ -140,7 +144,8 @@ namespace Grimbel.Map
         private void Restore(string json, Action<State, GameSimulation> replace)
         {
             var state = JsonUtility.FromJson<State>(json);
-            if (state?.Snapshot?.Mission == null || string.IsNullOrEmpty(state.Epoch))
+            if (state?.Snapshot?.Mission?.Rules == null || state.Snapshot.Mission.Rules.ThawStep != ThawStep ||
+                string.IsNullOrEmpty(state.Epoch))
                 throw new InvalidDataException("Kein Koop-Spielstand");
             var game = GameSimulation.Restore(state.Snapshot, LastGapMission.Version);
             if (Host)

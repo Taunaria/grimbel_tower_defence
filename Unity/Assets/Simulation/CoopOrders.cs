@@ -23,7 +23,7 @@ namespace Grimbel.Simulation
         // Include all previously committed inputs for the next step without moving a worker.
         public static ConstructionSnapshot Project(SimulationSnapshot state)
         {
-            if (state.Pending.Length == 0) return state.Construction;
+            if (state.Pending.Length == 0 || state.Mission?.Rules?.ThawStep is > 0) return state.Construction;
             var board = Construction.Restore(state.Construction);
             foreach (var command in state.Pending) board.Apply(command.Work);
             return board.Capture();
@@ -35,7 +35,7 @@ namespace Grimbel.Simulation
 
         public static OrderResult Submit(GameSimulation game, string epoch, string author, CoopRequest request)
         {
-            if (request == null || game.Mission.Finished || (author != Host && author != Guest))
+            if (request == null || game.Mission.Rules.ThawStep != 0 || game.Mission.Finished || (author != Host && author != Guest))
                 return OrderResult.Invalid;
             if (request.Epoch != epoch) return OrderResult.Stale;
             var state = game.Capture();

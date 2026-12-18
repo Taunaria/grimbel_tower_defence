@@ -5,6 +5,7 @@ Shader "Grimbel/Highland"
         _Cells ("Cells", 2D) = "black" {}
         _Grid ("Grid", Float) = 0
         _Scenery ("Scenery", Float) = 0
+        _Frozen ("Frozen crossing", Float) = 0
         _Pilot ("Pilot lighting", Float) = 0
     }
     SubShader
@@ -22,7 +23,7 @@ Shader "Grimbel/Highland"
             TEXTURE2D(_Cells);
             SAMPLER(sampler_Cells);
             float4 _Cells_TexelSize;
-            float _Grid, _Scenery, _Pilot;
+            float _Grid, _Scenery, _Pilot, _Frozen;
             float2 _Hover;
 
             struct Varyings
@@ -49,24 +50,11 @@ Shader "Grimbel/Highland"
                 return frac((p.x+p.y)*p.x);
             }
 
-            half4 surfaceColor(Varyings i)
+            float3 groundColor(Varyings i, float light, float grain)
             {
                 float2 p = i.world.xz;
                 float y = i.world.y;
                 float3 normal = normalize(i.normal);
-                float light = .62 + .55 * saturate(dot(normal,normalize(float3(-.5,.9,.28))));
-                float grain = noise(floor(p*22));
-                if (_Scenery > .5)
-                {
-                    if (i.tint.a < .1)
-                    {
-                        float wave = sin(30*p.y + .7*sin(4*p.x) + sin(p.x*7+p.y));
-                        return half4(lerp(float3(.018,.28,.34),float3(.26,.86,.75),
-                            .21+.12*wave+.48*step(.97,wave)*step(.1,sin(p.x*6+p.y*4))),1);
-                    }
-                    return half4(i.tint.rgb * light,1);
-                }
-
                 float2 cell = floor(p);
                 float2 local = frac(p) - .5;
                 float4 data = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5)*_Cells_TexelSize.xy);
@@ -112,11 +100,29 @@ Shader "Grimbel/Highland"
                     color = lerp(color,ink,edge > .44 ? 1 : data.a < .1 ? .23 :
                         .38 + .29*step(.5,frac(5*(p.x+p.y))));
                 }
-                return half4(color,1);
+                return color;
             }
+
+            float3 waterColor(float2 p, float grain, float frozen)
+            {
+                float wave = sin(30*p.y + .7*sin(4*p.x) + sin(p.x*7+p.y));
+                float3 water = lerp(float3(.018,.28,.34),float3(.26,.86,.75),
+                    .21+.12*wave+.48*step(.97,wave)*step(.1,sin(p.x*6+p.y*4)));
+                float seam = abs(frac(p.x*2.7 + p.y*1.6 + .09*sin(p.y*14)) - .5);
+                float3 ice = lerp(float3(.41,.78,1),float3(.97,1,1),
+                    .3*grain + .7*(1-smoothstep(.01,.08,seam)));
+                return lerp(water, ice, frozen);
+            }
+
             half4 frag(Varyings i) : SV_Target
             {
-                half4 color = surfaceColor(i);
+                float light = .62 + .55 * saturate(dot(normalize(i.normal),normalize(float3(-.5,.9,.28))));
+                float grain = noise(floor(i.world.xz*22));
+                half4 color = half4(i.tint.rgb * light,1);
+                if (_Scenery <= .5)
+                    color.rgb = groundColor(i,light,grain);
+                else if (i.tint.a < .1)
+                    color.rgb = waterColor(i.world.xz,grain,_Frozen * step(.02,i.tint.a));
                 if (_Pilot > .5)
                 {
                     Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));

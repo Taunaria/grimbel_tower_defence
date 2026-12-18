@@ -74,6 +74,8 @@ namespace Grimbel.Map
             Mission.Restart();
         }
 
+        public void ShowCrossing(Crossing phase) => paint.SetFloat("_Frozen", phase == Crossing.Ice ? 1 : 0);
+
         public void Aim(int cell) => Highlight(cell);
 
         public void Open()
@@ -120,7 +122,7 @@ namespace Grimbel.Map
         {
             var field = new GapSurface(map, Pilot == null && Mission == null);
             var mesh = field.Build();
-            var plants = field.Landscape(Mission != null);
+            var plants = field.Landscape(Mission != null, flooded: Mission?.Coop is { ThawStep: > 0 });
             var old = land.sharedMesh;
             var oldPlants = scenery.sharedMesh;
             land.sharedMesh = surface.sharedMesh = mesh;

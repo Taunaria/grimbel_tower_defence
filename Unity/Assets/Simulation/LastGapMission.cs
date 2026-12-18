@@ -13,6 +13,9 @@ namespace Grimbel.Simulation
     public sealed class MissionRules
     {
         public int BuildSeconds = 45;
+        // Zero keeps ordinary missions dry. The trial starts filled and freezes once.
+        public const int FrostStep = 26;
+        public int ThawStep;
         public int RecoverySeconds = 5;
         public int CauldronHealth = 3;
         public int AttackerHealth = 5;
@@ -20,7 +23,7 @@ namespace Grimbel.Simulation
         public int ShotDamage = 1;
         public int UpgradedDamage = 3;
 
-        internal bool Valid => BuildSeconds > 0 && RecoverySeconds > 0 && CauldronHealth > 0 &&
+        internal bool Valid => (ThawStep == 0 || ThawStep > FrostStep) && BuildSeconds > 0 && RecoverySeconds > 0 && CauldronHealth > 0 &&
             AttackerHealth > 0 && ShotInterval > 0 && ShotDamage > 0 && UpgradedDamage > ShotDamage;
         internal MissionRules Copy() => (MissionRules)MemberwiseClone();
     }
@@ -110,6 +113,16 @@ namespace Grimbel.Simulation
             if ((uint)cell >= Count) throw new ArgumentOutOfRangeException(nameof(cell));
             var tree = Routes(kind);
             return cell == Goal || tree.Distance(cell) == int.MaxValue ? -1 : tree.Next(cell);
+        }
+
+        internal void UpdateWeather(long step)
+        {
+            if (rules.ThawStep == 0) return;
+            var phase = step < MissionRules.FrostStep ? Crossing.Water :
+                step < rules.ThawStep ? Crossing.Ice : Crossing.Thawed;
+            if (board.CrossingState == phase) return;
+            board.SetCrossing(phase);
+            walking = climbing = null;
         }
 
         internal MissionStep Tick(long step, List<PlanCommand> changes, bool completed)
@@ -232,6 +245,9 @@ namespace Grimbel.Simulation
                 Cauldron = saved.Cauldron, cooldown = saved.Cooldown,
                 attackers = (Attacker[])saved.Attackers.Clone()
             };
+            if (saved.Rules.ThawStep != 0 && (!board.IsTrench(Gap) || board.IsWall(Gap)))
+                throw new InvalidDataException("Weather trial requires an open trench.");
+            mission.UpdateWeather(step);
             PlanCommand previous = default;
             foreach (var command in saved.Commands)
             {

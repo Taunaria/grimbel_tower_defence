@@ -101,11 +101,13 @@ namespace Grimbel.Map
 
         public void Pose(ConstructionSnapshot board, GameSimulation game, LastGap map, int shot)
         {
+            bool flooded = game.Construction.CrossingState != Crossing.Dry;
+            Vector3 Surface(int cell) => Point(cell, flooded && cell == Gap ? null : map);
             float cycle=game.Step*.125f;
             for (int i=0;i<workers.Length;i++)
             {
                 var w=board.Workers[i];
-                var pos=Point(w.Cell,map);
+                var pos=Surface(w.Cell);
                 var facing=Vector3.back;
                 var action=Motion.Idle;
                 if (w.Section>=0)
@@ -114,8 +116,8 @@ namespace Grimbel.Map
                     facing=Point(job.Order.Cell,map)-pos;
                     if (w.NextCell>=0)
                     {
-                        facing=Point(w.NextCell,map)-pos;
-                        int cost=game.Construction.TravelCost(w.Cell,w.NextCell);
+                        facing=Surface(w.NextCell)-pos;
+                        int cost=game.Construction.ExitCost(w.Cell,w.NextCell);
                         pos+=facing*Mathf.Clamp01(1-w.TravelLeft/(float)Math.Max(1,cost));
                         action=Motion.Walk;
                     }
@@ -135,16 +137,18 @@ namespace Grimbel.Map
                 enemies[i].gameObject.SetActive(active);
                 if (!active) continue;
                 var a=units[i];
-                var pos=Point(a.Cell,map);
+                var pos=Surface(a.Cell);
                 bool climb=i==1 && game.Construction.IsWall(a.Cell);
                 if (climb) pos.y+=1.3f;
                 var facing=Vector3.right;
                 if (a.NextCell>=0)
                 {
-                    var target=Point(a.NextCell,map);
+                    var target=Surface(a.NextCell);
                     if (i==1 && game.Construction.IsWall(a.NextCell)) { climb=true; target.y+=1.3f; }
                     facing=target-pos;
-                    pos+=facing*Mathf.Clamp01(a.TravelSpent/(float)Math.Max(1,map.TravelCost(a.Cell,a.NextCell)));
+                    int cost = flooded && i==0 ? game.Construction.ExitCost(a.Cell,a.NextCell)
+                        : map.TravelCost(a.Cell,a.NextCell);
+                    pos+=facing*Mathf.Clamp01(a.TravelSpent/(float)Math.Max(1,cost));
                 }
                 var motion=shot==i ? Motion.Hurt : climb ? Motion.Climb : Motion.Walk;
                 Act(enemies[i],pos+Vector3.forward*(i==0 ? -.23f : .23f),facing,motion,cycle);

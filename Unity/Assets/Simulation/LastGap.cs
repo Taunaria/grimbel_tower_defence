@@ -64,13 +64,15 @@ namespace Grimbel.Simulation
         // Orthogonal surface graph. A finished ditch is slower, but still crossable.
         public int TravelCost(int from, int to) => TravelCost(from, to, false);
 
-        internal int TravelCost(int from, int to, bool climbing)
+        internal int TravelCost(int from, int to, bool climbing, bool filled = false)
         {
             if ((uint)from >= Count || (uint)to >= Count ||
                 Math.Abs(from % Width - to % Width) + Math.Abs(from / Width - to / Width) != 1 ||
                 (!climbing && (Wall(from) || Wall(to))) || Pond(from) || Pond(to)) return -1;
-            int rise = Math.Abs(heights[from] - heights[to]);
-            return rise > 4 && !climbing ? -1 : (Road(to) ? 10 : 24) + rise + (trenches[to] ? 18 : 0);
+            // Water and ice lie at bank height in the one-cell weather trial.
+            int Surface(int cell) => filled && cell == Gap ? heights[cell] + 3 : heights[cell];
+            int rise = Math.Abs(Surface(from) - Surface(to));
+            return rise > 4 && !climbing ? -1 : (Road(to) ? 10 : 24) + rise + (trenches[to] && !(filled && to == Gap) ? 18 : 0);
         }
 
         private int Target(int cell, Earthwork work) => heights[cell] + (work switch

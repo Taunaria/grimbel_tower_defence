@@ -241,6 +241,76 @@ namespace Grimbel.Map
                 "Lücke offen    ·    Umweg am Turm",15,Paper);
         }
 
+        internal static IEnumerable<int> WeatherPath(GameSimulation game, int start, int worker)
+        {
+            int cell = start;
+            for (int n = 0; cell >= 0 && n < Count; n++)
+            {
+                yield return cell;
+                cell = worker < 0 ? game.Mission.NextCell(cell, AttackerKind.Walker) :
+                    game.Construction.NextWorkCell(worker, cell);
+            }
+        }
+
+        public void DrawWeather(GameSimulation game, ConstructionSnapshot board, CoopSession coop,
+            Action next, long last)
+        {
+            images = texts = 0;
+            buttons.Clear();
+            header = 74;
+            float left = width - Side, x = left + 20;
+            var phase = game.Construction.CrossingState;
+            bool ice = phase == Crossing.Ice;
+            string title = ice ? "Frost" : phase == Crossing.Water ? "Wasser" : "Tauwetter";
+            var unit = game.Mission.Capture().Attackers.FirstOrDefault();
+            var job = board.Sections.FirstOrDefault();
+            var worker = board.Workers[0];
+            Box(0,0,left,header,Ink);
+            Box(left,0,Side,height,Ink);
+            Box(0,height-52,left,52,Ink);
+            Label(24,18,320,"Die letzte Lücke",25,Paper,true);
+            Label(295,22,240,"KOOP   /   WETTERTEST",16,Soft,true);
+            Label(left-275,22,255,coop.Role + (coop.Connected ? "   ·   verbunden" : "   ·   wartet"),
+                16,coop.Connected ? Mint : Coral,true);
+            Label(x,21,260,"SCHRITT   " + game.Step,15,Soft,true);
+            Label(x,57,270,title,30,Paper,true);
+            Label(x,109,270,ice ? "Eis begehbar" : "Graben gesperrt",19,ice ? Mint : Coral,true);
+            Box(x,156,272,2,Slate);
+            Label(x,180,270,"WETTERFOLGE",14,Soft,true);
+            Label(x,214,270,$"{MissionRules.FrostStep}    Frost",18,ice ? Mint : Paper,true);
+            Label(x,248,270,$"{coop.ThawStep}    Tauwetter",18,phase==Crossing.Thawed ? Coral : Paper,true);
+            Box(x,297,272,2,Slate);
+            Label(x,320,270,"ARBEITSAUFTRAG",14,Soft,true);
+            Label(x,352,270,"Graben am Westufer",19,Gold,true);
+            Label(x,388,270,job == null ? "Start in Schritt 23" :
+                $"{State(job.State)}   ·   {job.Progress} / {job.Order.WorkSteps}",16,Paper);
+            Box(x,437,272,2,Slate);
+            Label(x,462,270,"TESTANNAHME",14,Soft,true);
+            Label(x,497,270,"Wer beim Tauen auf dem Eis",16,Paper);
+            Label(x,523,270,"steht, geht noch ans Ufer.",16,Paper);
+            Label(x,549,270,"Neue Einstiege sind gesperrt.",16,Paper);
+            Label(x,height-121,270,coop.Error ?? coop.Current.Event ?? "",15,coop.Error==null ? Mint : Coral,true);
+            if (coop.Host)
+                Button(x,height-78,272,48,game.Step==last ? "Neustart    R" : "Weiter    Leertaste",next,true);
+            else Label(x,height-64,270,"Weiter beim Gastgeber",16,Soft,true);
+            Label(24,height-39,190,"Arbeitsgoblins",16,Gold,true);
+            Label(230,height-39,180,"Angreifer",16,Mint,true);
+            Label(480,height-39,395,coop.Host ? "F5   Speichern      F9   Laden      R   Neustart" :
+                "F8   Neu verbinden",15,Paper);
+            void Trace(int start, int index, Color color, float offset)
+            {
+                foreach (int cell in WeatherPath(game, start, index))
+                {
+                    var p = Project(MissionModels.Point(cell) + Vector3.forward*offset);
+                    Box(p.x-4,p.y-4,8,8,Ink).rectTransform.localRotation=Quaternion.Euler(0,0,45);
+                    Box(p.x-3,p.y-3,6,6,color).rectTransform.localRotation=Quaternion.Euler(0,0,45);
+                }
+            }
+            if (worker.Section >= 0) Trace(worker.Cell, 0, Gold, .29f);
+            Trace(unit.Active ? unit.Cell : Entrance, -1, Mint, -.29f);
+            Trim();
+        }
+
         private Vector2 Project(Vector3 point)
         {
             var p=camera.WorldToScreenPoint(point);

@@ -87,6 +87,11 @@ namespace Grimbel.Map
             Debug.Log($"CoopCheck {role} {name} step={game.Step} owner={owner} host={state.HostResult} guest={state.GuestResult} " +
                 $"free={free.Stone}/{free.Wood} reserved={job.Reserved.Stone}/{job.Reserved.Wood} " +
                 $"used={job.Used.Stone}/{job.Used.Wood} wall={job.Progress}/600 fork={walker}/{climber} sha256={digest}");
+            yield return Evidence(name, digest);
+        }
+
+        private IEnumerator Evidence(string name, string digest)
+        {
             var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, image.width, image.height), 0, 0);
             File.WriteAllBytes(Path.Combine(folder, role + "-" + name + ".jpg"), image.EncodeToJPG(90));
@@ -97,6 +102,77 @@ namespace Grimbel.Map
             File.Move(mine + ".tmp", mine);
             yield return Until(() => File.Exists(theirs), name);
             Require(File.ReadAllText(theirs) == digest, "different states " + name);
+        }
+
+        private IEnumerator WeatherCheck()
+        {
+            var reference = new System.Collections.Generic.Dictionary<long,string>();
+            int thaw = session.ThawStep;
+            foreach (string run in new[] { "direct", "reload" })
+            {
+                if (run == "reload")
+                {
+                    if (session.Host) view.Restart();
+                    yield return Until(() => view.Game.Step == 0, "weather restart");
+                    yield return rendered;
+                    yield return Evidence("restart", Fingerprint());
+                }
+                foreach (long step in view.WeatherSteps)
+                {
+                    if (session.Host) view.NextWeatherStep();
+                    yield return Until(() => view.Game.Step == step, "weather step " + step);
+                    if (run == "reload" && (step == MissionRules.FrostStep-1 || step == thaw-1))
+                    {
+                        string epoch = session.Current.Epoch;
+                        string before = Fingerprint();
+                        yield return rendered;
+                        yield return Evidence("before-load-" + step, before);
+                        if (session.Host)
+                        {
+                            view.SaveOrLoad(false);
+                            Require(session.Error == null, "save weather");
+                            view.NextWeatherStep();
+                            view.SaveOrLoad(true);
+                            Require(session.Error == null, "load weather");
+                        }
+                        yield return Until(() => session.Current.Epoch != epoch, "new weather epoch");
+                        Require(view.Game.Step == step && before == Fingerprint(), "weather save mismatch");
+                    }
+                    view.Frame();
+                    yield return rendered;
+                    var game = view.Game;
+                    var job = view.Board.Sections.Single();
+                    var unit = game.Mission.Capture().Attackers.Single();
+                    var workers = view.Board.Workers;
+                    var phase = game.Construction.CrossingState;
+                    bool ice = step >= MissionRules.FrostStep && step < thaw;
+                    Require((phase == Crossing.Ice) == ice && unit.Active && workers.Length == 2 &&
+                        job.Order.OrderId == 1 && job.State != WorkState.Cancelled &&
+                        view.Board.Free.Equals(new Materials(6,2)), "lost state " + step);
+                    var attack = MissionHud.WeatherPath(game, unit.Cell, -1).ToArray();
+                    var work = MissionHud.WeatherPath(game, workers[0].Cell, 0).ToArray();
+                    Require(attack.Last() == Goal && work.Length < Count, "invalid weather path");
+                    if (step <= 27)
+                        Require(work.Contains(Gap) == ice && attack.Contains(Gap) == ice, "frost routes");
+                    if (step == thaw-1)
+                        Require(thaw == 51 ? workers.All(w => w.Cell == Gap) : unit.Cell == Gap, "empty ice");
+                    if (step >= thaw)
+                        Require(work.Skip(1).All(c => c != Gap) && attack.Skip(1).All(c => c != Gap), "new entry");
+                    if (step >= thaw+5)
+                        Require(work[0] != Gap && unit.Cell != Gap, "stranded");
+                    if (step == 85) Require(job.Progress > 0, "work not resumed");
+                    string paths = string.Join(",",work) + "|" + string.Join(",",attack);
+                    using var sha = SHA256.Create();
+                    string digest = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(
+                        Fingerprint() + "|" + phase + "|" + paths))).Replace("-", "");
+                    if (run == "direct") reference.Add(step,digest);
+                    else Require(reference[step] == digest, "weather replay " + step);
+                    Debug.Log($"Weather {role} {run} step={step} phase={phase} job={job.Order.OrderId} " +
+                        $"progress={job.Progress} workers={workers[0].Cell},{workers[1].Cell} enemy={unit.Cell} " +
+                        $"paths={paths} sha256={digest}");
+                    yield return Evidence(run + "-" + step, digest);
+                }
+            }
         }
 
         private IEnumerator Start()
@@ -112,6 +188,13 @@ namespace Grimbel.Map
             Debug.Log($"CoopCheck {role} v{Application.version} build={Application.buildGUID} seed={view.Game.Seed} " +
                 $"map={view.Game.MapId} rules={view.Game.RuleVersion}");
             yield return Until(() => session.Connected, "connect");
+            if (session.ThawStep > 0)
+            {
+                yield return WeatherCheck();
+                Debug.Log($"CoopCheck passed {role} weather thaw={session.ThawStep} {Application.buildGUID}");
+                Application.Quit(0);
+                yield break;
+            }
             view.Place(WorkKind.Wall, Gap);
             yield return Until(() => !string.IsNullOrEmpty(session.Current.HostResult) &&
                 !string.IsNullOrEmpty(session.Current.GuestResult), "collision");

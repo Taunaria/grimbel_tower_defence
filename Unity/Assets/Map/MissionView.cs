@@ -45,7 +45,8 @@ namespace Grimbel.Map
         public void Restart()
         {
             if (Coop is { Host: false } && Game != null) return;
-            Game = Game == null ? GameSimulation.CreateMission(758, new Materials(6,2)) : Game.RestartMission();
+            Game = Coop is { ThawStep: > 0 } ? GameSimulation.CreateWeatherTrial(Coop.ThawStep) :
+                Game == null ? GameSimulation.CreateMission(758, new Materials(6,2)) : Game.RestartMission();
             Coop?.Reset(Game);
             epoch = Coop?.Current.Epoch;
             sequence = nextId = selected = pendingSelection = walkingSteps = 0;
@@ -228,6 +229,21 @@ namespace Grimbel.Map
 
         public bool HandleHud(Vector3 mouse, bool pressed) => hud.Input(mouse,pressed);
 
+        // Both views stay on a confirmed checkpoint until the host requests the next one.
+        internal long[] WeatherSteps => new long[] { 25, 26, 27, Coop.ThawStep-1, Coop.ThawStep,
+            Coop.ThawStep+1, Coop.ThawStep+5, 85 };
+
+        internal void NextWeatherStep()
+        {
+            if (!Coop.Host || !Coop.Connected) return;
+            long target = WeatherSteps.FirstOrDefault(s => s > Game.Step);
+            if (target == 0) { Restart(); return; }
+            Begin();
+            Advance(TimeSpan.FromTicks((target - Game.Step) * SimulationTime.StepDuration.Ticks));
+            Game.Paused = true;
+            Coop.Publish(Game, walkingSteps, Models.ShotTarget);
+        }
+
         public void Update()
         {
             if (Coop != null)
@@ -240,6 +256,13 @@ namespace Grimbel.Map
                 if (Coop.Host && previous != Coop.Current.Snapshot) ShowOrders();
             }
             if (Input.GetKeyDown(KeyCode.R)) Restart();
+            if (Coop is { ThawStep: > 0 })
+            {
+                if (Input.GetKeyDown(KeyCode.Space)) NextWeatherStep();
+                HandleHud(Input.mousePosition, Input.GetMouseButtonDown(0));
+                Frame();
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.Space)) Begin();
             if (Input.GetKeyDown(KeyCode.G)) ToggleGrid();
             angle += (Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)*Time.deltaTime*65;
@@ -292,6 +315,12 @@ namespace Grimbel.Map
             camera.transform.rotation = Quaternion.Euler(47,angle,0);
             camera.transform.position = new Vector3(Width/2,1.8f,Depth/2) - camera.transform.forward*40
                 + camera.transform.right*(camera.orthographicSize*camera.aspect*side);
+            if (Coop is { ThawStep: > 0 })
+            {
+                land.ShowCrossing(Game.Construction.CrossingState);
+                hud.DrawWeather(Game, Board, Coop, NextWeatherStep, WeatherSteps.Last());
+                return;
+            }
             var jobs = Board.Sections.Where(s=>s.State!=WorkState.Cancelled).GroupBy(s=>s.Order.OrderId).ToArray();
             if (!jobs.Any(j=>j.Key==selected)) selected = jobs.LastOrDefault()?.Key ?? 0;
             hud.Draw(Game,Board,jobs,selected,walkingSteps,tool,grid,notice,
