@@ -8,6 +8,32 @@ namespace Grimbel.Map
         readonly SkinnedMeshRenderer skin;
         readonly MaterialPropertyBlock expression=new();
         bool expressed;
+        internal const int TapTicks=20;
+        const int ContactTick=9;
+        internal bool Hammering => action==GrimbelActor.Action.Hammer;
+        Vector3 tapGrip;
+        Quaternion tapRotation;
+
+        // The rear end of the wooden stock and the steel face on the +X side
+        // of the hammer are in kit coordinates (Tools/GrimbelSet/models.py).
+        internal bool CanTap(Transform bow,long step)
+        {
+            var wood=bow.TransformPoint(0,.46f,-.78f);
+            var front=bow.forward;
+            if (Vector3.Dot(end*Vector3.left,front)<.94f || (wood-to).sqrMagnitude>2) return false;
+
+            // Check the arm at contact, after the normal end-of-work lift.
+            // Sampling a visual pose advances neither the clock nor any effects.
+            Render(step+ContactTick-1,1);
+            var tool=Actor.hammer.transform;
+            tapRotation=Quaternion.LookRotation(Vector3.Cross(front,bow.up),bow.up);
+            tapGrip=wood-tapRotation*Vector3.Scale(tool.lossyScale,new Vector3(.1525f,.36f,0));
+            var reach=tapGrip-arm.position;
+            float limit=Vector3.Distance(arm.position,hand.parent.position)+
+                Vector3.Distance(hand.parent.position,hand.position);
+            return Vector3.Dot(reach,front)>.12f && reach.magnitude<limit-.025f &&
+                Mathf.Abs(Vector3.Dot(reach,model.forward))<.12f;
+        }
 
         void ClearExpression()
         {
@@ -28,6 +54,25 @@ namespace Grimbel.Map
             var up=Vector3.up;
             float Ease(float a,float b) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
             float Pulse(float a,float b,float c,float d) => Ease(a,b)*(1-Ease(c,d));
+            if (gesture==Gesture.Tap)
+            {
+                // Inspect, draw back, touch once, recoil and give a deliberate nod.
+                // The worker wears a continuous hood, without a separate helmet.
+                float look=Pulse(0,.16f,.32f,.46f), nod=Pulse(.60f,.70f,.73f,.88f);
+                head.Rotate(up,28*look,Space.World);
+                head.Rotate(across,15*look+39*nod-10*Pulse(.50f,.57f,.60f,.68f),Space.World);
+                spine.Rotate(across,10*look+13*nod,Space.World);
+                float hold=Pulse(0,.24f,.68f,.95f);
+                const float touch=(float)ContactTick/TapTicks;
+                float back=1-Ease(.34f,touch)+.72f*Ease(touch,.55f);
+                Actor.hammer.SetActive(true);
+                var tool=Actor.hammer.transform;
+                var restHand=hand.rotation;
+                Reach(hand,tapGrip+(.09f*up-.08f*front)*back,across-up,hold);
+                var target=Quaternion.AngleAxis(-32*back,across)*tapRotation;
+                hand.rotation=Quaternion.Slerp(restHand,target*Quaternion.Inverse(tool.rotation)*hand.rotation,hold);
+                return;
+            }
             if (gesture==Gesture.Measure)
             {
                 float look=Pulse(0,.27f,.32f,.55f), check=Pulse(.3f,.49f,.62f,.77f);

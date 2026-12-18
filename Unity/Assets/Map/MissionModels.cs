@@ -26,7 +26,7 @@ namespace Grimbel.Map
         int approach=-1;
         ConstructionSnapshot prior;
         float tail;
-        private long lastShot, lastStep = -1;
+        private long lastShot = -100, lastStep = -1;
         private readonly float wallHeight;
         private readonly Renderer oakWest, oakEast;
         private readonly MaterialPropertyBlock breeze = new();
@@ -154,6 +154,7 @@ namespace Grimbel.Map
             villageTime=-1;
             bubble.gameObject.SetActive(false);
             ShotTarget=-1;
+            lastShot=-100;
             lastStep=-1;
             prior=null;
             tail=0;
@@ -196,6 +197,7 @@ namespace Grimbel.Map
             if (!continuous)
             {
                 effects.Reset();
+                lastShot=-100;
                 Gestures.Reset();
                 approach=-1;
                 foreach (var actor in workers) actor.Reset();
@@ -226,7 +228,7 @@ namespace Grimbel.Map
             prior=board;
             bool flooded=live.CrossingState!=Crossing.Dry;
             Vector3 Surface(int cell) => Point(cell, flooded && cell==Gap ? null : map);
-            MissionActor wipe=null,doze=null;
+            MissionActor wipe=null,doze=null,tap=null;
             for (int i=0;i<workers.Length;i++)
             {
                 var actor=workers[i];
@@ -258,17 +260,27 @@ namespace Grimbel.Map
                 bool done=actor.Section>=0 && actor.Section<board.Sections.Length &&
                     board.Sections[actor.Section].State==WorkState.Done;
                 if (w.Section>=0 && Gestures.Owner==actor) Gestures.Cancel();
-                if (done && w.Section<0 && actor.Working) wipe??=actor;
+                bool free=done && w.Section<0 && actor.Working;
+                bool hammer=free && actor.Hammering;
+                if (free) wipe??=actor;
                 actor.Assign(w.Section,done,game.Step);
                 if (actor.SleepDue(game.Step)) doze??=actor;
                 actor.Move(pos,facing,action,progress,ice:flooded && (w.Cell==Gap || w.NextCell==Gap));
+                if (hammer && !blocked && tap==null && live.TowerUpgraded && lastStep-lastShot>=4 &&
+                    actor.CanTap(Upgrade.transform,lastStep)) tap=actor;
                 if (continuous) actor.Contact(lastStep,effects);
             }
             // Both workers can finish one section together. Roll only once for the occasion.
             if (!blocked && (wipe!=null || doze!=null) &&
                 !Array.Exists(board.Sections,s=>s.State is WorkState.Waiting or WorkState.Walking or WorkState.Working))
             {
-                if (wipe!=null)
+                // A tap replaces the wipe, so there is still just one draw per finish.
+                if (tap!=null)
+                {
+                    Gestures.Offer(Gesture.Tap,tap,lastStep,MissionActor.TapTicks);
+                    if (Gestures.Owner==tap) tap.SkipLift();
+                }
+                else if (wipe!=null)
                 {
                     Gestures.Offer(Gesture.Wipe,wipe,lastStep,MissionActor.FinishTicks);
                     if (Gestures.Owner==wipe) wipe.SkipLift();

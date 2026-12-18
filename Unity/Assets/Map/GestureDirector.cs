@@ -4,7 +4,7 @@ using Grimbel.Simulation;
 
 namespace Grimbel.Map
 {
-    internal enum Gesture { None, Wipe, Doze, Measure, Shake }
+    internal enum Gesture { None, Wipe, Doze, Measure, Shake, Tap }
 
     // One director per visible board. Each view supplies its own clock and actors. Nothing queues.
     internal sealed class GestureDirector<TActor> where TActor : class
