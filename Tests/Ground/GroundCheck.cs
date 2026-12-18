@@ -10,7 +10,7 @@ using UnityEngine;
 using static Grimbel.Simulation.LastGap;
 using Clock=System.Diagnostics.Stopwatch;
 
-public static class GroundCheck
+public static partial class GroundCheck
 {
     static Camera eye;
     static GapView land;
@@ -22,7 +22,7 @@ public static class GroundCheck
 
     static void Check(bool ok,string reason)
     {
-        if(!ok) throw new InvalidDataException($"G4 {reason}");
+        if(!ok) throw new InvalidDataException($"Ground check: {reason}");
     }
 
 #if UNITY_EDITOR
@@ -38,14 +38,16 @@ public static class GroundCheck
     {
         var args=Environment.GetCommandLineArgs();
         int i=Array.IndexOf(args,"-ground816");
+        bool waves=args.Contains("-ground817");
+        if(waves) i=Array.IndexOf(args,"-ground817");
         if(i<0) return;
         Application.runInBackground=true;
         Camera.main.GetComponent<GapView>().enabled=false;
-        Test(args[i+1]);
+        Test(args[i+1],waves);
     }
 #endif
 
-    static async void Test(string root)
+    static async void Test(string root,bool waves=false)
     {
         int exit=1;
         try
@@ -61,13 +63,21 @@ public static class GroundCheck
             foreach(var skin in UnityEngine.Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Include,FindObjectsSortMode.None))
                 skin.forceMatrixRecalculationPerRender=true;
             await Settle("start");
-            await Trench();
-            await Repairs();
-            await Variants();
-            await LocalTiming();
-            land.StartMission();
-            Check(land.Mission.Game.RuleVersion==LastGapMission.Version,"comparison");
-            Debug.Log("G4 PASS "+Application.platform);
+            if(waves)
+            {
+                await Waves();
+                Debug.Log($"G5 PASS {Application.platform} {Application.buildGUID}");
+            }
+            else
+            {
+                await Trench();
+                await Repairs();
+                await Variants();
+                await LocalTiming();
+                land.StartMission();
+                Check(land.Mission.Game.RuleVersion==LastGapMission.Version,"comparison");
+                Debug.Log("G4 PASS "+Application.platform);
+            }
             exit=0;
         }
         catch(Exception e) { Debug.LogException(e); }

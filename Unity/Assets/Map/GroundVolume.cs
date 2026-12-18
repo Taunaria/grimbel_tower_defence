@@ -12,7 +12,7 @@ using static Grimbel.Simulation.LastGap;
 
 namespace Grimbel.Map
 {
-    internal enum Brush { Graben, Erdwall, Rampe, Planieren, Glätten, Tausch }
+    internal enum Brush { Graben, Erdwall, Rampe, Planieren, Glätten, Tausch, Bauplatz }
 
     // Full cells, not densities. Keep the original materials even when the height is unchanged.
     internal sealed class GroundVolume : ITerrainProfile<byte>
@@ -115,6 +115,7 @@ namespace Grimbel.Map
                 Brush.Graben=>new TerrainOperation.Trench(new[]{min,(x+length*3,z)},3,3),
                 Brush.Erdwall=>new TerrainOperation.Raise(min,max,2),
                 Brush.Planieren=>new TerrainOperation.Plateau(min,max,32),
+                Brush.Bauplatz=>new TerrainOperation.Plateau(min,max,33),
                 Brush.Rampe=>new TerrainOperation.Ramp(min,max,31,33,false),
                 Brush.Glätten=>new TerrainOperation.Smooth(min,max,1),
                 Brush.Tausch=>new TerrainOperation.ReplaceMaterial(min,max,1),

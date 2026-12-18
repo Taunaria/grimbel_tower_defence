@@ -63,7 +63,9 @@ namespace Grimbel.Map
             Frame();
         }
 
-        public void SaveFile(bool save)
+        public void SaveFile(bool save) => SaveFile(save,savePath);
+
+        internal void SaveFile(bool save,string savePath)
         {
             try
             {
@@ -92,6 +94,13 @@ namespace Grimbel.Map
             Bill=null;
             pendingNotice=false;
             Notice="Startfeld auf der Karte wählen";
+        }
+
+        public void Suggest()
+        {
+            if(Session.Suggestion() is not { } next) return;
+            Choose(next.brush,next.length);
+            Preview(next.cell);
         }
 
         public void Preview(int cell)

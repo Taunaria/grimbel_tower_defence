@@ -69,6 +69,24 @@ namespace Grimbel.Map
             }
         }
 
+        // A suggestion only. Replay, cancellation and free play use the same commands.
+        static readonly (Brush brush,int cell,int length)[] routePlan={
+            (Brush.Graben,Cell(12,7),4), (Brush.Erdwall,Cell(16,7),1),
+            (Brush.Rampe,Cell(12,6),1), (Brush.Bauplatz,Cell(13,6),1)
+        };
+
+        public (Brush brush,int cell,int length)? Suggestion()
+        {
+            if(Order!=0 || Game.Mission.Wave!=0 || history.Count>=routePlan.Length) return null;
+            for(int i=0;i<history.Count;i++)
+            {
+                var input=history[i];
+                if(input.kind!=WorkKind.Terrain || input.action!=WorkAction.Add ||
+                    (input.brush,input.cell,input.length)!=routePlan[i]) return null;
+            }
+            return routePlan[history.Count];
+        }
+
         public string Name(WorkCommand command) => command.Kind switch {
             WorkKind.Terrain=>names[command.OrderId].ToString(),
             WorkKind.Repair=>"Reparatur", WorkKind.Wall=>"Mauer", _=>"Balliste"
@@ -195,6 +213,18 @@ namespace Grimbel.Map
             if(step==null) return false;
             height=Target(cell,step);
             trench=height<=basis.Height(cell)-3;
+            // The protected bypass alone cannot help a walker already inside
+            // the affected stretch. Check each partial commit at its actual tick.
+            if(Game.Mission.Phase==MissionPhase.Attack)
+            {
+                var route=Game.Mission.Forecast(new[]{(cell,height,trench)});
+                foreach(var unit in Game.Mission.Capture().Attackers)
+                    if(unit.Active && unit.Cell!=Goal && route.NextCell(unit.Cell,unit.Kind)<0)
+                    {
+                        Error="Abbruch · Gegner eingeschlossen";
+                        return false;
+                    }
+            }
             var result=Ground.Commit(step);
             if(result.Status!=TerrainStatus.Applied)
             {

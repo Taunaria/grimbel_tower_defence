@@ -85,3 +85,67 @@ am Turm und das eigene Reparaturholz sichtbar sein. Reparieren lassen.
 Nach dem Anmarsch soll der Turm wieder intakt sein und die Balliste behalten.
 Die klassische Mission bleibt über F4 erreichbar. Dort sollen Mauer und
 Balliste getrennt mit 2/3 bzw. 3/3 Kesselpunkten gewinnen.
+
+## G5 · Drei Wege durch zwei Wellen
+
+Die lokale Test-App `Builds/Grimbel.app` in der oben erzeugten Projektkopie
+im Finder öffnen. Die klassische Mission startet pausiert. Jeweils nur
+**Mauer → Lücke schließen** oder **Turmausbau → Balliste bauen** bestätigen
+und mit der Leertaste starten. Nach dem Sieg mit 2/3 bzw. 3/3 Kesselpunkten
+über **Neu starten** eine frische Partie beginnen.
+
+**Gelände** oder F4 öffnet die dritte Variante. Der Wechsel setzt die Partie
+zurück. Auch hier laufen zwei Wellen, die erste beginnt nach 45 Sekunden.
+Ein Takt dauert 0,1 Sekunden. Alle Werte beziehen sich auf Spielzeit.
+Die Angebote zeigen die Arbeitszeit eines einzelnen Goblins ohne Anmarsch.
+
+1. Oben links **Graben zeigen**, dann rechts **Bauen** wählen. Mit der
+   Leertaste starten. Nach Abschluss jedes Auftrags kann man wieder pausieren.
+   Vier Felder ab (12,7) liefern zusammen 108 Erde.
+2. **Erdwall zeigen** und die weißen Punkte mit dem mintfarbenen Fußweg
+   vergleichen. **Bauen** bestätigt den Wall bei (16,7) für 18 Erde.
+   Nach Abschluss nehmen Fußgänger den langen Weg am Turm vorbei.
+   Kletterer können die Steigung überwinden und der goldenen Linie folgen.
+3. **Rampe zeigen** und **Bauen** bei (12,6), anschließend **Bauplatz zeigen**
+   und **Bauen** bei (13,6). Pausen jeweils aufheben. Die Rampe steigt von
+   West nach Ost zur ebenen Fläche an. Der Bauplatz formt den Boden auf
+   eine Viertelmeterstufe über der Ausgangshöhe. Gebäude bleiben an ihre
+   festen Standorte gebunden. Die Vorschläge gelten für diese Reihenfolge.
+   Wer anders baut, kann frei weiterspielen oder mit R neu beginnen.
+4. Beim Turmschaden nach Welle eins pausieren. F5 sichert die Atempause,
+   F9 lädt sie pausiert. **Reparieren** und mit der Leertaste fortsetzen.
+   Der Turm bleibt auch beschädigt schussfähig. Die Reparatur verbraucht
+   ein separates Holz. Nach der Arbeit verschwindet die Schadensmeldung.
+   Bei sofortiger Auftragsfolge ist das Gelände nach 13,2 s fertig.
+   Die Fußstrecke wächst von 19 auf 29 Felder. Nach der Reparatur
+   bleiben 81 Erde, 36 Füllung, 6 Stein und 2 Holz. Erwartet wird ein Sieg
+   nach 67,2 s mit 3/3 Kesselpunkten.
+5. Als Gegenprobe mit R neu beginnen und ohne Auftrag starten. Nach der
+   Niederlage muss der Neustart wieder 3/3 Kesselpunkte, 45 Sekunden,
+   intakten Turm, leere Auftragsliste und den ursprünglichen Boden zeigen.
+
+Für die persönliche Spielprobe nach Bereitstellung des Teststands beurteilen,
+ob die Wege verständlich sind, die Zeit zum Reagieren reicht und der Nutzen
+von Graben und Erdwall gegenüber dem direkten Weg erkennbar ist.
+
+### Automatische Wiederholung im gebauten Player
+
+Nach dem Mac-Build mit den oben gesetzten Variablen ausführen. Die Prüfungen
+verwenden eigene Ausgabeverzeichnisse und überschreiben keinen Spielstand
+aus dem Finder-Start.
+
+```bash
+for run in 1 2 3; do
+    out="$P/run$run"
+    mkdir -p "$out"
+    "$APP" -ground817 "$out" -screen-fullscreen 0 -screen-width 1440 -screen-height 900 -logFile "$out/ground.log"
+    grep 'G5 PASS' "$out/ground.log"
+    "$APP" -checkLastGap -screen-fullscreen 0 -screen-width 1440 -screen-height 900 -logFile "$out/classic.log"
+    grep 'PlaytestCheck passed' "$out/classic.log"
+done
+```
+
+Die Geländeprüfung nutzt die Spielbefehle der Ansicht und feste Takte.
+Sie kontrolliert Kollision und Wegkosten nach jeder Bauetappe und vergleicht
+die Zustände der zweiten Welle mit und ohne Laden. Bilder und Spielstand
+liegen unter `proof/OSXPlayer`, die klassischen Vergleichsbilder unter `LastGap`.

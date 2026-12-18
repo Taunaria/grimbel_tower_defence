@@ -38,10 +38,26 @@ namespace Grimbel.Map
             Box(0,0,width,66,Ink);
             Box(left,0,Side,height,Ink);
             Box(left,0,2,height,Slate);
-            Label(22,16,215,"Die letzte Lücke",23,Paper,true);
-            Label(245,20,110,$"WELLE  {m.Wave}/2",16,Soft,true);
-            Label(370,20,132,$"KESSEL  {m.Cauldron}/3",16,m.Cauldron<=1 ? Coral : Mint,true);
-            Label(510,20,168,live.TowerDamaged ? "TURM BESCHÄDIGT" : "TURM INTAKT",16,live.TowerDamaged ? Coral : Mint,true);
+            Label(22,2,215,"Die letzte Lücke",23,Paper,true);
+            Label(245,5,110,$"WELLE  {m.Wave}/2",16,Soft,true);
+            Label(370,5,132,$"KESSEL  {m.Cauldron}/3",16,m.Cauldron<=1 ? Coral : Mint,true);
+            Label(510,5,168,live.TowerDamaged ? "TURM BESCHÄDIGT" : "TURM INTAKT",16,live.TowerDamaged ? Coral : Mint,true);
+            if(session.Suggestion() is { } next)
+                Button(22,33,236,28,$"Gelände {session.LastId+1}/4   ·   {next.brush} zeigen",view.Suggest);
+            else Label(22,35,236,live.TowerDamaged ? "Jetzt Turm reparieren" :
+                live.RepairWood==0 ? "Turm repariert" : "Gelände   ·   Freies Spiel",15,Paper,true);
+            string Path(LastGapMission route)
+            {
+                int cell=Entrance, steps=0;
+                while(cell!=Goal && cell>=0 && steps<Count)
+                {
+                    cell=route.NextCell(cell,AttackerKind.Walker);
+                    steps++;
+                }
+                return cell!=Goal ? "gesperrt" : $"{steps} Felder";
+            }
+            string change=view.Bill==null ? "" : $"   ·   Vorschau {Path(view.Bill.Route)}";
+            Label(275,35,415,$"Fußweg {Path(m)}{change}",15,Mint,true);
             Button(left-205,16,94,34,"Sichern F5",()=>view.SaveFile(true));
             Button(left-104,16,90,34,"Laden F9",()=>view.SaveFile(false));
             Label(x,12,270,phase+(game.Paused ? "  ·  Pause" : ""),23,Gold,true);
@@ -57,11 +73,12 @@ namespace Grimbel.Map
                 if(live.TowerDamaged)
                     Button(x,226,272,34,"Reparieren   ·   1 Holz   ·   1,6 s",()=>view.Place(WorkKind.Repair),true);
                 else Label(x,229,270,$"Reparaturreserve   {live.RepairWood} Holz",15,Paper);
-                for(int i=0;i<6;i++)
+                for(int i=0;i<7;i++)
                 {
                     Brush brush=(Brush)i;
-                    Button(x+i%2*139,274+i/2*36,132,31,brush.ToString(),()=>view.Choose(brush,view.Length),brush==view.Tool);
+                    Button(x+i%2*139,263+i/2*30,132,27,brush.ToString(),()=>view.Choose(brush,view.Length),brush==view.Tool);
                 }
+                Label(x+139,354,133,"Ebene auf Stufe 33",14,Soft);
                 Button(x,387,34,30,"−",()=>view.Choose(view.Tool,Math.Max(1,view.Length-1)));
                 Label(x+36,391,200,view.Length==1 ? "1 Feld" : $"{view.Length} Felder nach Osten",15,Paper,true,true);
                 Button(x+238,387,34,30,"+",()=>view.Choose(view.Tool,Math.Min(4,view.Length+1)));
