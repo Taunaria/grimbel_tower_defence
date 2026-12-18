@@ -66,7 +66,7 @@ namespace Grimbel.Map
                 return;
             }
             Game = Coop is { ThawStep: > 0 } ? GameSimulation.CreateWeatherTrial(Coop.ThawStep) :
-                Game == null ? GameSimulation.CreateMission(758, new Materials(6,2)) : Game.RestartMission();
+                Game == null ? GameSimulation.CreateMission(758, new Materials(6,2), Coop?.Room?.Options.Rules()) : Game.RestartMission();
             Coop?.Reset(Game);
             DisplayGame(Game);
         }
@@ -467,7 +467,18 @@ namespace Grimbel.Map
             SelectLook(Look.A);
             previousBackground = Application.runInBackground;
             Application.runInBackground = true;
-            Network = new LanRoom(Application.version + "-" + LastGapMission.Version);
+            const string preference = "LastGap.Lan.Options.v1";
+            string version = Application.version + "-" + LastGapMission.Version;
+#if GRIMBEL_PLAYTEST
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-checkLan") >= 0)
+                Network = new LanRoom(version);
+            else
+#endif
+                Network = new LanRoom(version, () => PlayerPrefs.GetString(preference), value =>
+                {
+                    PlayerPrefs.SetString(preference, value);
+                    PlayerPrefs.Save();
+                });
             hud.Reset();
             models.Interrupt();
             hud.DrawNetwork(Network, CloseNetwork);

@@ -46,13 +46,13 @@ public sealed class LanRoomTests
         Until(() => guest.Title == "Kupferkessel", host, guest);
         host.Start();
         Assert.False(host.Started);
-        guest.Toggle();
+        guest.Toggle(guest.Revision);
         Until(() => guest.Ready && host.CanStart, host, guest);
-        guest.Toggle();
+        guest.Toggle(guest.Revision);
         Until(() => !guest.Ready && !host.CanStart, host, guest);
         guest.Start();
         Assert.False(guest.Started);
-        guest.Toggle();
+        guest.Toggle(guest.Revision);
         Until(() => guest.Ready && host.CanStart, host, guest);
         host.Start();
         Until(() => guest.Online, host, guest);
@@ -67,12 +67,107 @@ public sealed class LanRoomTests
     }
 
     [Fact]
+    public void OnlyConfirmedHostChangesInvalidateReadyAndSurviveRejoin()
+    {
+        string saved = null;
+        using var host = new LanRoom("a", () => saved, value => saved = value);
+        using var guest = new LanRoom("a", () => throw new Exception("guest read"), _ => throw new Exception("guest write"));
+        guest.SetAlias("Gastname");
+        Connect(host, guest);
+        int original = guest.Revision;
+        Assert.Equal(LanOptions.Default, guest.Options);
+        guest.Toggle(original);
+        Until(() => guest.Ready && host.CanStart, host, guest);
+
+        var draft = new LanOptions(60);
+        Assert.False(guest.Confirm(draft, original, now));
+        guest.Rename("Fremder Titel");
+        Assert.False(host.Confirm(new LanOptions(-1), original, now));
+        Assert.False(host.Confirm(draft, original - 1, now));
+        Assert.True(host.Confirm(host.Options, original, now));
+        host.Rename("Neue Runde");
+        Until(() => guest.Title == "Neue Runde", host, guest);
+        Assert.Equal(original, guest.Revision);
+        Assert.True(guest.Ready && host.CanStart);
+        Assert.Equal(LanOptions.Default.Encode(), saved);
+
+        Assert.True(host.Confirm(draft, original, now));
+        Assert.False(host.CanStart);
+        host.Start();
+        Assert.False(host.Started);
+        Until(() => guest.Revision == original + 1, host, guest);
+        Assert.False(guest.Ready);
+        Assert.Equal(60, guest.Options.Rules().BuildSeconds);
+        guest.Toggle(guest.Revision);
+        Until(() => guest.Ready && host.CanStart, host, guest);
+        guest.Disconnect();
+        Until(() => host.GuestName == null, host);
+        guest.Reconnect(now);
+        Until(() => guest.Page == LanPage.Lobby, host, guest);
+        Assert.True(guest.Revision > original + 1);
+        Assert.Equal(draft, guest.Options);
+        Assert.False(guest.Ready || host.CanStart);
+        Assert.Equal("last-gap:cauldron:shared-2:60", saved);
+
+        guest.Menu();
+        host.Open();
+        Assert.Equal(draft, host.Options);
+        Assert.Null(host.GuestName);
+        Assert.False(host.Ready);
+        Assert.NotEqual("Neue Runde", host.Title);
+    }
+
+    [Fact]
+    public void ReadyInTransitCannotApproveAnUnseenRevision()
+    {
+        using var host = new LanRoom("a");
+        using var guest = new LanRoom("a");
+        Connect(host, guest);
+        int seen = guest.Revision;
+        guest.Toggle(seen);
+        guest.Tick(now += .005); // queue READY before the host polls
+        Assert.True(host.Confirm(new LanOptions(180), seen, now));
+        Until(() => guest.Revision == seen + 1, host, guest);
+        guest.Toggle(seen); // stale button callback after receiving the new room
+        host.Rename("Synchronisiert");
+        Until(() => guest.Title == "Synchronisiert", host, guest);
+        Assert.False(guest.Ready || host.CanStart);
+        guest.Toggle(guest.Revision);
+        Until(() => guest.Ready && host.CanStart, host, guest);
+        host.Start();
+        Until(() => guest.Online, host, guest);
+        Assert.Equal(180, host.Options.Rules().BuildSeconds);
+        Assert.Equal(host.Options, guest.Options);
+        Assert.False(host.Confirm(LanOptions.Default, host.Revision, now));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("unknown:cauldron:shared-2:45")]
+    [InlineData("last-gap:duel:shared-2:45")]
+    [InlineData("last-gap:cauldron:shared-4:45")]
+    [InlineData("last-gap:cauldron:shared-2:0")]
+    [InlineData("last-gap:cauldron:shared-2:2147483648")]
+    [InlineData("last-gap:cauldron:shared-2:45|Gast|READY")]
+    public void InvalidLocalSettingsFallBackToPlayableDefaults(string saved)
+    {
+        using var host = new LanRoom("a", () => saved, value => saved = value);
+        host.Open();
+        Assert.Equal(LanPage.Lobby, host.Page);
+        Assert.Equal(45, host.Options.BuildSeconds);
+        Assert.Equal(LanOptions.Default.Encode(), saved);
+        Assert.False(host.CanStart);
+        Assert.Null(host.GuestName);
+    }
+
+    [Fact]
     public void ExitClearsReadinessAndReleasesListener()
     {
         using var host = new LanRoom("a");
         using var guest = new LanRoom("a");
         Connect(host, guest);
-        guest.Toggle();
+        guest.Toggle(guest.Revision);
         Until(() => host.CanStart, host, guest);
         guest.Menu();
         Until(() => host.GuestName == null, host);
@@ -117,8 +212,8 @@ public sealed class LanRoomTests
             Assert.NotNull(guest.Error);
         }
         var browser = guest.Discovery;
-        string first = $"GTD|2-a|{Guid.NewGuid():N}|Hütte|Ada";
-        string second = $"GTD|2-a|{Guid.NewGuid():N}|Burg|Tom";
+        string first = $"GTD|3-a|{Guid.NewGuid():N}|Hütte|Ada";
+        string second = $"GTD|3-a|{Guid.NewGuid():N}|Burg|Tom";
         browser.Observe(first + "|extra", IPAddress.Loopback, 0);
         browser.Observe(first.Replace("Ada","<b>Ada"), IPAddress.Loopback, 0);
         Assert.Empty(browser.Games);

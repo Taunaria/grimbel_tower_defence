@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -12,7 +13,6 @@ namespace Grimbel.Map
     // only after admission and an explicit host start. No gameplay commands are replayed.
     internal sealed class LanRoom : IDisposable
     {
-        public const string Mission = "Die letzte Lücke";
         public const string Incompatible = "Andere Spielversion. Startet beide dieselbe Version.";
         public const string Full = "Spiel voll. Wähle eine andere Partie.";
         const string Lost = "Verbindung verloren. Prüft euer Netzwerk und verbindet euch erneut.";
@@ -25,6 +25,10 @@ namespace Grimbel.Map
         public string GuestName { get; private set; }
         public string Error { get; private set; }
         public bool Host { get; private set; }
+        public LanOptions Options { get; private set; } = LanOptions.Default;
+        public int Revision { get; private set; }
+        readonly Func<string> recall;
+        readonly Action<string> remember;
         public bool Ready { get; private set; }
         public bool Started { get; private set; }
         public bool Online => admitted && Page == LanPage.Playing;
@@ -38,7 +42,25 @@ namespace Grimbel.Map
         double deadline, heartbeat;
         CoopLink link;
 
-        public LanRoom(string version) => Version = "2-" + version;
+        public LanRoom(string version, Func<string> recall = null, Action<string> remember = null)
+        {
+            Version = "3-" + version;
+            this.recall = recall;
+            this.remember = remember;
+        }
+
+        public bool Confirm(LanOptions options, int expectedRevision, double now)
+        {
+            if (!Host || Page != LanPage.Lobby || expectedRevision != Revision || !options.Valid) return false;
+            if (Options.Equals(options)) return true;
+            Options = options;
+            Revision++;
+            SetReady(false, now);
+            if (admitted) control = Status();
+            remember?.Invoke(Options.Encode());
+            return true;
+        }
+
         public static bool Valid(string s) => !string.IsNullOrWhiteSpace(s) && s.Length <= 24 &&
             s.All(c => char.IsLetterOrDigit(c) || " ._'-".Contains(c));
 
@@ -48,6 +70,8 @@ namespace Grimbel.Map
             Host = Ready = Started = admitted = rejecting = false;
             ticket = id = control = Error = HostName = GuestName = null;
             ChangedAt = double.NegativeInfinity;
+            Options = LanOptions.Default;
+            Revision = 0;
             Page = LanPage.Menu;
         }
 
@@ -67,7 +91,11 @@ namespace Grimbel.Map
             try
             {
                 link = new CoopLink(true, Discovery.Local);
+                LanOptions.TryRead(recall?.Invoke(), out var options);
+                Options = options;
+                Revision = 1;
                 Page = LanPage.Lobby;
+                remember?.Invoke(Options.Encode());
             }
             catch (SocketException)
             {
@@ -129,12 +157,12 @@ namespace Grimbel.Map
             catch (SocketException) { Disconnect(Missing); }
         }
 
-        string Status() => $"ROOM|{id}|{ticket}|{Title}|{HostName}|{GuestName}|{(Ready ? 1 : 0)}";
+        string Status() => $"ROOM|{id}|{ticket}|{Title}|{HostName}|{GuestName}|{(Ready ? 1 : 0)}|{Revision}|{Options.Encode()}";
 
-        public void Toggle()
+        public void Toggle(int displayedRevision)
         {
-            if (!Host && Page == LanPage.Lobby && admitted)
-                control = Ready ? "WAIT" : "READY";
+            if (!Host && Page == LanPage.Lobby && admitted && displayedRevision == Revision)
+                control = (Ready ? "WAIT|" : "READY|") + Revision;
         }
 
         public void Start()
@@ -170,6 +198,7 @@ namespace Grimbel.Map
                 else
                 {
                     GuestName = f[4];
+                    Revision++; // A newly occupied slot is a new lineup, even with the same name.
                     ticket = Guid.NewGuid().ToString("N");
                     SetReady(false, now);
                     control = Status();
@@ -200,22 +229,28 @@ namespace Grimbel.Map
                 game?.Invoke(frame.Substring(5));
                 return;
             }
-            if (Host && frame is "READY" or "WAIT")
+            if (Host && (frame.StartsWith("READY|", StringComparison.Ordinal) || frame.StartsWith("WAIT|", StringComparison.Ordinal)))
             {
                 if (Started) return; // A toggle already in transit when the host started.
-                SetReady(frame == "READY", now);
+                // Echo the current room even for a reply to a superseded snapshot.
+                if (frame == "READY|" + Revision) SetReady(true, now);
+                else if (frame == "WAIT|" + Revision) SetReady(false, now);
                 control = Status();
                 return;
             }
             if (!Host && !Started && frame.StartsWith("ROOM|", StringComparison.Ordinal))
             {
                 var f = frame.Split('|');
-                if (f.Length != 7 || !Guid.TryParseExact(f[1], "N", out _) ||
+                if (f.Length != 9 || !int.TryParse(f[7], NumberStyles.None, CultureInfo.InvariantCulture, out int revision) ||
+                    revision <= 0 || revision < Revision || !LanOptions.TryRead(f[8], out var options) ||
+                    (revision == Revision && !Options.Equals(options)) || !Guid.TryParseExact(f[1], "N", out _) ||
                     !Guid.TryParseExact(f[2], "N", out _) || (id != null && f[1] != id) ||
                     !Valid(f[3]) || !Valid(f[4]) || !Valid(f[5]) || f[6] is not ("1" or "0"))
                     throw new InvalidDataException();
                 id = f[1];
                 ticket = f[2];
+                Revision = revision;
+                Options = options;
                 Title = f[3];
                 HostName = f[4];
                 GuestName = f[5];
@@ -234,7 +269,12 @@ namespace Grimbel.Map
             rejecting = admitted = Ready = false;
             if (Host)
             {
-                if (!Started) { GuestName = ticket = null; Page = LanPage.Lobby; }
+                if (!Started)
+                {
+                    if (GuestName != null) Revision++;
+                    GuestName = ticket = null;
+                    Page = LanPage.Lobby;
+                }
                 else Page = LanPage.Lost;
             }
             else Page = LanPage.Lost;

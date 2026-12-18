@@ -12,6 +12,21 @@ namespace Grimbel.Map
     {
         internal string NetworkFocus => active;
         internal bool VisibleResult(string result) => labels.Any(l=>l.enabled && l.text.Contains(result));
+        internal void CheckLobby(LanRoom room)
+        {
+            foreach (var label in labels.Where(l=>l.enabled && !string.IsNullOrEmpty(l.text)))
+            {
+                var layout=label.cachedTextGenerator;
+                if (layout.characterCountVisible<label.text.Length || layout.fontSizeUsedForBestFit<14)
+                    throw new InvalidOperationException("Lobby text clipped or too small: "+label.text);
+            }
+            if (!VisibleResult(room.Options.Map) || !VisibleResult(room.Options.Goal) ||
+                !VisibleResult(room.Options.Team) || !VisibleResult(room.Options.Opposition) ||
+                !VisibleResult(room.HostName) || !VisibleResult(room.GuestName) ||
+                controls.Any(c=>c.key=="name")!=room.Host ||
+                controls.Any(c=>c.key=="primary")!=(!room.Host || room.CanStart))
+                throw new InvalidOperationException("Lobby content or role mismatch");
+        }
         internal void NetworkTab() => Cycle(1);
         internal void NetworkEnter() => Activate();
         internal void AddressInput(string value) => draft=value;
@@ -129,6 +144,9 @@ namespace Grimbel.Map
             }
             yield return Until(()=>room.Page==LanPage.Lobby && room.GuestName!=null,"lobby");
             yield return Shot("waiting");
+            Hud.CheckLobby(room);
+            Require(room.Options.Equals(LanOptions.Default),"unexpected defaults");
+            int revision=room.Revision;
             Debug.Log($"LanCheck {role} lobby clicks={(host ? 1 : 2)}");
             for (int i=0;i<3;i++)
             {
@@ -137,11 +155,24 @@ namespace Grimbel.Map
                 yield return Until(()=>room.Ready==(i!=1),"toggle"+i);
                 yield return new WaitForSecondsRealtime(.31f);
                 yield return Shot("ready"+i);
+                Hud.CheckLobby(room);
                 Require(room.CanStart==(host && i!=1),"start gate");
+                if (host && i==0)
+                {
+                    string title=room.Title;
+                    Hud.NetworkClick("name");
+                    yield return null;
+                    yield return rendered;
+                    Hud.AddressInput("Entwurf");
+                    Hud.NetworkClick("back");
+                    Require(room.Title==title && room.CanStart && revision==room.Revision,"cancel changed room");
+                }
             }
             yield return Barrier("ready");
             if (host) Hud.NetworkClick("primary");
             yield return Until(()=>view.Coop?.Connected==true,"start");
+            Require(view.Game.Mission.Rules.BuildSeconds==room.Options.BuildSeconds,"lobby rules");
+            Debug.Log($"LanCheck L1 {role} {Screen.width}x{Screen.height} revision={room.Revision} options={room.Options.Encode()}");
             yield return Barrier("play");
             view.Place(WorkKind.Wall,LastGap.Gap);
             yield return Until(()=>!string.IsNullOrEmpty(view.Coop.Current.GuestResult) &&

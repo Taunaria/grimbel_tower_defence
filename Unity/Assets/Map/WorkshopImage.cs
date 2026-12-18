@@ -6,7 +6,7 @@ namespace Grimbel.Map
     // Same pooled canvas, material and hit testing as the other A2 pictures.
     internal sealed class WorkshopImage : Image
     {
-        internal enum Layer { Still, Portrait, Lids, Page, Scene, Glow }
+        internal enum Layer { Still, Portrait, Lids, Page, Scene, Glow, Crest }
         Layer layer;
         float amount;
 
@@ -23,6 +23,7 @@ namespace Grimbel.Map
             if (layer==Layer.Still) { base.OnPopulateMesh(mesh); return; }
             mesh.Clear();
             if (layer==Layer.Scene) { Scene(mesh); return; }
+            if (layer==Layer.Crest) { Crest(mesh); return; }
             if (layer==Layer.Glow) { Glow(mesh); return; }
             if (layer==Layer.Page) { Page(mesh); return; }
             if (layer==Layer.Portrait) Portrait(mesh);
@@ -41,6 +42,35 @@ namespace Grimbel.Map
             scene=name;
             reaction=pulse;
             Pose(Layer.Scene,seconds);
+        }
+
+        // A2 team badge, drawn separately from the roster so no player names
+        // or team markings need to be taken from the example illustration.
+        static readonly Vector2[] shield={
+            new(0,.5f),new(.47f,.36f),new(.41f,-.13f),new(.28f,-.33f),
+            new(0,-.5f),new(-.28f,-.33f),new(-.41f,-.13f),new(-.47f,.36f)
+        };
+
+        void Crest(VertexHelper mesh)
+        {
+            var size=rectTransform.rect.size;
+            var center=new Vector2(size.x,-size.y)*.5f;
+            void Shape(float scale,Color tint,bool star=false)
+            {
+                int start=mesh.currentVertCount, count=star ? 10 : shield.Length;
+                mesh.AddVert(center,tint,Vector2.zero);
+                for (int i=0;i<count;i++)
+                {
+                    float angle=i*Mathf.PI/5;
+                    var point=star ? new Vector2(Mathf.Sin(angle),Mathf.Cos(angle))*(i%2==0 ? 1f : .45f) : shield[i];
+                    mesh.AddVert(center+Vector2.Scale(size,point)*scale,tint,Vector2.zero);
+                    mesh.AddTriangle(start,start+1+i,start+1+(i+1)%count);
+                }
+            }
+            Shape(1,new Color32(86,40,12,255));
+            Shape(.94f,new Color32(255,195,58,255));
+            Shape(.79f,color);
+            Shape(.26f,new Color32(255,245,206,255),true);
         }
 
         void Glow(VertexHelper mesh)

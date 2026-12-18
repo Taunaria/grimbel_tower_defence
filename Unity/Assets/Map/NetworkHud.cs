@@ -70,6 +70,7 @@ namespace Grimbel.Map
         void Back(LanRoom room,Action close)
         {
             if (edit is "name" or "alias") { edit=null; return; }
+            if (details) { details=false; return; }
             switch (room.Page)
             {
                 case LanPage.Menu: lastPage=null; close(); break;
@@ -259,7 +260,7 @@ namespace Grimbel.Map
                 Plate(Art.Pergament,125,y,715,113);
                 ArtPart("Search",new Rect(150,214,150,87),Area(151,y+13,150,87));
                 TypeAt(313,y+24,272,g.Title,23,Ink,false,false);
-                TypeAt(313,y+59,282,g.Host+" · "+LanRoom.Mission,16,Ink,false,false);
+                TypeAt(313,y+59,282,g.Host+" · "+LanOptions.MapName,16,Ink,false,false);
                 TypeAt(593,y+43,63,"1/2",21,Ink);
                 Command(g.Id,"Beitreten",669,y+25,153,62,()=>room.Join(g.Address.ToString(),Now,g),Art.Aktion,18);
             }
@@ -278,6 +279,14 @@ namespace Grimbel.Map
             Ambient("Lobby");
             bool occupied=room.GuestName!=null;
             Heading(edit=="name" ? draft+"|" : room.Title,234,7,494,90);
+            var options=room.Options;
+            int revision=room.Revision;
+            if (room.Host && !room.CanStart)
+                Command("",occupied ? "Wir warten auf "+room.GuestName : "Warten auf Mitspieler …",565,397,297,83,null,Art.Schild,18);
+            else Command("primary",room.Host ? "Spiel starten" : room.Ready ? "Zurücknehmen" : "Bereit",
+                565,397,297,83,room.Host ? room.Start : ()=>room.Toggle(revision),Art.Start,26);
+
+            Command("details",details ? "Details schließen" : "Verbindungsdetails",19,27,210,54,()=>details=!details,Art.Schild,17);
             if (room.Host)
             {
                 void Rename()
@@ -285,32 +294,39 @@ namespace Grimbel.Map
                     if (edit==null) { edit="name"; draft=""; active="name"; }
                     else { room.Rename(draft); edit=null; }
                 }
-                Command("name",edit==null ? "Name ändern" : "Übernehmen",735,32,158,46,Rename,Art.Schild,16);
+                Command("name",edit==null ? "Name ändern" : "Übernehmen",735,27,192,54,Rename,Art.Schild,17);
                 Hit("title",Area(244,13,474,76),Rename);
             }
-            ArtPart("Search",new Rect(323,438,275,49),Area(613,116,226,41));
-            TypeAt(598,120,240,occupied ? "Spieler  2/2" : "Spieler  1/2",27,Paper);
-            Plate(Art.Pergament,264,311,282,61);
-            TypeAt(269,317,269,LanRoom.Mission,25,Ink);
-            TypeAt(268,345,270,"Koop · Gemeinsames Dorf",16,Ink);
-            for (int i=0;i<2;i++)
+
+            // The current co-op has one shared village. Mission attackers are
+            // deliberately outside the team roster and never count as a guest.
+            Plate(Art.Pergament,229,298,334,85);
+            TypeAt(243,305,306,options.Map,24,Ink,true);
+            TypeAt(240,333,312,options.Goal,16,Ink);
+            TypeAt(242,354,308,$"Koop · {options.BuildSeconds} s Aufbauzeit",16,Ink);
+            ArtPart("Search",new Rect(323,438,275,49),Area(580,116,275,43));
+            Element(panels,images++,Area(589,115,43,45),new Color32(30,95,172,255)).Pose(WorkshopImage.Layer.Crest);
+            TypeAt(632,123,217,$"{options.Team}  {(occupied ? 2 : 1)}/{options.Seats}",24,Paper,true);
+            for (int i=0;i<options.Seats;i++)
             {
                 bool host=i==0;
                 float y=170+i*90;
                 if (!host && !occupied)
                 {
+                    ArtPart("Search",new Rect(323,438,275,49),Area(577,y-9,284,92));
                     Plate(Art.Pergament,580,y-6,279,85);
                     TypeAt(591,y+22,254,"Platz frei",21,Ink);
                     continue;
                 }
-                Plate(Art.Pergament,675,y+4,176,62);
-                TypeAt(678,y+10,161,host ? room.HostName : room.GuestName,20,Ink);
-                var ok=host || room.Ready;
-                Paint(ok ? Art.Sonne : Art.Sanduhr,ox+684*unit,oy+(y+36)*unit,23*unit,23*unit);
-                TypeAt(708,y+38,127,host ? "Gastgeber · bereit" : ok ? "Bereit" : "Wartet",15,
+                Plate(Art.Pergament,672,y,185,69);
+                TypeAt(679,y+8,168,host ? room.HostName : room.GuestName,21,Ink);
+                bool ok=host || room.Ready;
+                Plate(ok ? Art.Sonne : Art.Sanduhr,681,y+36,23,23);
+                TypeAt(705,y+38,139,host ? "Gastgeber · bereit" : ok ? "Gast · bereit" : "Gast · wartet",16,
                     ok ? new Color32(43,75,14,255) : Ink);
             }
-            Command("details",details ? "Details schließen" : "Verbindungsdetails",596,345,254,39,()=>details=!details,Art.Schild,16);
+            Plate(Art.Schild,578,346,284,41);
+            TypeAt(587,357,266,options.Opposition,17,Paper);
             if (details)
             {
                 Plate(Art.Schild,105,173,451,100);
@@ -332,12 +348,7 @@ namespace Grimbel.Map
             }
             if (room.Host && room.GuestName==null && room.Discovery.Warning!=null)
                 Command("",room.Discovery.Warning,108,276,443,41,null,Art.Schild,15);
-            if (room.Host && !room.CanStart)
-                Command("",occupied ? "Wir warten auf "+room.GuestName : "Warten auf Mitspieler …",565,397,297,83,null,Art.Schild,18);
-            else Command("primary",room.Host ? "Spiel starten" : room.Ready ? "Zurücknehmen" : "Bereit",
-                565,397,297,83,room.Host ? room.Start : room.Toggle,Art.Start,26);
-            Command("back","Lobby verlassen",111,406,240,66,back);
-
+            Command("back",edit=="name" ? "Abbrechen" : details ? "Zurück" : "Lobby verlassen",106,404,247,70,back);
         }
     }
 }
