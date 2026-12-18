@@ -141,7 +141,8 @@ kontrolliert die Assembly-Verweise. Die Bildausgabe wird dabei nicht bewertet.
 
 Die Mission startet in der SampleScene mit angehaltener Uhr. Das Feldbuch
 unten links öffnet die Hilfe. Q/E dreht die Kamera, das Mausrad zoomt, G
-schaltet das Raster um. „Wege“ blendet Fußweg und Kletterroute ein. Weiß
+schaltet das Raster um. Das Zahnrad oben rechts öffnet die Optionen für
+Raster und Wege. Bei aktiven Wegen sieht man Fußweg und Kletterroute. Weiß
 zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
 
 - 1 wählt den Graben. Mit gedrückter linker Maustaste über freie Felder ziehen.
@@ -154,7 +155,7 @@ zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
   belegt einen Platz, dieselbe Kombination am selben Gebäude löst ihn.
   Alt+Ziffer ruft das Ziel auf. Die Zuordnung gilt lokal pro Rolle und
   Spielvariante für den jeweiligen Bauplatz. Sie bleibt beim Ausbau erhalten.
-- In der [lokalen V5-Kopie](Tests/Ground/README.md) öffnet „Gelände spielen“
+- In der [lokalen V5-Kopie](Tests/Ground/README.md) öffnet „Gelände spielen“ im Zahnradmenü
   die Variante mit Erdarbeiten, Reparatur und eigenem Speicherstand.
   Der Wechsel erfordert eine Bestätigung und beginnt eine neue Partie.
 
@@ -345,6 +346,30 @@ Protokollen. Beide Spieler vergleichen ihre Zustände nach abgelehntem
 Gastauftrag, Bauabschluss, zweimaligem Sieg, Laden, Wiederverbindung
 und weiterem Bau. Die Bilder und Prüfsummen liegen im ausgegebenen
 `coop.*`-Ordner.
+
+### A2-Werkbank
+
+Die sechs Rahmen werden aus `Resources/A2/Atlas.png` mit neun Bereichen
+gezeichnet. `WorkshopArt.cs` enthält die Ausschnitte und Randbreiten in
+Quellpixeln aus #896. Nur der Baumeister stammt aus der bisherigen
+A2-Vorlage `Workshop.png`. Gold markiert das gewählte Werkzeug, die
+mintgrüne Kontur den Tastaturfokus. Ein Kreuz mit Grund sperrt einen
+Platz für Maus und Ziffer. Das Zahnrad bietet im Gelände und für den
+Koop-Gastgeber auch Sichern und Laden an.
+
+Die beiden statischen Schriftschnitte stammen aus
+[google/fonts, Lora](https://github.com/google/fonts/tree/main/ofl/lora)
+und [Nunito](https://github.com/google/fonts/tree/main/ofl/nunito).
+Mit fontTools wurde je die Achse `wght=700` festgesetzt. Der von Lora
+abgeleitete Schnitt heißt wegen des reservierten Namens Grimbel Serif.
+Die beiden Lizenztexte liegen neben den Schriften in `Resources/A2/`.
+
+`-checkLastGap` prüft im Mac-Prüfbuild zusätzlich die Werkbank mit
+simulierten Zeigerzuständen und Tastencodes. Die Tests speisen Tastendruck
+und Modifikatoren in dieselben Abfragen wie die Player-Eingabe ein.
+Sie speichern Bilder neben dem Protokoll im Unterordner `LastGap`.
+Die physische Tastatur und die Beurteilung der Lesbarkeit bleiben Teil
+der Nutzerprüfung.
 
 ### Separates Kartenwerkzeug
 

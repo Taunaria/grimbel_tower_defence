@@ -52,23 +52,26 @@ namespace Grimbel.Map
             if (target<0) return;
             void Save()
             {
-                PlayerPrefs.SetInt(prefix+number,old==target ? -1 : target);
+                if (old==target) PlayerPrefs.DeleteKey(prefix+number);
+                else PlayerPrefs.SetInt(prefix+number,target);
                 PlayerPrefs.Save();
             }
             if (old<0 || old==target) Save();
             else confirm($"Taste {number} von {Describe(old)} auf {Name} legen?",Save);
         }
 
-        public void Read(Action<int> tool, Action<string,Action> confirm)
+        public void Read(Action<int> tool, Action<string,Action> confirm, Func<KeyCode,bool> down, Func<KeyCode,bool> held)
         {
-            if (Input.GetKeyDown(KeyCode.Tab))
-                Cycle(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+            down ??= Input.GetKeyDown;
+            held ??= Input.GetKey;
+            if (down(KeyCode.Tab))
+                Cycle(held(KeyCode.LeftShift) || held(KeyCode.RightShift));
             for (int n=1;n<=9;n++)
             {
-                if (!Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha0+n))) continue;
-                if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
+                if (!down((KeyCode)((int)KeyCode.Alpha0+n))) continue;
+                if (held(KeyCode.LeftControl) || held(KeyCode.RightControl))
                     Assign(n,confirm);
-                else if (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))
+                else if (held(KeyCode.LeftAlt) || held(KeyCode.RightAlt))
                     Focus(Get(n));
                 else tool(n);
             }

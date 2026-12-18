@@ -364,7 +364,7 @@ namespace Grimbel.Map
             {
                 var job=Board.Sections.FirstOrDefault(s=>s.Order.OrderId==selected && s.Order.Kind==tool &&
                     s.State!=WorkState.Cancelled);
-                string hint=job==null ? "Ziel auf der Karte wählen" : job.State==WorkState.Done ? "Bau abgeschlossen" :
+                string hint=job==null ? "Ziel auf der Karte wählen" : job.State==WorkState.Done ? "Anderes Werkzeug wählen" :
                     job.State==WorkState.MissingMaterials ? "Material fehlt" : "Auftrag erteilt";
                 return (cost,notice!="" ? notice : hint,false);
             }
@@ -376,10 +376,11 @@ namespace Grimbel.Map
                     tool==WorkKind.Wall && !Game.IsHome ? "Nur in der Mauerlücke" : "Geschütztes Feld";
                 return (cost,error,false);
             }
+            string work=$"{order.WorkSteps*proposal.Length*.1:0.#} s Arbeit";
             if (order.Cost.Stone>Board.Free.Stone || order.Cost.Wood>Board.Free.Wood)
-                return (cost,Coop==null ? "Material fehlt · Auftrag wartet" : "Zu wenig freies Material",Coop==null);
-            if (Game.IsHome) return (cost,"Platz frei · kein Angriff im Dorf",true);
-            if (Game.Mission.Phase==MissionPhase.Attack) return (cost,"Angriff läuft bereits",true);
+                return (cost,Coop==null ? work+" · Material fehlt, wartet" : "Zu wenig freies Material",Coop==null);
+            if (Game.IsHome) return (cost,work+" · kein Angriff im Dorf",true);
+            if (Game.Mission.Phase==MissionPhase.Attack) return (cost,work+" · Angriff läuft",true);
             if (estimate==null || Game.Step-estimateStep>=10 || estimateStep>Game.Step || estimateOrders!=Board.Sections.Length)
             {
                 var state=Game.Capture();
@@ -389,7 +390,8 @@ namespace Grimbel.Map
                 foreach (int i in proposal)
                     copy.Schedule(new PlanCommand { Step=copy.Step+1, Order=index++, Author="Spieler", Settlement="Dorf",
                         Work=WorkCommand.Build(id,tool,i) });
-                estimate=Estimate(copy,id,out _);
+                estimate=Estimate(copy,id,out long finish);
+                if (finish<0) estimate=work+" · "+estimate;
                 estimateStep=Game.Step;
                 estimateOrders=Board.Sections.Length;
             }
@@ -420,11 +422,11 @@ namespace Grimbel.Map
                 if (!Game.IsHome && Coop is not { Host:false } && Input.GetKeyDown(KeyCode.R)) AskRestart();
                 if (Input.GetKeyDown(KeyCode.G)) ToggleGrid();
                 angle+=(Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)*Time.deltaTime*65;
-                zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.05f,.65f,1);
             }
             var mouse=Input.mousePosition;
             bool pressed=Input.GetMouseButtonDown(0);
             bool over=HandleHud(mouse,pressed && modal==hud.Modal);
+            if (!over && !modal) zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.05f,.65f,1);
             if (Coop is { ThawStep:>0 })
             {
                 if (!modal && !hud.Modal && Coop.Host && Input.GetKeyDown(KeyCode.Space)) WeatherAction();
@@ -434,12 +436,11 @@ namespace Grimbel.Map
             if (!visitor && !modal && !hud.Modal && Input.GetKeyDown(KeyCode.Space)) Primary();
             if (!visitor && !modal && !hud.Modal && Game.Mission?.Finished!=true)
             {
-                hud.Keys.Read(n=>{
-                    if (n<=3) Choose(n==1 ? WorkKind.Trench : n==2 ? WorkKind.Wall : WorkKind.TowerUpgrade);
-                },hud.Ask);
+                hud.ReadKeys();
+                if (hud.Modal) over=true;
                 hover=over ? -1 : land.Pick(camera.ScreenPointToRay(mouse));
                 land.Aim(hover);
-                if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
+                if (Input.GetKeyDown(KeyCode.Escape) || (!over && Input.GetMouseButtonDown(1)))
                 {
                     Choose(tool);
                     proposal=Array.Empty<int>();
@@ -486,7 +487,7 @@ namespace Grimbel.Map
             if (Coop is { ThawStep: > 0 })
             {
                 land.ShowCrossing(Game.Construction.CrossingState);
-                hud.DrawWeather(Game, Board, Coop, WeatherAction, WeatherSteps.Last(),ToggleGrid,grid);
+                hud.DrawWeather(Game, Board, Coop, WeatherAction, WeatherSteps.Last(),ToggleGrid,grid,SaveOrLoad);
                 return;
             }
             var jobs = Board.Sections.Where(s=>s.State!=WorkState.Cancelled).GroupBy(s=>s.Order.OrderId).ToArray();

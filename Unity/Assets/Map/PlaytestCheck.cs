@@ -63,7 +63,7 @@ namespace Grimbel.Map
             var pose=(camera.position,camera.rotation);
             int focus=view.Hud.Keys.Cell;
             bool previous=view.Hud.Diagnostic;
-            view.Hud.ToggleDiagnostic();
+            view.Hud.ReadOverlay(k=>k==KeyCode.F3);
             view.Frame();
             Require(previous!=view.Hud.Diagnostic && before==JsonUtility.ToJson(view.Game.Capture()) &&
                 pose==(camera.position,camera.rotation) && focus==view.Hud.Keys.Cell,"diagnostic changed play");
@@ -86,17 +86,55 @@ namespace Grimbel.Map
             Require(!view.Hud.Diagnostic,"diagnostic default");
             Debug.Log($"Workshop resolution {Screen.width}x{Screen.height}");
             Capture("Start");
+            view.Hud.TestPointer=(new Vector2(382,72),false);
+            yield return rendered;
+            Capture("Hover");
+            view.Hud.TestPointer=(new Vector2(382,72),true);
+            yield return rendered;
+            Capture("Pressed");
+            view.Hud.TestPointer=null;
+            yield return rendered;
             Click(256,65);
             yield return rendered;
+            Capture("Help");
             Require(view.Hud.Modal && view.HandleHud(Vector3.zero,true),"book click-through");
             Click(610,Screen.height/(2*Mathf.Min(Screen.width/1220f,Screen.height/720f))-88);
             yield return rendered;
             Require(!view.Hud.Modal && initial==JsonUtility.ToJson(view.Game.Capture()),"book close");
-            view.Hud.Keys.Cycle(false);
+            void Key(KeyCode key,KeyCode modifier=KeyCode.None) =>
+                view.Hud.ReadKeys(k=>k==key,k=>k==modifier);
+            Key(KeyCode.Tab);
             Require(view.Hud.Keys.Cell==Tower,"tab");
-            view.Hud.Keys.Cycle(true);
+            Key(KeyCode.Tab,KeyCode.RightShift);
             Require(view.Hud.Keys.Cell==Goal,"reverse tab");
-            view.Hud.Keys.Clear();
+            // Isolate simulated shortcuts from the local player's bindings.
+            var bindings=new WorkshopKeys();
+            bindings.Refresh(view.Game,view.Board,"Test-"+Guid.NewGuid());
+            bindings.Focus(Goal);
+            void Shortcut(KeyCode modifier) => bindings.Read(_=>Require(false,"modified tool"),
+                (_,_)=>Require(false,"unexpected rebind"),k=>k==KeyCode.Alpha7,k=>k==modifier);
+            Shortcut(KeyCode.LeftControl);
+            bindings.Clear();
+            Shortcut(KeyCode.RightAlt);
+            Require(bindings.Cell==Goal,"Ctrl+7 / Alt+7");
+            Shortcut(KeyCode.RightControl);
+            bindings.Clear();
+            Shortcut(KeyCode.LeftAlt);
+            Require(bindings.Cell==-1,"unassign");
+            Key(KeyCode.Alpha3);
+            yield return rendered;
+            Capture("Keyboard");
+            Key(KeyCode.Alpha2);
+            yield return rendered;
+            float canvasHeight=Screen.height/Mathf.Min(Screen.width/1220f,Screen.height/720f);
+            Click(1180,canvasHeight-30);
+            yield return rendered;
+            Require(view.Hud.Modal && view.HandleHud(Vector3.zero,true),"menu shield");
+            Capture("Options");
+            Require(view.Hud.ReadOverlay(k=>k==KeyCode.Escape) && !view.Hud.Modal,"Escape");
+            yield return rendered;
+            Require(initial==JsonUtility.ToJson(view.Game.Capture()),"selection changed game");
+            Debug.Log("A2 keyboard, pointer, overlays and typography passed");
             CheckToggle();
             yield return rendered;
             Capture("Diagnostic");
@@ -137,7 +175,15 @@ namespace Grimbel.Map
                         if (tick == 204) Require(worker.hammer.activeInHierarchy &&
                             Vector3.Distance(grip, Grip()) > .001f, "hammer motion");
                         if (job.State == WorkState.Done && finish == 0) finish = tick;
-                        if (tick == 210) Capture(kind + "-Build");
+                        if (tick == 210)
+                        {
+                            Capture(kind + "-Build");
+                            Click(1100,72);
+                            yield return rendered;
+                            Require(game.Paused && game.Step==210,"pause");
+                            Capture(kind + "-Pause");
+                            Click(1100,72);
+                        }
                         if (tick>=212 && tick<216) CheckToggle();
                         if (tick == 470) Capture(kind + "-Wave");
                     }
@@ -176,13 +222,17 @@ namespace Grimbel.Map
 #if GTD_V5
             // Enter via the regular button and verify both branches of the guard.
             float screenHeight=Screen.height/Mathf.Min(Screen.width/1220f,Screen.height/720f);
-            Click(100,screenHeight-80);
+            Click(1180,screenHeight-30);
+            yield return rendered;
+            Click(490,screenHeight/2-36);
             yield return rendered;
             Require(view.Hud.Modal,"ground guard");
             Click(490,screenHeight/2-55);
             yield return rendered;
             Require(!view.Hud.Modal && initial==JsonUtility.ToJson(view.Game.Capture()),"cancel ground");
-            Click(100,screenHeight-80);
+            Click(1180,screenHeight-30);
+            yield return rendered;
+            Click(490,screenHeight/2-36);
             yield return rendered;
             Click(730,screenHeight/2-55);
             var land=GetComponent<GapView>();
@@ -194,6 +244,27 @@ namespace Grimbel.Map
             }
             Require(land.Ground.Game.Paused && land.Ground.Game.Step==0,"ground clock");
             Capture("Terrain");
+            int checkedCells=0;
+            for (int cell=0;cell<Count;cell++)
+            {
+                if (!GroundSession.Editable(cell) && cell!=Tower && cell!=Gap) continue;
+                var point=Camera.main.WorldToScreenPoint(MissionModels.Point(cell,land.Map));
+                Require(point.x>0 && point.x<Screen.width && point.y>0 && point.y<Screen.height &&
+                    !land.Ground.HandleHud(point,false),"obscured ground cell "+cell);
+                checkedCells++;
+            }
+            Debug.Log($"A2 ground targets clear: {checkedCells}");
+            void GroundClick(float x,float y)
+            {
+                float scale=Mathf.Min(Screen.width/1220f,Screen.height/720f);
+                Require(land.Ground.HandleHud(new Vector3(Screen.width/2f+(x-610)*scale,y*scale),true),"ground control");
+            }
+            GroundClick(902,88);
+            yield return rendered;
+            Capture("Brushes");
+            GroundClick(730,screenHeight/2-18);
+            yield return rendered;
+            Require(land.Ground.Tool==Brush.Bauplatz && land.Ground.Game.Step==0,"extra tool");
 #endif
             Debug.Log($"PlaytestCheck passed v{Application.version} {Application.buildGUID}");
             Application.Quit(0);

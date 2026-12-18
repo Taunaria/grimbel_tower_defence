@@ -52,6 +52,7 @@ namespace Grimbel.Map
             Forecast();
         }
 
+        string WorkTime => $"{(Bill?.Work ?? WorkCommand.Build(1,Kind,0).WorkSteps)*.1:0.#} s Arbeit";
         long projectedFinish, forecastAt;
         void Forecast()
         {
@@ -64,6 +65,7 @@ namespace Grimbel.Map
                     brush=Tool, cell=CellSelected, length=Length });
                 forecastAt=Game.Step;
                 Timing=MissionView.Estimate(copy.Game,id,out projectedFinish);
+                if(projectedFinish<0) Timing=WorkTime+" · "+Timing;
                 CanBuild=true;
             }
             catch(InvalidDataException e) { Timing=e.Message; }
@@ -200,11 +202,11 @@ namespace Grimbel.Map
                 shot=change.Mission.Value.ShotTarget;
                 if(CanBuild && !Game.Mission.Finished)
                 {
-                    if(Game.Mission.Phase==MissionPhase.Attack) Timing="Angriff läuft bereits";
+                    if(Game.Mission.Phase==MissionPhase.Attack) Timing=WorkTime+" · Angriff läuft";
                     else if(projectedFinish>=0)
                     {
                         long duration=projectedFinish-forecastAt;
-                        Timing=Game.Step+duration<MissionHud.Deadline(Game) ? $"Ca. {duration*.1:0.#} s · vor Angriff fertig" : "Bei Angriff voraussichtlich noch nicht fertig";
+                        Timing=Game.Step+duration<MissionHud.Deadline(Game) ? $"Ca. {duration*.1:0.#} s · vor Angriff fertig" : $"Ca. {duration*.1:0.#} s · erst nach Angriffsbeginn fertig";
                     }
                 }
                 if(Session.Revision!=revision)
@@ -213,7 +215,7 @@ namespace Grimbel.Map
                     CellSelected=-1;
                     CanBuild=false;
                     Timing="";
-                    Notice="Abschnitt übernommen";
+                    Notice="Nächstes Ziel wählen";
                 }
             }
         }
@@ -235,15 +237,15 @@ namespace Grimbel.Map
                 if(Input.GetKeyDown(KeyCode.F9)) SaveFile(false);
                 if(Input.GetKeyDown(KeyCode.Space)) Toggle();
                 if(Input.GetKeyDown(KeyCode.G)) ToggleGrid();
-                if(Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1)) Choose(Tool,Length);
+                if(Input.GetKeyDown(KeyCode.Escape) || (!over && Input.GetMouseButtonDown(1))) Choose(Tool,Length);
                 Angle+=(Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)*Time.deltaTime*65;
-                zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.05f,.65f,1);
+                if(!over) zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.05f,.65f,1);
                 Hover=over ? -1 : Surface.Pick(camera.ScreenPointToRay(mouse));
                 land.Aim(Hover);
                 if(!Game.Mission.Finished)
                 {
-                    hud.Keys.Read(Select,hud.Ask);
-                    if(pressed && Hover>=0) Preview(Hover);
+                    hud.ReadKeys();
+                    if(!hud.Modal && pressed && Hover>=0) Preview(Hover);
                 }
             }
             Advance(TimeSpan.FromTicks((long)Math.Round(Time.deltaTime*TimeSpan.TicksPerSecond)));
@@ -252,7 +254,7 @@ namespace Grimbel.Map
 
         public void Frame()
         {
-            hud.FrameCamera(Angle,zoom);
+            hud.FrameCamera(Angle,zoom,true);
             Ready=Surface.Pump(Session);
             if(!Ready) { hud.Building(); return; }
             if(Snapshot==null || Snapshot.Step!=Game.Step) Snapshot=Game.Capture();

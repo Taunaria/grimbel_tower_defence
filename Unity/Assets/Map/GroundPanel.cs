@@ -27,53 +27,75 @@ namespace Grimbel.Map
             var live=game.Construction;
             Header(game,board,view.Grid,view.ToggleGrid,"Die letzte Lücke");
             keys.Refresh(game,board,"Solo");
-            Button(left+8,63,143,35,"Klassisch",()=>Ask("Geländepartie verwerfen und wechseln?",
-                ()=>camera.GetComponent<GapView>().GroundRequested=true));
-            Button(left+160,63,113,35,"Sichern F5",()=>view.SaveFile(true));
-            Button(left+282,63,105,35,"Laden F9",()=>view.SaveFile(false));
-            Panel(left+397,62,467,39);
-            Label(left+402,69,457,$"Erde {session.Soil}   ·   Füllung {session.Fill}   ·   Reserviert {session.HeldSoil} Erde / {session.HeldFill} Füllung",15,Soft,true,true);
-            if (live.TowerDamaged)
-                Button(left+874,63,333,35,"Turm reparieren   ·   1 Holz   ·   1,6 s",()=>view.Place(WorkKind.Repair),true);
-            else if (session.Suggestion() is { } next)
-                Button(left+874,63,333,35,$"Vorschlag   ·   {next.brush} zeigen",view.Suggest);
-            else Label(left+874,68,333,$"Turm intakt   ·   {live.RepairWood} Reparaturholz",15,Paper,true,true);
+            menuItems+=()=>{
+                Option(2,"Sichern   F5",()=>view.SaveFile(true));
+                Option(3,"Laden   F9",()=>view.SaveFile(false));
+                Option(4,"Klassisch",()=>Ask("Geländepartie verwerfen und wechseln?",
+                    ()=>camera.GetComponent<GapView>().GroundRequested=true));
+            };
             Bench();
             bool end=game.Mission.Finished;
             if (end) Outcome(game,board);
             else
             {
-                for (int i=0;i<5;i++)
-                {
-                    int n=i+1;
-                    Tile(i,n,new[]{"Graben","Mauer","Balliste","Erdwall","Rampe"}[i],view.Number==n,()=>view.Select(n));
-                }
-                float x=left+819;
-                Panel(x,dock+8,180,108);
-                if (view.Kind==WorkKind.Terrain)
-                {
-                    for (int i=3;i<7;i++)
-                    {
-                        Brush brush=(Brush)i;
-                        Button(x+4+(i-3)%2*87,dock+12+(i-3)/2*33,84,31,brush.ToString(),
-                            ()=>view.Choose(brush,view.Length),brush==view.Tool);
-                    }
-                    Button(x+4,dock+80,37,32,"−",()=>view.Choose(view.Tool,Math.Max(1,view.Length-1)));
-                    Label(x+43,dock+84,94,$"{view.Length} × Ost",15,Paper,true,true);
-                    Button(x+139,dock+80,37,32,"+",()=>view.Choose(view.Tool,Math.Min(4,view.Length+1)));
-                }
-                else Label(x+6,dock+44,168,"6 Stein + 2 Holz",17,Paper,true,true);
-                Panel(left+202,dock-104,644,81);
-                Label(left+215,dock-98,440,session.Error ?? view.Notice,16,Paper,true);
-                Label(left+215,dock-65,440,view.Timing,15,Gold,true);
-                if (view.CanBuild)
-                    Button(left+659,dock-88,176,49,view.Kind==WorkKind.Terrain ? $"{view.Tool} bauen" : Title(view.Kind)+" bauen",
-                        ()=>view.Place(view.Kind),true);
                 var pending=view.Snapshot.Pending.Where(c=>c.Work.Action==WorkAction.Add)
                     .Select(c=>new WorkSection { Order=c.Work });
                 var jobs=board.Sections.Concat(pending).Where(s=>s.State!=WorkState.Cancelled).GroupBy(s=>s.Order.OrderId).ToArray();
                 if (!jobs.Any(j=>j.Key==view.Selected)) view.Selected=jobs.LastOrDefault()?.Key ?? 0;
                 Jobs(jobs,view.Selected,id=>view.Selected=id,view.Change,session.Name);
+
+                for (int i=0;i<5;i++)
+                {
+                    int n=i+1;
+                    var icon=Art.Graben+i;
+                    string locked=n is 2 or 3
+                        ? jobs.Any(j=>j.First().Order.Kind==(n==2 ? WorkKind.Wall : WorkKind.TowerUpgrade)) ? "Belegt" : null
+                        : session.Order!=0 ? "Läuft" : null;
+                    Tile(i,icon,icon.ToString(),view.Number==n,()=>view.Select(n),locked);
+                }
+                float x=left+807;
+                Panel(x,dock+7,194,114);
+                if (view.Kind==WorkKind.Terrain)
+                {
+                    if (session.Order!=0)
+                        Label(x+10,dock+41,174,"Erdarbeit läuft",16,Soft,true,true);
+                    else
+                    {
+                        Button(x+9,dock+16,176,49,view.Number==0 ? view.Tool+" · Mehr" : "Mehr Werkzeuge",()=>more=true);
+                        extraTools=()=>{
+                            for (int i=0;i<4;i++)
+                            {
+                                Brush brush=(Brush)(i+3);
+                                float bx=width/2-239+244*(i%2),by=height/2-69+60*(i/2);
+                                Button(bx,by,234,57,brush.ToString(),()=>{
+                                    Dismiss();
+                                    view.Choose(brush,view.Length);
+                                },brush==view.Tool);
+                                Paint(Art.Planieren+i,bx+13,by+10,37,37);
+                            }
+                        };
+                        Button(x+6,dock+72,41,38,"−",()=>view.Choose(view.Tool,Math.Max(1,view.Length-1)));
+                        Label(x+48,dock+79,98,$"{view.Length} × Ost",16,Paper,true,true);
+                        Button(x+147,dock+72,41,38,"+",()=>view.Choose(view.Tool,Math.Min(4,view.Length+1)));
+                    }
+                }
+                else Label(x+6,dock+44,182,"6 Stein + 2 Holz",17,Paper,true,true);
+
+                float y=dock-55;
+                Panel(left+181,y,1036,55);
+                Paint(Art.Erde,left+195,y+7,30,20);
+                Paint(Art.Fuellung,left+195,y+28,30,20);
+                Label(left+232,y+5,205,$"{session.Soil} Erde · {session.HeldSoil} reserviert",14,Paper,true);
+                Label(left+232,y+26,205,$"{session.Fill} Füllung · {session.HeldFill} reserviert",14,Paper,true);
+                Label(left+440,y+4,491,session.Error ?? view.Notice,16,Paper,true,true);
+                Label(left+440,y+26,491,view.Timing,15,Gold,true,true);
+                if (view.CanBuild)
+                    Button(left+939,y+6,265,43,view.Kind==WorkKind.Terrain ? $"{view.Tool} bauen" : Title(view.Kind)+" bauen",
+                        ()=>view.Place(view.Kind),true);
+                else if (live.TowerDamaged)
+                    Button(left+939,y+6,265,43,"Reparieren · 1 Holz · 1,6 s",()=>view.Place(WorkKind.Repair),true);
+                else if (session.Suggestion() is { } next)
+                    Button(left+939,y+6,265,43,$"Vorschlag · {next.brush} zeigen",view.Suggest);
             }
             Primary(end ? "Neustart" : game.Paused ? game.Step==0 ? "Start" : "Weiter" : "Pause",
                 end ? "R" : "Leertaste",view.Toggle);

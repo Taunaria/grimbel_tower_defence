@@ -2,12 +2,12 @@
 
 ## Spielen
 
-Die G4-Kopie der SampleScene startet mit der klassischen Mission. **Gelände spielen** und **Klassisch** wechseln nach Bestätigung die
+Die G4-Kopie der SampleScene startet mit der klassischen Mission. Im Zahnradmenü wechseln **Gelände spielen** und **Klassisch** nach Bestätigung die
 Variante und beginnen eine neue Partie. Die Geländevariante verwendet den Boden der
 L5-Karte `flat`. Kessel, Mauer, Zugänge, Hang, Teich und Bauplätze stammen
 aus „Die letzte Lücke“. Die exportierte Testmauer ist kein Missionsgebäude.
 
-- Werkzeug und Länge wählen. Auf das erste Feld klicken. Der Streifen
+- Werkzeug und Länge wählen. „Mehr Werkzeuge“ öffnet Planieren, Glätten, Tausch und Bauplatz. Auf das erste Feld klicken. Der Streifen
   verläuft ein bis vier Felder nach Osten. Die Markierung und das Angebot
   verbrauchen nichts. Bei aktiven „Wegen“ zeigen weiße Punkte den erwarteten Fußweg. Escape verwirft die Auswahl. „Bauen“ bestätigt sie.
 - Der Graben trägt drei Schichten ab. Ein ganzes Feld liefert 27 Erdzellen.
@@ -23,7 +23,7 @@ aus „Die letzte Lücke“. Die exportierte Testmauer ist kein Missionsgebäude
   den ausgewählten Auftrag. Vorrang, Auftragspause und Abbruch wirken ab dem
   nächsten Takt. Mit Q/E drehen, mit dem Mausrad zoomen und mit G das Raster
   einblenden. R startet nach Bestätigung neu.
-- F5 speichert den Befehlsverlauf separat in `last-gap-ground-1.json`.
+- Sichern und Laden stehen im Zahnradmenü. F5 speichert den Befehlsverlauf separat in `last-gap-ground-1.json`.
   F9 spielt ihn auf einer frischen L5-Karte bis zum gesicherten Takt nach
   und pausiert. Der begrenzte Prototyp unterstützt bis zu 100.000 Takte
   und 10.000 Eingaben. Bestehende Karten oder Spielstände werden nicht migriert.

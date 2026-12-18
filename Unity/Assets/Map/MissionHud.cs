@@ -12,8 +12,23 @@ namespace Grimbel.Map
     // and hit rectangles, including the projected route markers.
     internal sealed partial class MissionHud : IDisposable
     {
-        readonly Texture2D sheet=Resources.Load<Texture2D>("Workshop");
-        readonly Dictionary<Rect,Sprite> sprites=new();
+        readonly Font titleFont=Resources.Load<Font>("A2/GrimbelSerifBold");
+        readonly Font font=Resources.Load<Font>("A2/NunitoBold");
+        bool menu,more;
+        Action menuItems,extraTools;
+        readonly Action[] shortcuts=new Action[5];
+        int keyboardSlot;
+
+        public void ReadKeys(Func<KeyCode,bool> down=null,Func<KeyCode,bool> heldKey=null)
+        {
+            keys.Read(n=>{
+                if (n>shortcuts.Length || shortcuts[n-1]==null) return;
+                keyboardSlot=n;
+                shortcuts[n-1]();
+            },Ask,down,heldKey);
+        }
+
+        bool held;
         readonly List<Rect> shields=new();
         readonly WorkshopKeys keys=new();
         public bool Diagnostic { get; private set; }
@@ -21,12 +36,11 @@ namespace Grimbel.Map
         Action accepted;
         string question;
         float left, dock;
-        public bool Modal => accepted!=null || book;
+        public bool Modal => accepted!=null || book || menu || more;
         public WorkshopKeys Keys => keys;
         private readonly Camera camera;
         private readonly Canvas canvas;
         private readonly RectTransform background;
-        private readonly Font font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         private readonly List<Image> panels=new();
         private readonly List<Text> labels=new();
         private readonly List<(Rect area,Action click)> buttons=new();
@@ -34,14 +48,14 @@ namespace Grimbel.Map
         private int header;
         private float width,height,scale;
         private Vector2 cursor;
-        private static readonly Color Ink=new Color32(47,24,16,255), Slate=new Color32(103,54,24,255),
-            Mint=new Color32(117,235,191,255), Gold=new Color32(255,195,94,255),
-            Paper=new Color32(254,245,219,255), Soft=new Color32(234,205,158,255),
-            Coral=new Color32(255,128,100,255);
+        static readonly Color Ink=new Color32(53,29,19,255), Mint=new Color32(148,225,183,255),
+            Gold=new Color32(255,210,114,255), Paper=new Color32(255,240,206,255),
+            Soft=new Color32(255,232,189,255), Coral=new Color32(255,173,133,255);
 
         public MissionHud(Camera camera)
         {
             this.camera=camera;
+            LoadArt();
             canvas=new GameObject("Dorfwacht",typeof(Canvas)).GetComponent<Canvas>();
             canvas.renderMode=RenderMode.ScreenSpaceCamera;
             canvas.worldCamera=camera;
@@ -64,15 +78,16 @@ namespace Grimbel.Map
             return scale;
         }
 
-        public void FrameCamera(float angle,float zoom)
+        public void FrameCamera(float angle,float zoom,bool terrain=false)
         {
+            float bottom=terrain ? 184 : 128;
             float factor=Layout()/camera.pixelHeight;
             float sin=Mathf.Abs(Mathf.Sin(angle*Mathf.Deg2Rad)),cos=Mathf.Abs(Mathf.Cos(angle*Mathf.Deg2Rad));
             camera.orthographicSize=zoom*.515f*Mathf.Max((Width*cos+Depth*sin+1)/camera.aspect,
-                ((Width*sin+Depth*cos)*.74f+3)/(1-188*factor));
+                ((Width*sin+Depth*cos)*.74f+3)/(1-(104+bottom)*factor));
             camera.transform.rotation=Quaternion.Euler(47,angle,0);
             camera.transform.position=new Vector3(Width/2,1.8f,Depth/2)-camera.transform.forward*40
-                -camera.transform.up*(camera.orthographicSize*68*factor);
+                -camera.transform.up*(camera.orthographicSize*(bottom-104)*factor);
         }
 
         private T Element<T>(List<T> pool,int index,Rect rect,Color color) where T:Graphic
@@ -93,7 +108,13 @@ namespace Grimbel.Map
             t.sizeDelta=rect.size;
             t.localRotation=Quaternion.identity;
             item.color=color;
-            if (item is Image image) image.sprite=null;
+            if (item is Image image)
+            {
+                image.sprite=null;
+                image.type=Image.Type.Simple;
+                image.preserveAspect=false;
+                image.pixelsPerUnitMultiplier=1;
+            }
             return item;
         }
 
@@ -103,57 +124,67 @@ namespace Grimbel.Map
         private void Label(float x,float y,float w,string value,int size,Color color,bool bold=false,bool center=false)
         {
             var label=Element(labels,texts++,new Rect(x,y,w,size+8),color);
-            label.font=font;
+            label.font=size>=22 && bold ? titleFont : font;
             label.fontSize=size;
-            label.fontStyle=bold ? FontStyle.Bold : FontStyle.Normal;
+            label.fontStyle=FontStyle.Normal;
             label.alignment=center ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
             label.resizeTextForBestFit=true;
-            label.resizeTextMinSize=12;
+            label.resizeTextMinSize=14;
             label.resizeTextMaxSize=size;
             label.horizontalOverflow=HorizontalWrapMode.Wrap;
-            label.verticalOverflow=VerticalWrapMode.Overflow;
+            label.verticalOverflow=VerticalWrapMode.Truncate;
             label.text=value;
-        }
-
-        // A2 is the source atlas. Slice illustrations and blank lengths of wood,
-        // never the example counters, map or tool captions.
-        void Art(float x,float y,float w,float h,int u,int v,int sw,int sh)
-        {
-            var source=new Rect(u,sheet.height-v-sh,sw,sh);
-            if (!sprites.TryGetValue(source,out var sprite))
-                sprites[source]=sprite=Sprite.Create(sheet,source,Vector2.one*.5f,100,0,SpriteMeshType.FullRect);
-            Box(x,y,w,h,Color.white).sprite=sprite;
         }
 
         void Panel(float x,float y,float w,float h)
         {
             shields.Add(new Rect(x,y,w,h));
-            Box(x,y+3,w,h,Ink);
-            Box(x,y,w,h,new Color32(187,116,46,255));
-            Box(x+2,y+2,w-4,h-4,Ink);
+            Paint(Art.Tafel,x,y,w,h);
         }
 
         void Sign(float x,float y,float w,float h)
         {
             shields.Add(new Rect(x,y,w,h));
-            Art(x,y,28,h,475,14,34,67);
-            Art(x+28,y,w-47,h,507,14,8,67);
-            Art(x+w-19,y,19,h,830,14,23,67);
+            Paint(Art.Schild,x,y,w,h);
         }
 
         void Button(float x,float y,float w,float h,string title,Action click,bool highlight=false)
         {
             var area=new Rect(x,y,w,h);
             buttons.Add((area,click));
-            bool light=area.Contains(cursor) || highlight;
-            Box(x,y,w,h,light ? Paper : new Color32(184,115,53,255));
-            Box(x+1,y+1,w-2,h-2,light ? Gold : Slate);
-            Label(x+3,y+(h-23)/2,w-6,title,15,light ? Ink : Paper,true,true);
+            bool hover=area.Contains(cursor);
+            Paint(hover || highlight ? Art.Aktion : Art.Schild,x,y,w,h,
+                hover && held ? Color.gray : Color.white);
+            Label(x+7,y+(h-24)/2+(hover && held ? 2 : 0),w-14,title,16,hover || highlight ? Ink : Paper,true,true);
         }
 
+#if GRIMBEL_PLAYTEST
+        internal (Vector2 at,bool held)? TestPointer;
+        internal void CheckTypography()
+        {
+            const string sample="Öl, Äste, Füße · 12,5 s · 3/3";
+            foreach (Font face in new[]{font,titleFont})
+            {
+                face.RequestCharactersInTexture(sample,18);
+                if (sample.Any(c=>!face.HasCharacter(c)))
+                    throw new InvalidOperationException("Missing glyph in "+face.name);
+            }
+            Panel(left+322,110,576,54);
+            Label(left+335,122,550,sample+"    ·    123456 Stein / 987654 Holz",18,Paper,true,true);
+        }
+#endif
         public bool Input(Vector3 mouse, bool pressed)
         {
+            held=UnityEngine.Input.GetMouseButton(0);
+            if (pressed) keyboardSlot=0;
             cursor=new Vector2(mouse.x/scale,height-mouse.y/scale);
+#if GRIMBEL_PLAYTEST
+            if (TestPointer is { } test)
+            {
+                cursor=new Vector2(left+test.at.x,height-test.at.y);
+                held=test.held;
+            }
+#endif
             for (int i=buttons.Count-1;i>=0;i--)
                 if (buttons[i].area.Contains(cursor))
                 {
@@ -163,11 +194,12 @@ namespace Grimbel.Map
             return Modal || shields.Exists(r=>r.Contains(cursor));
         }
 
-        public void Ask(string title,Action action) { question=title; accepted=action; book=false; }
-        public void Dismiss() { accepted=null; book=false; }
+        public void Ask(string title,Action action) { question=title; accepted=action; book=menu=more=false; }
+        public void Dismiss() { accepted=null; book=menu=more=false; }
         public void Reset()
         {
             Dismiss();
+            keyboardSlot=0;
             paths=false;
             keys.Clear();
         }
@@ -179,11 +211,12 @@ namespace Grimbel.Map
 #endif
         }
 
-        public bool ReadOverlay()
+        public bool ReadOverlay(Func<KeyCode,bool> down=null)
         {
-            if (UnityEngine.Input.GetKeyDown(KeyCode.F3)) ToggleDiagnostic();
+            down ??= UnityEngine.Input.GetKeyDown;
+            if (down(KeyCode.F3)) ToggleDiagnostic();
             if (!Modal) return false;
-            if (UnityEngine.Input.GetKeyDown(KeyCode.Escape)) Dismiss();
+            if (down(KeyCode.Escape)) Dismiss();
             return true;
         }
 
@@ -192,14 +225,19 @@ namespace Grimbel.Map
             images=texts=0;
             buttons.Clear();
             shields.Clear();
+            menuItems=extraTools=null;
+            Array.Clear(shortcuts,0,shortcuts.Length);
             header=60;
             left=(width-1220)/2;
-            shields.Add(new Rect(left,0,1220,56));
+            shields.Add(new Rect(left,0,1220,59));
             dock=height-128;
         }
 
         void Overlay(GameSimulation game,bool visitor=false)
         {
+#if GRIMBEL_PLAYTEST
+            if (TestPointer?.held==true) CheckTypography();
+#endif
             if (Diagnostic)
             {
                 Panel(left+12,115,286,86);
@@ -211,9 +249,9 @@ namespace Grimbel.Map
             {
                 var point=Project(MissionModels.Point(keys.Cell));
                 Box(point.x-7,point.y-7,14,14,Gold).rectTransform.localRotation=Quaternion.Euler(0,0,45);
-                Panel(left+325,112,564,45);
-                Label(left+336,121,492,keys.Name+"   ·   Strg + 1–9 belegen/lösen    ·    Alt + "+(keys.Binding=="" ? "–" : keys.Binding),16,Paper,true);
-                Button(left+842,118,40,32,"×",keys.Clear);
+                Panel(left+5,60,469,45);
+                Label(left+18,70,402,keys.Name+"   ·   Strg + 1–9 belegen/lösen    ·    Alt + "+(keys.Binding=="" ? "–" : keys.Binding),16,Paper,true);
+                Button(left+421,66,40,32,"×",keys.Clear);
             }
             if (!Modal) return;
             buttons.Clear();
@@ -222,7 +260,14 @@ namespace Grimbel.Map
             Box(0,0,width,height,new Color(0,0,0,.62f));
             float x=width/2-270,y=height/2-120;
             Panel(x,y,540,240);
-            if (book)
+            if (menu || more)
+            {
+                Label(x+24,y+12,490,more ? "Weitere Erdarbeiten" : "Werkstatt   ·   Optionen",23,Gold,true,true);
+                if (more) extraTools?.Invoke();
+                else menuItems?.Invoke();
+                Button(x+155,y+185,230,41,"Zurück   Esc",Dismiss);
+            }
+            else if (book)
             {
                 Label(x+24,y+12,490,"Feldbuch   ·   Die letzte Lücke",23,Gold,true);
                 Label(x+24,y+56,490,"Den Kessel zwei Wellen lang schützen.",18,Paper,true);
@@ -328,7 +373,7 @@ namespace Grimbel.Map
         {
             if (!canvas) return;
             canvas.gameObject.SetActive(false);
-            foreach (var sprite in sprites.Values) GapView.Release(sprite);
+            foreach (var sprite in sprites) GapView.Release(sprite);
             if (Application.isPlaying) UnityEngine.Object.Destroy(canvas.gameObject);
             else UnityEngine.Object.DestroyImmediate(canvas.gameObject);
         }
