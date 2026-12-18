@@ -142,7 +142,7 @@ namespace Grimbel.Map
             UpdateOverlay();
         }
 
-        internal SummerLook CreateLook() => new(eye,land,terrain);
+        internal SummerLook CreateLook() => new(eye,land,terrain,scenery,paint);
 
         public void ShowGrid(bool value)
         {

@@ -90,3 +90,37 @@ Kontrollbilder.
   dann 200 reale Bildabstände am Frameende für Schritte 236 bis 435.
   Median aus Rang 100 und 101, P95 aus Rang 190, Maximum mit Schritt
   und Einzelwert für den Mauerabschluss bei 326. Keine isolierte GPU-Zeit.
+
+## PP3 · Selektive Unschärfe
+
+Im klassischen Einzelspiel **Umschalt** halten und F6 (A, scharf), F7 (B,
+dezent), F8 (C, Vorschau) oder F10 (Maske) drücken. Alle vier bauen auf
+PP1-C auf. Ohne Umschalt gelten weiter die PP1-Tasten. Der Spielstart bleibt
+unverändert. Beim Öffnen der Netzwerkansicht endet der Vergleich.
+
+Nach der Farbkorrektur und Bloom zeichnet die Rasterkamera vor den Linien
+nur die windbewegten Nadelkronen mit identischer Tiefe und Windphase in
+eine Maske. Schwarz schützt die Welt, hellere Graustufen erhöhen den Anteil
+der Unschärfe. Raster, Markierungen und HUD erscheinen darüber in Farbe.
+Nur sichtbare Nadelpixel liefern Farben an andere Nadelpixel. Der Effekt
+steigt zwischen 32 und 93 Prozent der halben Kartenausdehnung entlang
+der horizontalen Blickrichtung weich an. B mischt bis zu 48 Prozent mit
+einer Standardabweichung von 3,5 cm, C bis zu 100 Prozent mit 10 cm.
+Die Standardabweichung entspricht je nach Zoom 0,5 bis 3,5 Bildpunkten.
+Ohne Zwischenbild oder mit MSAA bleibt die Welt scharf.
+
+Für den automatischen Vergleich den Mac-Ablauf oben mit eigenem OUT,
+`-pp3` anstelle von `-pp1` und dem Log-Präfix PP3 verwenden. An den
+Swift-Aufruf ebenfalls `-pp3` anhängen. Zusätzlich im Repository ausführen
+(Python 3 mit Pillow, die PNG-Dateien bleiben unverändert).
+
+```sh
+python3 Tests/PP1/check_focus.py "$OUT/LastGap"
+```
+
+Der Player prüft zusätzlich die Bewegung in Pause von −12° bis 20° bei
+Zoom 1 bis 0,8 und nimmt Serien mit Raster und beim Eintritt des ersten
+Gegners auf. Im isolierten UI-Vergleich müssen A, B und C übereinstimmen.
+Für die Beurteilung von Säumen und fließenden Übergängen im Spiel drehen,
+zoomen und pausieren. Die Tannenkronen sollen innen weicher werden, ohne
+dass die Kanten der Spielfiguren, Warnungen oder Bauhilfen verschwimmen.

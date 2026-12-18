@@ -1,9 +1,11 @@
 import AppKit
 
 // Run in the player's LastGap output directory. Original files stay untouched.
+let pp3 = CommandLine.arguments.contains("-pp3")
+let series = pp3 ? "PP3" : "PP1"
 let sizes = [(1280,720),(1920,1080)]
 func load(_ size: (Int,Int), _ name: String) throws -> NSBitmapImageRep {
-    let path = "PP1-\(size.0)x\(size.1)-\(name).png"
+    let path = "\(series)-\(size.0)x\(size.1)-\(name).png"
     let bytes = try Data(contentsOf: URL(fileURLWithPath:path))
     guard let image = NSBitmapImageRep(data:bytes),
           image.pixelsWide == size.0 && image.pixelsHigh == size.1 else { fatalError(path) }
@@ -32,12 +34,12 @@ for (motif,tick) in [("Planung",0),("Angriff",470)] {
         for (i,key) in ["A","B","C"].enumerated() {
             let frame = try load(size,"\(motif)-\(key)")
             let x = 16+i*976
-            let title = ["Ausgangsbild","Farbkorrektur","Farbkorrektur + Bloom"][i]
+            let title = pp3 ? ["PP1-C · scharf","Sanfte Unschärfe","Diorama-Vorschau"][i] : ["Ausgangsbild","Farbkorrektur","Farbkorrektur + Bloom"][i]
             label("\(key)    \(title)     /     \(size.0) × \(size.1)",x:x,top:top)
             frame.draw(in:NSRect(x:x,y:height-top-586,width:960,height:540))
         }
     }
     context.flushGraphics()
     NSGraphicsContext.restoreGraphicsState()
-    try sheet.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"PP1-\(motif)-ABC.png"))
+    try sheet.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"\(series)-\(motif)-ABC.png"))
 }

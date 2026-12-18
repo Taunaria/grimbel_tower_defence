@@ -12,8 +12,17 @@ namespace Grimbel.Map
     {
         readonly Look[] presets = { Look.A, Look.B, Look.C };
 
-        IEnumerator CompareLooks()
+        IEnumerator CompareLooks(bool pp3)
         {
+            string run = pp3 ? "PP3" : "PP1";
+            void Select(Look preset)
+            {
+                if (!pp3) view.SelectLook(preset);
+                else view.SelectLook(Look.C,preset switch
+                {
+                    Look.B => Focus.Light, Look.C => Focus.Strong, _ => Focus.Sharp
+                });
+            }
             var land = GetComponent<GapView>();
             land.enabled = false; // Own the clock and pointer, including during PNG encoding.
             var camera = Camera.main;
@@ -36,7 +45,7 @@ namespace Grimbel.Map
                 hud.Speech = true;
                 view.Models.Gestures.Seed(758);
                 view.Restart();
-                view.SelectLook(preset);
+                Select(preset);
                 view.HandleHud(Vector3.zero,false);
                 Press(480,72);
                 hud.TestTime = 1;
@@ -62,7 +71,7 @@ namespace Grimbel.Map
                 {
                     image.ReadPixels(new Rect(0,0,image.width,image.height),0,0);
                     var bytes = image.EncodeToPNG();
-                    File.WriteAllBytes(Path.Combine(output,$"PP1-{size}-{name}.png"),bytes);
+                    File.WriteAllBytes(Path.Combine(output,$"{run}-{size}-{name}.png"),bytes);
                     return bytes;
                 }
                 finally { Destroy(image); }
@@ -70,7 +79,7 @@ namespace Grimbel.Map
 
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
-            Debug.Log($"PP1 {size} {SystemInfo.deviceModel} {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsDeviceType} vsync={QualitySettings.vSyncCount}");
+            Debug.Log($"{run} {size} {SystemInfo.deviceModel} {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsDeviceType} vsync={QualitySettings.vSyncCount}");
             if (Environment.GetCommandLineArgs().Contains("-timings"))
             {
                 // Three balanced orders. No readback or file output in the measured interval.
@@ -94,25 +103,28 @@ namespace Grimbel.Map
                     int peak = Array.IndexOf(samples,samples.Max())+236;
                     double wall = samples[326-236];
                     Array.Sort(samples);
-                    Debug.Log(FormattableString.Invariant($"PP1 ms {size} {round+1} {preset} median={(samples[99]+samples[100])/2:F3} p95={samples[189]:F3} max={samples[199]:F3} peak={peak} wall={wall:F3}"));
+                    Debug.Log(FormattableString.Invariant($"{run} ms {size} {round+1} {preset} median={(samples[99]+samples[100])/2:F3} p95={samples[189]:F3} max={samples[199]:F3} peak={peak} wall={wall:F3}"));
                 }
-                Debug.Log("PP1 timings passed");
+                Debug.Log($"{run} timings passed");
                 yield break;
             }
 
             ResetBoard(Look.A);
             yield return rendered;
             var pose = (camera.transform.position,camera.transform.rotation,camera.orthographicSize);
-            Debug.Log($"PP1 camera {pose.Item1:F5} {pose.Item2:F6} {pose.Item3:F6}");
-            IEnumerator Series(string motif)
+            Debug.Log($"{run} camera {pose.Item1:F5} {pose.Item2:F6} {pose.Item3:F6}");
+            IEnumerator Series(string motif, bool turned=false)
             {
                 string before = State();
+                if (turned) view.FrameLook(20,.8f);
+                var fixedPose = (camera.transform.position,camera.transform.rotation,camera.orthographicSize);
                 byte[] original = null, graded = null;
                 foreach (var preset in new[]{Look.A,Look.B,Look.C,Look.A})
                 {
-                    view.SelectLook(preset);
+                    Select(preset);
                     if (motif=="UI") camera.cullingMask = 0;
                     view.Frame();
+                    if (turned) view.FrameLook(20,.8f);
                     // The PC renderer cycles seven blue-noise maps per camera and chooses
                     // fresh UV offsets. Align the first world pass across stacks.
                     for (int n=0; n<7; n++) yield return rendered;
@@ -120,16 +132,24 @@ namespace Grimbel.Map
                     UnityEngine.Random.InitState(758);
                     yield return rendered;
                     UnityEngine.Random.state = random;
-                    Require(before==State() && pose==(camera.transform.position,camera.transform.rotation,camera.orthographicSize), motif+" state or camera");
+                    Require(before==State() && fixedPose==(camera.transform.position,camera.transform.rotation,camera.orthographicSize), motif+" state or camera");
                     bool back = preset==Look.A && original!=null;
                     var png = Image(motif+"-"+(back ? "back" : preset.ToString()));
                     if (back) Require(original.SequenceEqual(png), motif+" A return");
                     else if (preset==Look.A) original = png;
                     else if (preset==Look.B) graded = png;
-                    else if (motif=="UI") Require(graded.SequenceEqual(png),"UI affected by bloom");
-                    else if (motif=="Planung" || motif=="Angriff")
+                    else if (motif=="UI") Require(graded.SequenceEqual(png) && (!pp3 || original.SequenceEqual(png)),"UI affected");
+                    else
                         Require(!original.SequenceEqual(graded) && !graded.SequenceEqual(png),motif+" missing effect");
                     for (int n=0; n<6; n++) yield return rendered;
+                }
+                if (pp3 && motif!="UI")
+                {
+                    view.SelectLook(Look.C,Focus.Mask);
+                    if (turned) view.FrameLook(20,.8f);
+                    yield return rendered;
+                    Image(motif+"-Maske");
+                    Select(Look.A);
                 }
             }
             yield return Series("Planung");
@@ -148,6 +168,16 @@ namespace Grimbel.Map
             view.Frame();
             yield return rendered;
             Image("Raster");
+            if (pp3)
+            {
+                for (int n=0;n<=32;n++)
+                {
+                    view.FrameLook(-12+n,1-n/160f);
+                    yield return rendered;
+                    Require(view.Game.Paused && view.Game.Step==0,"PP3 paused orbit");
+                }
+                yield return Series("Raster-Zoom",true);
+            }
             view.FrameLook(20,.8f);
             yield return rendered;
             Require(camera.transform.position!=pose.Item1 && view.Game.Step==0 && view.Game.Paused,"PP1 turn during pause");
@@ -155,14 +185,22 @@ namespace Grimbel.Map
             land.ShowGrid(false);
             ResetBoard(Look.A);
             StartWall();
+            bool edge = false;
             for (int tick=1; tick<=470; tick++)
             {
                 Tick(tick);
                 yield return rendered;
+                if (pp3 && !edge && view.Game.Mission.Capture().Attackers.Any(a=>a.Active && a.Cell==LastGap.Entrance))
+                {
+                    edge = true;
+                    Debug.Log($"PP3 entrance tick {tick}");
+                    yield return Series("Rand",true);
+                }
             }
+            Require(!pp3 || edge,"PP3 entrance");
             Require(view.Game.Mission.Capture().Attackers.Any(a=>a.Active),"PP1 attacker");
             yield return Series("Angriff");
-            Debug.Log("PP1 captures passed");
+            Debug.Log($"{run} captures passed");
         }
     }
 }

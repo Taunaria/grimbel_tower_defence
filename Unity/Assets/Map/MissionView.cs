@@ -453,17 +453,18 @@ namespace Grimbel.Map
 
         SummerLook look;
 
-        internal void SelectLook(Look preset)
+        internal void SelectLook(Look preset, Focus focus = Focus.Sharp)
         {
             if (session!=null || (look==null && preset==Look.A)) return;
             look ??= land.CreateLook();
-            look.Select(preset);
+            look.Select(preset,focus);
             hud.SeparateUI(preset!=Look.A);
         }
 
         internal void OpenNetwork()
         {
             if (session != null || Network != null) return;
+            SelectLook(Look.A);
             previousBackground = Application.runInBackground;
             Application.runInBackground = true;
             Network = new LanRoom(Application.version + "-" + LastGapMission.Version);
@@ -532,9 +533,11 @@ namespace Grimbel.Map
                 OpenNetwork();
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.F6)) SelectLook(Look.A);
-            if (Input.GetKeyDown(KeyCode.F7)) SelectLook(Look.B);
-            if (Input.GetKeyDown(KeyCode.F8)) SelectLook(Look.C);
+            bool focus = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (Input.GetKeyDown(KeyCode.F6)) SelectLook(focus ? Look.C : Look.A);
+            if (Input.GetKeyDown(KeyCode.F7)) SelectLook(focus ? Look.C : Look.B,focus ? Focus.Light : Focus.Sharp);
+            if (Input.GetKeyDown(KeyCode.F8)) SelectLook(Look.C,focus ? Focus.Strong : Focus.Sharp);
+            if (focus && Input.GetKeyDown(KeyCode.F10)) SelectLook(Look.C,Focus.Mask);
             bool modal=hud.ReadOverlay();
             if (Coop != null)
             {

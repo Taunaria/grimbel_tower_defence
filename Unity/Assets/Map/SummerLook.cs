@@ -16,13 +16,17 @@ namespace Grimbel.Map
         readonly Volume volume;
         readonly VolumeProfile profile;
         readonly Bloom bloom;
-        readonly MeshFilter surface, overlay;
+        readonly MeshFilter surface, overlay, scenery;
+        readonly Material paint;
+        DioramaPass diorama;
         readonly Material terrain, lines;
         internal Look Current { get; private set; }
 
-        internal SummerLook(Camera world, MeshFilter surface, Material terrain)
+        internal SummerLook(Camera world, MeshFilter surface, Material terrain, MeshFilter scenery, Material paint)
         {
             this.world = world;
+            this.scenery = scenery;
+            this.paint = paint;
             this.surface = surface;
             this.terrain = terrain;
             originalMask = world.cullingMask;
@@ -63,9 +67,11 @@ namespace Grimbel.Map
             renderer.receiveShadows = false;
         }
 
-        internal void Select(Look look)
+        internal void Select(Look look, Focus focus)
         {
             Current = look;
+            if (focus != Focus.Sharp) diorama ??= new DioramaPass(ink,scenery,paint);
+            if (diorama != null) diorama.Mode = focus;
             bool separate = look != Look.A;
             volume.enabled = separate;
             bloom.intensity.Override(look == Look.C ? .18f : 0);
@@ -97,6 +103,7 @@ namespace Grimbel.Map
             if (terrain) terrain.SetFloat("_SeparateInk", 0);
             if (data && ink) data.cameraStack.Remove(ink);
             if (volume) volume.enabled = false;
+            diorama?.Dispose();
             GapView.Release(lines);
             foreach (var component in profile.components) GapView.Release(component);
             if (overlay) GapView.Release(overlay.gameObject);

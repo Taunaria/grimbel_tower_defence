@@ -140,9 +140,10 @@ namespace Grimbel.Map
             Require(view.Game.Paused && view.Game.Step == 0 && view.Game.Seed == 758 && view.Game.Mission.Cauldron == 3 &&
                 view.Game.Construction.Free.Equals(new Materials(6, 2)), "initial state");
 
-            if (Environment.GetCommandLineArgs().Contains("-pp1"))
+            bool pp3 = Environment.GetCommandLineArgs().Contains("-pp3");
+            if (pp3 || Environment.GetCommandLineArgs().Contains("-pp1"))
             {
-                yield return CompareLooks();
+                yield return CompareLooks(pp3);
                 Application.Quit(0);
                 yield break;
             }
