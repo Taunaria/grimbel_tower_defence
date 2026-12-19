@@ -24,12 +24,23 @@ namespace Grimbel.Map
         internal void CheckMap(LanRoom room,int seconds)
         {
             CheckLabels();
-            if (!VisibleResult(room.Options.Map) || !VisibleResult(room.Options.Goal) ||
+            if (!VisibleResult("1 passende Karte") || !VisibleResult("Zufallskarte") ||
+                controls.Any(c=>c.key=="draw")!=room.Host || controls.Any(c=>c.key=="dice")!=room.Host ||
+                !VisibleResult(room.Options.Map) || !VisibleResult(room.Options.Goal) ||
                 !VisibleResult(room.Lineup.Mode) || !VisibleResult(room.Options.Seats+" Spieler") ||
                 !VisibleResult(seconds+" s") || controls.Any(c=>c.key=="applyMap")!=room.Host ||
                 controls.Any(c=>c.key=="longer")!=room.Host || !controls.Any(c=>c.key=="back"))
                 throw new InvalidOperationException("Map preview content or role mismatch");
         }
+        internal void DiceFixture(double start,bool miss,bool speech,bool reduced)
+        {
+            Speech=speech;
+            Reduced=reduced;
+            TestTime=start;
+            ThrowDice(miss);
+        }
+
+        internal bool DiceSpeech => VisibleResult(DiceLine);
         internal void CheckRules(LanRoom room,int seconds)
         {
             CheckLabels();
@@ -45,7 +56,7 @@ namespace Grimbel.Map
         {
             CheckLabels();
             if (room.MapConflict==null || !VisibleResult(room.MapConflict) ||
-                controls.Any(c=>c.key is "primary" or "applyMap" or "shorter" or "longer") ||
+                controls.Any(c=>c.key is "primary" or "applyMap" or "shorter" or "longer" or "draw" or "dice") ||
                 !controls.Any(c=>c.key=="back"))
                 throw new InvalidOperationException("Missing map warning or unsafe control");
         }
@@ -144,6 +155,65 @@ namespace Grimbel.Map
             File.WriteAllBytes(Path.Combine(folder,role+"-"+name+".jpg"),pic.EncodeToJPG(90));
             Destroy(pic);
             Debug.Log($"LanCheck {role} {name} page={room?.Page} ready={room?.Ready} hits={room?.Discovery?.Discoveries} focus={Hud.NetworkFocus}");
+        }
+
+        IEnumerator CheckDraw(bool host)
+        {
+            int revision=room.Revision;
+            if (host)
+            {
+                Require(Hud.NetworkFocus=="shorter","initial map focus");
+                Hud.NetworkTab();
+                Hud.NetworkTab();
+                Hud.NetworkTab();
+                Require(Hud.NetworkFocus=="draw","draw focus");
+                Hud.NetworkEnter();
+                Require(room.Preview.HasValue,"preview must not wait for animation");
+                Hud.NetworkEnter();
+            }
+            yield return Until(()=>room.Preview.HasValue,"shared dice preview");
+            yield return Shot("draw");
+            Hud.CheckMap(room,45);
+            Require(room.Revision==revision && room.Ready && !room.Started &&
+                room.Preview.Value.Equals(room.Options),"draw changed lobby");
+            yield return Barrier("draw");
+            if (host)
+            {
+                bool speech=Hud.Speech;
+                foreach (string pose in new[]{"normal","drop","muted","still"})
+                {
+                    double start=(Hud.TestTime ?? Time.unscaledTimeAsDouble)+70;
+                    Hud.DiceFixture(start,pose!="normal",pose!="muted",pose=="still");
+                    foreach (double offset in new[]{.20,.95,1.35})
+                    {
+                        Hud.TestTime=start+offset;
+                        yield return Shot("dice-"+pose+"-"+Math.Round(offset*100));
+                        Hud.CheckMap(room,45);
+                        Require(Hud.DiceSpeech==(pose=="drop" && offset>.8),"dice line "+pose);
+                    }
+                    if (pose=="drop")
+                    {
+                        Hud.DiceFixture(start+6,true,true,false);
+                        Hud.TestTime=start+7;
+                        yield return Shot("cooldown");
+                        Require(!Hud.DiceSpeech,"repeated dice line");
+                    }
+                }
+                Hud.Speech=speech;
+                Hud.Reduced=false;
+                Hud.TestTime=null;
+                Hud.NetworkClick("back");
+            }
+            yield return Until(()=>!room.Preview.HasValue,"preview cancelled");
+            yield return Shot("draw-cancel");
+            Require(room.Ready && room.Revision==revision,"draw cancel reset readiness");
+            if (host)
+            {
+                Hud.NetworkEnter();
+                yield return null;
+                yield return rendered;
+            }
+            yield return Barrier("draw-cancel");
         }
 
         IEnumerator CheckFreeSeat()
@@ -493,6 +563,7 @@ namespace Grimbel.Map
             yield return Shot("preview");
             Hud.CheckMap(room,45);
             yield return Barrier("preview");
+            yield return CheckDraw(host);
             if (host)
             {
                 Require(Hud.NetworkFocus=="shorter","initial map focus");
@@ -616,6 +687,7 @@ namespace Grimbel.Map
             Hud.CheckMapConflict(room);
             Hud.NetworkClick("maps");
             yield return Shot("blocked",true);
+            Require(Hud.VisibleResult("0 passende Karten"),"missing empty draw");
             Hud.CheckMapConflict(room);
             Hud.NetworkClick("back");
             Hud.DrawNetwork(room,()=>{});

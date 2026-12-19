@@ -84,7 +84,13 @@ namespace Grimbel.Map
                 return;
             }
             if (teamDraft.HasValue) { teamDraft=null; selectedPlayer=null; active="teams"; return; }
-            if (optionsDraft.HasValue) { optionsDraft=null; active=editingRules ? "rules" : "maps"; return; }
+            if (optionsDraft.HasValue)
+            {
+                room.CancelPreview();
+                optionsDraft=null;
+                active=editingRules ? "rules" : "maps";
+                return;
+            }
             if (edit is "name" or "alias") { edit=null; return; }
             if (details) { details=false; return; }
             switch (room.Page)
@@ -349,36 +355,64 @@ namespace Grimbel.Map
         {
             Ambient("Lobby");
             Heading(room.Host ? "Karte wählen" : "Kartenvorschau",234,7,494,90);
-            // The one playable card uses the text-free gate scene from the lobby.
-            // Guests follow the live room, while the host edits a private snapshot.
-            var choice=room.Host ? optionsDraft.Value : room.Options;
+            var choice=room.Preview ?? (room.Host ? optionsDraft.Value : room.Options);
             bool stale=room.Host && draftRevision!=room.Revision;
-            string conflict=room.Conflict(choice);
-            Plate(Art.Pergament,229,298,334,85);
-            TypeAt(243,310,306,choice.Map,26,Ink,true);
-            TypeAt(240,348,312,room.Lineup.Mode,18,Ink);
+            int count=room.Compatible(choice).Count;
+            string conflict=stale ? "Belegung geändert. Öffne die Kartenauswahl erneut." :
+                room.Conflict(choice) ?? (count==0 ? "Keine passende Karte. Prüfe Teams und Dörfer." : null);
+            bool editable=room.Host && !stale;
+            ArtPart("Search",new Rect(323,438,275,49),Area(68,104,824,378));
+            Plate(Art.Tafel,60,96,840,396);
+            Plate(Art.Schild,84,116,258,229);
+            string quip=DiceCard();
+            Plate(Art.Pergament,84,279,258,69);
+            TypeAt(95,289,236,"Zufallskarte",21,Ink,true);
+            TypeAt(96,317,234,count==1 ? "1 passende Karte" : count+" passende Karten",16,Ink);
 
-            ArtPart("Search",new Rect(323,438,275,49),Area(572,115,287,271));
-            Plate(Art.Tafel,571,111,294,279);
-            Plate(Art.Kessel,683,123,70,69);
-            TypeAt(588,194,260,$"{choice.Seats} Spieler",23,Gold,true);
-            TypeAt(586,228,264,choice.Goal,18,Paper);
-            TypeAt(591,266,254,"Aufbauzeit",18,Gold);
-            TypeAt(647,304,142,choice.BuildSeconds+" s",27,Paper,true);
-            if (room.Host && !stale && conflict==null)
+            // Only the text-free gate from A2 #267 belongs to the playable map.
+            ArtPart("Dice",new Rect(349,122,262,172),Area(354,116,263,173));
+            Plate(Art.Pergament,353,279,265,69);
+            TypeAt(364,289,243,choice.Map,21,Ink,true);
+            TypeAt(363,317,245,room.Lineup.Mode,16,Ink);
+            Plate(Art.Kessel,716,117,65,66);
+            TypeAt(629,186,238,$"{choice.Seats} Spieler",21,Gold,true);
+            TypeAt(625,218,248,choice.Goal,18,Paper);
+            TypeAt(630,258,236,"Aufbauzeit",17,Gold);
+            TypeAt(683,295,130,choice.BuildSeconds+" s",25,Paper,true);
+            if (editable && conflict==null)
             {
-                Command("shorter","‹",596,294,55,50,()=>optionsDraft=choice.NextTime(-1),Art.Aktion,27);
-                Command("longer","›",785,294,55,50,()=>optionsDraft=choice.NextTime(1),Art.Aktion,27);
-                Command("applyMap","Karte übernehmen",565,397,297,83,()=>
+                void Adjust(int direction)
+                {
+                    if (room.Revision!=draftRevision) return;
+                    room.CancelPreview();
+                    optionsDraft=choice.NextTime(direction);
+                }
+                Command("shorter","‹",634,285,53,49,()=>Adjust(-1),Art.Aktion,27);
+                Command("longer","›",808,285,53,49,()=>Adjust(1),Art.Aktion,27);
+                Command("applyMap","Karte übernehmen",565,405,297,75,()=>
                 {
                     if (room.Confirm(choice,draftRevision,Now)) back();
-                },Art.Start,24);
+                },Art.Start,23);
             }
-            else Command("",conflict!=null || stale ? "Übernahme gesperrt" : "Gastgeber wählt",565,397,297,83,null,Art.Schild,21);
-            if (stale || conflict!=null)
-                Command("",conflict ?? "Belegung geändert. Öffne die Kartenauswahl erneut.",105,159,452,61,null,Art.Schild,17);
-            else TypeAt(590,352,254,room.Host ? "Vorgabe wählen" : "Aktuelle Vorgabe",16,Soft);
-            Command("back","Zurück",106,404,247,70,back,Art.Schild,22);
+            else Command("",conflict!=null ? "Übernahme gesperrt" : "Gastgeber wählt",565,405,297,75,null,Art.Schild,21);
+
+            if (editable && count>0)
+            {
+                void Roll()
+                {
+                    if (!room.Draw(choice,draftRevision,Now)) return;
+                    optionsDraft=room.Preview;
+                    ThrowDice(diceMotion.Next(5)==0);
+                }
+                Command("draw",room.Preview.HasValue && count>1 ? "Erneut auslosen" :
+                    count==1 ? "Karte zeigen" : "Karte auslosen",317,408,242,69,Roll,Art.Aktion,20);
+                Hit("dice",Area(84,116,258,232),Roll);
+            }
+            else Command("",count==0 ? "Kein Treffer" : "Zufallskarte",317,409,242,68,null,Art.Schild,19);
+            string hint=room.Preview.HasValue ? "Vorschau · "+choice.Map+" · "+choice.BuildSeconds+" s" :
+                count==1 ? "Nur diese Karte passt zu euren Teams und Regeln." : "Alle müssen die Karte installiert haben.";
+            TypeAt(87,359,786,conflict ?? quip ?? hint,19,conflict!=null ? Gold : Paper);
+            Command("back","Zurück",98,408,211,69,back,Art.Schild,22);
         }
 
         void Badge(LanTeam team,float x,float y,float side)
@@ -630,6 +664,8 @@ namespace Grimbel.Map
                 void OpenOptions(bool rules)
                 {
                     editingRules=rules;
+                    fumble=quip=false;
+                    diceStart=Now;
                     optionsDraft=options;
                     draftRevision=revision;
                 }
@@ -642,6 +678,8 @@ namespace Grimbel.Map
                 },Art.Aktion,17);
                 if (room.MapConflict!=null)
                     Command("",room.MapConflict,105,159,452,61,null,Art.Schild,17);
+                else if (room.Preview is LanOptions preview)
+                    Command("","Vorschau · "+preview.Map+" · "+preview.BuildSeconds+" s",105,159,452,61,null,Art.Schild,18);
             }
             ArtPart("Search",new Rect(323,438,275,49),Area(580,116,275,43));
             Badge(team,589,115,44);

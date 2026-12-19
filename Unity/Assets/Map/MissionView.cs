@@ -478,6 +478,7 @@ namespace Grimbel.Map
             previousBackground = Application.runInBackground;
             Application.runInBackground = true;
             const string preference = "LastGap.Lan.Options.v1";
+            const string history = "LastGap.Lan.LastPlayed";
             string version = Application.version + "-" + LastGapMission.Version;
             // Last Gap is compiled into the player and already loaded before opening LAN.
             string installedMap = Game.Mission != null && land.Map != null ? LanOptions.LastGapId : "";
@@ -490,7 +491,11 @@ namespace Grimbel.Map
                 {
                     PlayerPrefs.SetString(preference, value);
                     PlayerPrefs.Save();
-                }, installedMap);
+                }, installedMap, lastPlayed: PlayerPrefs.GetString(history), rememberPlayed: map =>
+                {
+                    PlayerPrefs.SetString(history, map);
+                    PlayerPrefs.Save();
+                });
             hud.Reset();
             models.Interrupt();
             hud.DrawNetwork(Network, CloseNetwork);

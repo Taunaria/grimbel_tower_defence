@@ -441,6 +441,7 @@ namespace Grimbel.Map
             foreach (var picture in networkArt.Values) if (picture) GapView.Release(picture);
             foreach (var picture in pictures.Values) if (picture) GapView.Release(picture);
             foreach (var pose in poses) if (pose) GapView.Release(pose);
+            if (restingBuilder) GapView.Release(restingBuilder);
             foreach (var sprite in sprites) GapView.Release(sprite);
             if (Application.isPlaying) UnityEngine.Object.Destroy(canvas.gameObject);
             else UnityEngine.Object.DestroyImmediate(canvas.gameObject);

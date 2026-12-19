@@ -6,7 +6,7 @@ namespace Grimbel.Map
     // Same pooled canvas, material and hit testing as the other A2 pictures.
     internal sealed class WorkshopImage : Image
     {
-        internal enum Layer { Still, Portrait, Lids, Page, Scene, Glow, Crest }
+        internal enum Layer { Still, Portrait, Lids, Page, Scene, Glow, Crest, Die }
         Layer layer;
         float amount;
 
@@ -22,6 +22,7 @@ namespace Grimbel.Map
         {
             if (layer==Layer.Still) { base.OnPopulateMesh(mesh); return; }
             mesh.Clear();
+            if (layer==Layer.Die) { Die(mesh); return; }
             if (layer==Layer.Scene) { Scene(mesh); return; }
             if (layer==Layer.Crest) { Crest(mesh); return; }
             if (layer==Layer.Glow) { Glow(mesh); return; }
@@ -85,6 +86,57 @@ namespace Grimbel.Map
                 mesh.AddTriangle(start+2,start+3,start+5);
                 mesh.AddTriangle(start+5,start+3,start+4);
             }
+        }
+
+        // Orthographic cube. Draw only the three front faces, with pips in face space.
+        void Die(VertexHelper mesh)
+        {
+            float side=rectTransform.rect.width;
+            var center=new Vector2(side,-side)*.5f;
+            var spin=Quaternion.Euler(22+amount,32+amount,14+amount*2);
+            void Face(Vector3 normal,Vector3 right,int number)
+            {
+                normal=spin*normal;
+                if (normal.z>=0) return;
+                right=spin*right;
+                var up=Vector3.Cross(right,normal);
+                // Keep depth for visibility only. The camera canvas clips vertices in front of its plane.
+                Vector2 Point(float x,float y) => center+(Vector2)(normal+x*right+y*up)*(side*.33f);
+                void Square(float r,Color tint)
+                {
+                    int n=mesh.currentVertCount;
+                    mesh.AddVert(Point(-r,-r),tint,Vector2.zero);
+                    mesh.AddVert(Point(-r,r),tint,Vector2.zero);
+                    mesh.AddVert(Point(r,r),tint,Vector2.zero);
+                    mesh.AddVert(Point(r,-r),tint,Vector2.zero);
+                    mesh.AddTriangle(n,n+1,n+2);
+                    mesh.AddTriangle(n,n+2,n+3);
+                }
+                Square(1,new Color32(143,72,19,255));
+                Square(.95f,Color.Lerp(new Color32(241,149,48,255),new Color32(255,251,209,255),
+                    Mathf.Clamp01(.64f+.54f*normal.y-.29f*normal.x)));
+                void Pip(float x,float y)
+                {
+                    int n=mesh.currentVertCount;
+                    for (int i=0;i<10;i++)
+                    {
+                        float angle=i*Mathf.PI/5;
+                        mesh.AddVert(Point(x+.164f*Mathf.Cos(angle),y+.164f*Mathf.Sin(angle)),
+                            new Color32(65,30,17,255),Vector2.zero);
+                        if (i>=2) mesh.AddTriangle(n,n+i-1,n+i);
+                    }
+                }
+                if (number%2==1) Pip(0,0);
+                if (number>1) { Pip(-.51f,.51f); Pip(.51f,-.51f); }
+                if (number>3) { Pip(.51f,.51f); Pip(-.51f,-.51f); }
+                if (number==6) { Pip(-.51f,0); Pip(.51f,0); }
+            }
+            Face(Vector3.back,Vector3.right,5);
+            Face(Vector3.forward,Vector3.left,2);
+            Face(Vector3.right,Vector3.forward,3);
+            Face(Vector3.left,Vector3.back,4);
+            Face(Vector3.up,Vector3.right,1);
+            Face(Vector3.down,Vector3.right,6);
         }
 
         void Glow(VertexHelper mesh)

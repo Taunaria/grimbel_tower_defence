@@ -355,6 +355,113 @@ public sealed class LanRoomTests
     }
 
     [Fact]
+    public void DrawFiltersBeforeSamplingAndGivesEachDistinctMapOneIndex()
+    {
+        var a = new LanMap("a", "A");
+        var b = new LanMap("b", "B");
+        var c = new LanMap("c", "C");
+        var maps = new[] { a, b, b, c, new LanMap("solo", "A", seats: 1),
+            new LanMap("duel", "B", opponent: true), new LanMap("shared", "C", places: 1),
+            new LanMap("timed", "D", protection: new[] { 180 }), LanMap.LastGap };
+        var lineup = new LanLineup(Blue, Blue).WithVillage(Blue, VillageMode.Separate);
+        var rules = new LanOptions(60);
+        const string installed = "a,b,c,solo,duel,shared,timed";
+        var pool = LanDraw.Compatible(maps, installed + ",last-gap", installed, rules, lineup, true);
+        Assert.Equal(new[] { a, b, c }, pool);
+        Assert.Empty(LanDraw.Compatible(maps, "", installed, rules, lineup, true));
+        Assert.Empty(LanDraw.Compatible(maps, installed, "", rules, lineup, true));
+        Assert.Empty(LanDraw.Compatible(maps, installed, installed, rules, new LanLineup(Blue, Red), true));
+        Assert.Empty(LanDraw.Compatible(maps, installed, installed, new LanOptions(42), lineup, true));
+        for (int i = 0; i < pool.Count; i++)
+            Assert.Same(pool[i], LanDraw.Pick(pool, null, null, n => { Assert.Equal(3, n); return i; }));
+        Assert.Same(c, LanDraw.Pick(pool, "a", "b", _ => throw new Exception()));
+        Assert.Same(b, LanDraw.Pick(new() { a, b }, "a", "b", _ => throw new Exception()));
+    }
+
+    [Fact]
+    public void HostDrawSharesOnlyPreviewRejectsDoubleClickAndRevalidatesAfterTeamChangeAndRejoin()
+    {
+        int calls = 0;
+        string played = null;
+        var maps = new[] { LanMap.LastGap, new LanMap("a", "A"), new LanMap("b", "B"), new LanMap("c", "C") };
+        using var host = new LanRoom("a", installedMap: "last-gap,a,b,c", catalog: maps,
+            lastPlayed: "last-gap", rememberPlayed: id => played = id,
+            next: n => { Assert.Equal(2, n); calls++; return 1; });
+        using var guest = new LanRoom("a", installedMap: "last-gap,a,b", catalog: maps);
+        Connect(host, guest);
+        int revision = host.Revision;
+        guest.Toggle(revision);
+        Until(() => guest.Ready && host.CanStart, host, guest);
+        Assert.False(guest.Draw(guest.Options, revision, now));
+        Assert.True(host.Draw(host.Options, revision, now));
+        Assert.False(host.Draw(host.Options, revision, now + .1));
+        Assert.Equal(1, calls);
+        Until(() => guest.Preview?.Map == "B", host, guest);
+        Assert.Equal(host.Preview, guest.Preview);
+        Assert.Equal(revision, guest.Revision);
+        Assert.True(guest.Ready && host.CanStart);
+        Assert.Null(played);
+        Assert.Equal(LanOptions.Default, guest.Options);
+        var stale = host.Preview.Value;
+        Assert.True(host.Draw(stale, revision, now += 1));
+        Until(() => guest.Preview?.Map == "A", host, guest);
+        Assert.False(host.Confirm(stale, revision, now));
+        Assert.True(host.ConfirmTeams(new LanLineup(Red, Red), revision, now));
+        Until(() => guest.Revision > revision, host, guest);
+        Assert.Null(guest.Preview);
+        Assert.Null(host.Preview);
+        Assert.False(host.Draw(host.Options, revision, now += 1));
+        Assert.True(host.Draw(host.Options, host.Revision, now));
+        Until(() => guest.Preview.HasValue, host, guest);
+        revision = host.Revision;
+        guest.Disconnect();
+        Until(() => host.GuestName == null, host);
+        guest.Reconnect(now);
+        Until(() => guest.Page == LanPage.Lobby, host, guest);
+        Assert.Null(guest.Preview);
+        Assert.False(host.Confirm(stale, revision, now));
+        Assert.True(host.Draw(host.Options, host.Revision, now += 1));
+        guest.Toggle(guest.Revision);
+        Until(() => guest.Ready && host.CanStart, host, guest);
+        Assert.True(host.Confirm(host.Preview.Value, host.Revision, now));
+        Until(() => guest.Options.Map == "B", host, guest);
+        Assert.False(guest.Ready || host.Started);
+        Assert.Null(played);
+        Assert.Null(guest.Preview);
+        guest.Toggle(guest.Revision);
+        Until(() => host.CanStart, host, guest);
+        host.Start();
+        Assert.Equal("b", played);
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("last-gap", true)]
+    public void ZeroAndOneMapNeedNoRandomnessOrReadyReset(string installed, bool available)
+    {
+        using var host = new LanRoom("a", lastPlayed: "last-gap", next: _ => throw new Exception());
+        using var guest = new LanRoom("a", installedMap: installed);
+        Connect(host, guest);
+        int revision = guest.Revision;
+        Assert.Equal(available ? 1 : 0, host.Compatible(host.Options).Count);
+        if (available)
+        {
+            guest.Toggle(revision);
+            Until(() => guest.Ready, host, guest);
+        }
+        Assert.Equal(available, host.Draw(host.Options, revision, now));
+        if (available)
+        {
+            Until(() => guest.Preview.HasValue, host, guest);
+            Assert.True(host.Confirm(host.Preview.Value, revision, now));
+            Until(() => !guest.Preview.HasValue, host, guest);
+        }
+        Assert.Equal(revision, guest.Revision);
+        Assert.Equal(available, guest.Ready);
+        Assert.False(host.Started);
+    }
+
+    [Fact]
     public void MapDraftCyclesOnlyPlayablePresetsWithoutChangingTheLobby()
     {
         using var host = new LanRoom("a");

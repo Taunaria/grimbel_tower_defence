@@ -27,10 +27,36 @@ namespace Grimbel.Map
         public bool Host { get; private set; }
         public LanOptions Options { get; private set; } = LanOptions.Default;
         public LanLineup Lineup { get; private set; }
-        public string TeamConflict(LanLineup lineup) =>
-            lineup.Conflict(GuestName != null, Options.Seats, Options.RequiresOpponent) ??
-            lineup.VillageConflict(LanTeam.Blue, Options.VillagePlaces) ??
-            lineup.VillageConflict(LanTeam.Red, Options.VillagePlaces);
+        public string TeamConflict(LanLineup lineup) => Options.Definition.Conflict(lineup, GuestName != null);
+        readonly LanMap[] catalog;
+        readonly Func<int, int> next;
+        readonly Action<string> rememberPlayed;
+        string lastPlayed;
+        double nextDraw;
+        public LanOptions? Preview { get; private set; }
+
+        public System.Collections.Generic.List<LanMap> Compatible(LanOptions rules) =>
+            LanDraw.Compatible(catalog, localMap, peerMap, rules, Lineup, GuestName != null);
+
+        public bool Draw(LanOptions draft, int expectedRevision, double now)
+        {
+            if (!Host || Page != LanPage.Lobby || Revision != expectedRevision || now < nextDraw ||
+                !draft.Valid || draft.RequiresOpponent != Options.RequiresOpponent) return false;
+            var map = LanDraw.Pick(Compatible(draft), lastPlayed, Preview?.Definition.Id, next);
+            if (map == null) return false;
+            nextDraw = now + .5;
+            Preview = draft.On(map);
+            if (admitted) control = Status();
+            return true;
+        }
+
+        public void CancelPreview()
+        {
+            if (!Host || !Preview.HasValue) return;
+            Preview = null;
+            if (admitted) control = Status();
+        }
+
         public int Revision { get; private set; }
         readonly Func<string> recall;
         readonly Action<string> remember;
@@ -56,9 +82,14 @@ namespace Grimbel.Map
         CoopLink link;
 
         public LanRoom(string version, Func<string> recall = null, Action<string> remember = null,
-            string installedMap = LanOptions.LastGapId)
+            string installedMap = LanOptions.LastGapId, LanMap[] catalog = null, Func<int,int> next = null,
+            string lastPlayed = null, Action<string> rememberPlayed = null)
         {
-            Version = "6-" + version;
+            Version = "7-" + version;
+            this.catalog = catalog ?? LanMap.Playable;
+            this.next = next ?? new Random().Next;
+            this.lastPlayed = lastPlayed;
+            this.rememberPlayed = rememberPlayed;
             localMap = installedMap ?? "";
             this.recall = recall;
             this.remember = remember;
@@ -66,7 +97,11 @@ namespace Grimbel.Map
 
         public bool Confirm(LanOptions options, int expectedRevision, double now)
         {
-            if (!Host || Page != LanPage.Lobby || expectedRevision != Revision || Conflict(options) != null) return false;
+            if (!Host || Page != LanPage.Lobby || expectedRevision != Revision ||
+                !catalog.Contains(options.Definition) || options.RequiresOpponent != Options.RequiresOpponent ||
+                Conflict(options) != null || options.Definition.Conflict(Lineup, GuestName != null) != null ||
+                Preview.HasValue && !Preview.Value.Equals(options)) return false;
+            CancelPreview();
             if (Options.Equals(options)) return true;
             Options = options;
             Changed(now);
@@ -86,6 +121,7 @@ namespace Grimbel.Map
 
         void Changed(double now)
         {
+            Preview = null;
             Revision++;
             SetReady(false, now);
             if (admitted) control = Status();
@@ -103,6 +139,8 @@ namespace Grimbel.Map
             Options = LanOptions.Default;
             Lineup = new LanLineup(LanTeam.Blue).WithVillage(LanTeam.Blue, Options.Recommended);
             Revision = 0;
+            Preview = null;
+            nextDraw = double.NegativeInfinity;
             Page = LanPage.Menu;
         }
 
@@ -122,7 +160,7 @@ namespace Grimbel.Map
             try
             {
                 link = new CoopLink(true, Discovery.Local);
-                LanOptions.TryRead(recall?.Invoke(), out var options);
+                LanOptions.TryRead(recall?.Invoke(), out var options, catalog);
                 Options = options;
                 Revision = 1;
                 Page = LanPage.Lobby;
@@ -188,7 +226,7 @@ namespace Grimbel.Map
             catch (SocketException) { Disconnect(Missing); }
         }
 
-        string Status() => $"ROOM|{id}|{ticket}|{Title}|{HostName}|{GuestName}|{(Ready ? 1 : 0)}|{Revision}|{Options.Encode()}|{localMap}|{Lineup.Host}|{Lineup.Village(Lineup.Host)}";
+        string Status() => $"ROOM|{id}|{ticket}|{Title}|{HostName}|{GuestName}|{(Ready ? 1 : 0)}|{Revision}|{Options.Encode()}|{localMap}|{Lineup.Host}|{Lineup.Village(Lineup.Host)}|{Preview?.Encode()}";
 
         public void Toggle(int displayedRevision)
         {
@@ -199,6 +237,9 @@ namespace Grimbel.Map
         public void Start()
         {
             if (!CanStart) return;
+            lastPlayed = Options.Definition.Id;
+            rememberPlayed?.Invoke(lastPlayed);
+            Preview = null;
             Started = true;
             Page = LanPage.Playing;
             // The partner owns the only other seat. Close even a pending
@@ -235,6 +276,7 @@ namespace Grimbel.Map
                 else
                 {
                     GuestName = f[4];
+                    Preview = null;
                     Lineup = new LanLineup(Lineup.Host, Lineup.Host).WithVillage(Lineup.Host, Lineup.Village(Lineup.Host));
                     Revision++; // A newly occupied slot is a new lineup, even with the same name.
                     ticket = Guid.NewGuid().ToString("N");
@@ -280,9 +322,9 @@ namespace Grimbel.Map
             {
                 var f = frame.Split('|');
                 // ROOM is sent only to an admitted human in the two-seat co-op mission.
-                if (f.Length != 12 || f[11] is not ("Shared" or "Separate") || f[10] is not ("Blue" or "Red") ||
+                if (f.Length != 13 || f[11] is not ("Shared" or "Separate") || f[10] is not ("Blue" or "Red") ||
                     f[9].Length > 64 || !int.TryParse(f[7], NumberStyles.None, CultureInfo.InvariantCulture, out int revision) ||
-                    revision <= 0 || revision < Revision || !LanOptions.TryRead(f[8], out var options) ||
+                    revision <= 0 || revision < Revision || !LanOptions.TryRead(f[8], out var options, catalog) ||
                     (revision == Revision && (!Options.Equals(options) || f[10] != Lineup.Host.ToString() ||
                         f[11] != Lineup.Village(Lineup.Host).ToString())) || !Guid.TryParseExact(f[1], "N", out _) ||
                     !Guid.TryParseExact(f[2], "N", out _) || (id != null && f[1] != id) ||
@@ -293,7 +335,16 @@ namespace Grimbel.Map
                 var team = f[10] == "Blue" ? LanTeam.Blue : LanTeam.Red;
                 var lineup = new LanLineup(team, team).WithVillage(team,
                     f[11] == "Shared" ? VillageMode.Shared : VillageMode.Separate);
-                if (lineup.VillageConflict(team, options.VillagePlaces) != null) throw new InvalidDataException();
+                if (options.Definition.Conflict(lineup, true) != null) throw new InvalidDataException();
+                Preview = null;
+                if (f[12] != "")
+                {
+                    if (!LanOptions.TryRead(f[12], out var preview, catalog) ||
+                        preview.RequiresOpponent != options.RequiresOpponent ||
+                        preview.Conflict(f[9], localMap) != null || preview.Definition.Conflict(lineup, true) != null)
+                        throw new InvalidDataException();
+                    Preview = preview;
+                }
                 Lineup = lineup;
                 Revision = revision;
                 Options = options;
@@ -314,6 +365,7 @@ namespace Grimbel.Map
             link?.Disconnect();
             control = null;
             rejecting = admitted = Ready = false;
+            Preview = null;
             if (Host)
             {
                 if (!Started)
