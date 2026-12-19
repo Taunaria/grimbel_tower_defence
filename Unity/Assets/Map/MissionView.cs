@@ -469,16 +469,18 @@ namespace Grimbel.Map
             Application.runInBackground = true;
             const string preference = "LastGap.Lan.Options.v1";
             string version = Application.version + "-" + LastGapMission.Version;
+            // Last Gap is compiled into the player and already loaded before opening LAN.
+            string installedMap = Game.Mission != null && land.Map != null ? LanOptions.LastGapId : "";
 #if GRIMBEL_PLAYTEST
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-checkLan") >= 0)
-                Network = new LanRoom(version);
+                Network = new LanRoom(version, installedMap: installedMap);
             else
 #endif
                 Network = new LanRoom(version, () => PlayerPrefs.GetString(preference), value =>
                 {
                     PlayerPrefs.SetString(preference, value);
                     PlayerPrefs.Save();
-                });
+                }, installedMap);
             hud.Reset();
             models.Interrupt();
             hud.DrawNetwork(Network, CloseNetwork);

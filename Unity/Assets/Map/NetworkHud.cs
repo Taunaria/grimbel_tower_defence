@@ -15,6 +15,8 @@ namespace Grimbel.Map
         LanPage? lastPage;
         string active, edit, draft, firstRoomId;
         bool details;
+        LanOptions? mapDraft;
+        int mapRevision;
         int offset;
         float unit, ox, oy;
         double clock;
@@ -69,6 +71,7 @@ namespace Grimbel.Map
 
         void Back(LanRoom room,Action close)
         {
+            if (mapDraft.HasValue) { mapDraft=null; active="maps"; return; }
             if (edit is "name" or "alias") { edit=null; return; }
             if (details) { details=false; return; }
             switch (room.Page)
@@ -152,6 +155,7 @@ namespace Grimbel.Map
             if (lastPage!=room.Page)
             {
                 active=edit=firstRoomId=null;
+                mapDraft=null;
                 details=false;
                 offset=0;
                 lastPage=room.Page;
@@ -194,7 +198,8 @@ namespace Grimbel.Map
                     Search(room,Return);
                     break;
                 case LanPage.Lobby:
-                    Lobby(room,Return);
+                    if (mapDraft.HasValue) MapPreview(room,Return);
+                    else Lobby(room,Return);
                     break;
                 case LanPage.Address:
                 case LanPage.Connecting:
@@ -274,6 +279,42 @@ namespace Grimbel.Map
             Command("back","Zurück",142,438,171,56,back);
         }
 
+        void MapPreview(LanRoom room,Action back)
+        {
+            Ambient("Lobby");
+            Heading(room.Host ? "Karte wählen" : "Kartenvorschau",234,7,494,90);
+            // The one playable card uses the text-free gate scene from the lobby.
+            // Guests follow the live room, while the host edits a private snapshot.
+            var choice=room.Host ? mapDraft.Value : room.Options;
+            bool stale=room.Host && mapRevision!=room.Revision;
+            string conflict=room.Conflict(choice);
+            Plate(Art.Pergament,229,298,334,85);
+            TypeAt(243,310,306,choice.Map,26,Ink,true);
+            TypeAt(240,348,312,choice.Mode,18,Ink);
+
+            ArtPart("Search",new Rect(323,438,275,49),Area(572,115,287,271));
+            Plate(Art.Tafel,571,111,294,279);
+            Plate(Art.Kessel,683,123,70,69);
+            TypeAt(588,194,260,$"{choice.Seats} Spieler",23,Gold,true);
+            TypeAt(586,228,264,choice.Goal,18,Paper);
+            TypeAt(591,266,254,"Aufbauzeit",18,Gold);
+            TypeAt(647,304,142,choice.BuildSeconds+" s",27,Paper,true);
+            if (room.Host && !stale && conflict==null)
+            {
+                Command("shorter","‹",596,294,55,50,()=>mapDraft=choice.NextTime(-1),Art.Aktion,27);
+                Command("longer","›",785,294,55,50,()=>mapDraft=choice.NextTime(1),Art.Aktion,27);
+                Command("applyMap","Karte übernehmen",565,397,297,83,()=>
+                {
+                    if (room.Confirm(choice,mapRevision,Now)) back();
+                },Art.Start,24);
+            }
+            else Command("",conflict!=null || stale ? "Übernahme gesperrt" : "Gastgeber wählt",565,397,297,83,null,Art.Schild,21);
+            if (stale || conflict!=null)
+                Command("",conflict ?? "Belegung geändert. Öffne die Kartenauswahl erneut.",105,159,452,61,null,Art.Schild,17);
+            else TypeAt(590,352,254,room.Host ? "Vorgabe wählen" : "Aktuelle Vorgabe",16,Soft);
+            Command("back","Zurück",106,404,247,70,back,Art.Schild,22);
+        }
+
         void Lobby(LanRoom room,Action back)
         {
             Ambient("Lobby");
@@ -281,7 +322,9 @@ namespace Grimbel.Map
             Heading(edit=="name" ? draft+"|" : room.Title,234,7,494,90);
             var options=room.Options;
             int revision=room.Revision;
-            if (room.Host && !room.CanStart)
+            if (room.MapConflict!=null)
+                Command("","Karte nicht verfügbar",565,397,297,83,null,Art.Schild,20);
+            else if (room.Host && !room.CanStart)
                 Command("",occupied ? "Wir warten auf "+room.GuestName : "Warten auf Mitspieler …",565,397,297,83,null,Art.Schild,18);
             else Command("primary",room.Host ? "Spiel starten" : room.Ready ? "Zurücknehmen" : "Bereit",
                 565,397,297,83,room.Host ? room.Start : ()=>room.Toggle(revision),Art.Start,26);
@@ -304,6 +347,16 @@ namespace Grimbel.Map
             TypeAt(243,305,306,options.Map,24,Ink,true);
             TypeAt(240,333,312,options.Goal,16,Ink);
             TypeAt(242,354,308,$"Koop · {options.BuildSeconds} s Aufbauzeit",16,Ink);
+            if (!details && edit==null)
+            {
+                Command("maps",room.Host ? "Karte wählen" : "Karte ansehen",308,247,198,48,()=>
+                {
+                    mapDraft=options;
+                    mapRevision=revision;
+                },Art.Aktion,18);
+                if (room.MapConflict!=null)
+                    Command("",room.MapConflict,105,159,452,61,null,Art.Schild,17);
+            }
             ArtPart("Search",new Rect(323,438,275,49),Area(580,116,275,43));
             Element(panels,images++,Area(589,115,43,45),new Color32(30,95,172,255)).Pose(WorkshopImage.Layer.Crest);
             TypeAt(632,123,217,$"{options.Team}  {(occupied ? 2 : 1)}/{options.Seats}",24,Paper,true);
@@ -346,8 +399,8 @@ namespace Grimbel.Map
                     Glow(x-radius*.25f,y-radius*.25f,radius*.65f,Paper);
                 }
             }
-            if (room.Host && room.GuestName==null && room.Discovery.Warning!=null)
-                Command("",room.Discovery.Warning,108,276,443,41,null,Art.Schild,15);
+            if (room.Host && room.GuestName==null && room.Discovery.Warning!=null && !details)
+                Command("",room.Discovery.Warning,108,112,443,41,null,Art.Schild,15);
             Command("back",edit=="name" ? "Abbrechen" : details ? "Zurück" : "Lobby verlassen",106,404,247,70,back);
         }
     }

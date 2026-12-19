@@ -12,7 +12,7 @@ namespace Grimbel.Map
     {
         internal string NetworkFocus => active;
         internal bool VisibleResult(string result) => labels.Any(l=>l.enabled && l.text.Contains(result));
-        internal void CheckLobby(LanRoom room)
+        void CheckLabels()
         {
             foreach (var label in labels.Where(l=>l.enabled && !string.IsNullOrEmpty(l.text)))
             {
@@ -20,6 +20,27 @@ namespace Grimbel.Map
                 if (layout.characterCountVisible<label.text.Length || layout.fontSizeUsedForBestFit<14)
                     throw new InvalidOperationException("Lobby text clipped or too small: "+label.text);
             }
+        }
+        internal void CheckMap(LanRoom room,int seconds)
+        {
+            CheckLabels();
+            if (!VisibleResult(room.Options.Map) || !VisibleResult(room.Options.Goal) ||
+                !VisibleResult(room.Options.Mode) || !VisibleResult(room.Options.Seats+" Spieler") ||
+                !VisibleResult(seconds+" s") || controls.Any(c=>c.key=="applyMap")!=room.Host ||
+                controls.Any(c=>c.key=="longer")!=room.Host || !controls.Any(c=>c.key=="back"))
+                throw new InvalidOperationException("Map preview content or role mismatch");
+        }
+        internal void CheckMapConflict(LanRoom room)
+        {
+            CheckLabels();
+            if (room.MapConflict==null || !VisibleResult(room.MapConflict) ||
+                controls.Any(c=>c.key is "primary" or "applyMap" or "shorter" or "longer") ||
+                !controls.Any(c=>c.key=="back"))
+                throw new InvalidOperationException("Missing map warning or unsafe control");
+        }
+        internal void CheckLobby(LanRoom room)
+        {
+            CheckLabels();
             if (!VisibleResult(room.Options.Map) || !VisibleResult(room.Options.Goal) ||
                 !VisibleResult(room.Options.Team) || !VisibleResult(room.Options.Opposition) ||
                 !VisibleResult(room.HostName) || !VisibleResult(room.GuestName) ||
@@ -80,9 +101,10 @@ namespace Grimbel.Map
             yield return Until(()=>File.Exists(Path.Combine(folder,other+name+".ok")),name);
         }
 
-        IEnumerator Shot(string name)
+        IEnumerator Shot(string name,bool renderFixture=false)
         {
             yield return null;
+            if (renderFixture) Hud.DrawNetwork(room,()=>{});
             yield return rendered;
             var pic=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
             pic.ReadPixels(new Rect(0,0,pic.width,pic.height),0,0);
@@ -169,6 +191,48 @@ namespace Grimbel.Map
                 }
             }
             yield return Barrier("ready");
+            Hud.NetworkClick("maps");
+            yield return Shot("preview");
+            Hud.CheckMap(room,45);
+            yield return Barrier("preview");
+            if (host)
+            {
+                Require(Hud.NetworkFocus=="shorter","initial map focus");
+                Hud.NetworkTab();
+                Hud.NetworkEnter();
+                yield return Shot("draft");
+                Hud.CheckMap(room,60);
+                Hud.NetworkClick("back");
+                yield return Shot("cancel");
+                Hud.CheckLobby(room);
+                Require(Hud.NetworkFocus=="maps" && room.CanStart && room.Revision==revision &&
+                    room.Options.Equals(LanOptions.Default),"cancelled map changed lobby");
+                Hud.NetworkEnter();
+                yield return null;
+                yield return rendered;
+                Hud.NetworkClick("longer");
+                yield return null;
+                yield return rendered;
+                Hud.NetworkTab();
+                Require(Hud.NetworkFocus=="applyMap","apply focus");
+                Hud.NetworkEnter();
+            }
+            yield return Until(()=>room.Revision==revision+1,"map sync");
+            Require(!room.Ready && !room.CanStart && room.Options.BuildSeconds==60,"map settings");
+            yield return Shot("applied");
+            if (!host)
+            {
+                Hud.CheckMap(room,60);
+                Hud.NetworkEnter();
+            }
+            yield return Shot("synced");
+            Hud.CheckLobby(room);
+            Debug.Log($"LanCheck L2 {role} {Screen.width}x{Screen.height} revision={room.Revision} options={room.Options.Encode()}");
+            yield return Barrier("synced");
+            if (!host) Hud.NetworkClick("primary");
+            yield return Until(()=>room.Ready,"ready after map change");
+            yield return null;
+            yield return rendered;
             if (host) Hud.NetworkClick("primary");
             yield return Until(()=>view.Coop?.Connected==true,"start");
             Require(view.Game.Mission.Rules.BuildSeconds==room.Options.BuildSeconds,"lobby rules");
@@ -223,6 +287,28 @@ namespace Grimbel.Map
             yield return rendered;
             Hud.NetworkClick("back");
             Require(view.Network==null && view.Game==original,"return");
+            // Simulate a missing installation without deleting any player assets.
+            // Both processes run the ordinary handshake and render the same HUD.
+            using var fixture=new LanRoom("map-check",installedMap:host ? LanOptions.LastGapId : "");
+            room=fixture;
+            if (host) room.Open();
+            yield return Barrier("fixture");
+            if (!host)
+            {
+                room.Search(Time.unscaledTimeAsDouble);
+                room.Join("127.0.0.1",Time.unscaledTimeAsDouble);
+            }
+            yield return Until(()=>
+            {
+                room.Tick(Time.unscaledTimeAsDouble);
+                return room.GuestName!=null && room.Page==LanPage.Lobby;
+            },"missing map");
+            yield return Shot("missing",true);
+            Hud.CheckMapConflict(room);
+            Hud.NetworkClick("maps");
+            yield return Shot("blocked",true);
+            Hud.CheckMapConflict(room);
+            yield return Barrier("blocked");
             Debug.Log($"LanCheck passed {role} direct, discovery, resume, solo {Application.buildGUID}");
             Application.Quit(0);
         }

@@ -67,6 +67,63 @@ public sealed class LanRoomTests
     }
 
     [Fact]
+    public void MapDraftCyclesOnlyPlayablePresetsWithoutChangingTheLobby()
+    {
+        using var host = new LanRoom("a");
+        host.Open();
+        int revision = host.Revision;
+        var draft = host.Options;
+        Assert.Equal(600, draft.NextTime(-1).BuildSeconds);
+        foreach (var seconds in new[] { 60, 180, 300, 600, 45 })
+        {
+            draft = draft.NextTime(1);
+            Assert.Equal(seconds, draft.BuildSeconds);
+            Assert.Null(host.Conflict(draft));
+            Assert.True(LanOptions.TryRead(draft.Encode(), out var parsed));
+            Assert.Equal(draft, parsed);
+        }
+        Assert.Contains("Aufbauzeit", host.Conflict(new LanOptions(11)));
+        Assert.Equal(revision, host.Revision);
+        Assert.Equal(LanOptions.Default, host.Options);
+    }
+
+    [Theory]
+    [InlineData("last-gap", "", "beim Gast.")]
+    [InlineData("", "last-gap", "beim Gastgeber.")]
+    [InlineData("last-gap", "other", "Beide brauchen")]
+    [InlineData("other", "last-gap", "Beide brauchen")]
+    public void MissingOrDifferentMapKeepsBothPlayersButBlocksReadyAndApply(
+        string hostMap, string guestMap, string reason)
+    {
+        using var host = new LanRoom("a", installedMap: hostMap);
+        using var guest = new LanRoom("a", installedMap: guestMap);
+        Connect(host, guest);
+        int seen = guest.Revision;
+        Assert.Contains(reason, guest.MapConflict);
+        Assert.Equal(guest.MapConflict, host.MapConflict);
+        Assert.False(guest.CanReady);
+        guest.Toggle(seen);
+        Assert.False(host.Confirm(new LanOptions(60), seen, now));
+        host.Start();
+        host.Rename("Noch verbunden");
+        Until(() => guest.Title == host.Title, host, guest);
+        Assert.Equal(LanPage.Lobby, guest.Page);
+        Assert.Equal(guest.GuestName, host.GuestName);
+        Assert.NotNull(host.GuestName);
+        Assert.Equal(seen, host.Revision);
+        Assert.False(guest.Ready || host.CanStart || host.Started);
+        Assert.Equal(LanOptions.Default, guest.Options);
+        guest.Menu();
+        Until(() => host.GuestName == null, host);
+        if (hostMap == LanOptions.LastGapId)
+        {
+            Assert.Null(host.MapConflict);
+            Assert.False(host.Confirm(new LanOptions(60), seen, now));
+            Assert.True(host.Confirm(new LanOptions(60), host.Revision, now));
+        }
+    }
+
+    [Fact]
     public void OnlyConfirmedHostChangesInvalidateReadyAndSurviveRejoin()
     {
         string saved = null;
