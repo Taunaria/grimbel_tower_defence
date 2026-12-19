@@ -7,7 +7,7 @@ namespace Grimbel.Map
     // Map definitions are local. Peers advertise IDs only, never capabilities.
     internal sealed class LanMap
     {
-        public static readonly LanMap LastGap = new(LanOptions.LastGapId, LanOptions.MapName);
+        public static readonly LanMap LastGap = new(LanOptions.LastGapId, LanOptions.MapName, seats: 3);
         public static readonly LanMap[] Playable = { LastGap };
         public readonly string Id, Name;
         public readonly int Seats, Places;

@@ -30,6 +30,7 @@ namespace Grimbel.Simulation
         public PlanCommand[] Plans;
         public PlanCommand[] Pending;
         // Optional for planning-only games and their existing saves.
+        public CoopSeat Allies;
         public ConstructionSnapshot Construction;
         public MissionSnapshot Mission;
     }

@@ -6,6 +6,7 @@ namespace Grimbel.Simulation
 
     public readonly struct CoopPartner
     {
+        public string Name => "Pip";
         public readonly PartnerStrength Strength;
         public readonly PartnerStyle Style;
 

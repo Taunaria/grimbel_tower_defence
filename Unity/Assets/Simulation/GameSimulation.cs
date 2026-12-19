@@ -42,12 +42,24 @@ namespace Grimbel.Simulation
         public long Step { get; private set; }
         public bool Paused { get; set; } = true;
         public Construction Construction { get; private set; }
+        // A zero mask on legacy two-village saves put both non-host roles in village two.
+        public CoopSeat Allies { get; private set; }
+
+        private static CoopSeat ResolveAllies(bool separate, CoopSeat allies)
+        {
+            const CoopSeat all = CoopSeat.Host | CoopOrders.DefaultAllies;
+            if ((!separate && allies != 0) || (allies & ~all) != 0 || allies == all)
+                throw new InvalidDataException("Invalid village assignment.");
+            return separate && allies == 0 ? CoopOrders.DefaultAllies : allies;
+        }
+
         public LastGapMission Mission { get; private set; }
 
-        public static GameSimulation CreateMission(uint seed, Materials stock, MissionRules rules = null, bool separate = false)
+        public static GameSimulation CreateMission(uint seed, Materials stock, MissionRules rules = null, bool separate = false,
+            CoopSeat allies = default)
         {
             var game = new GameSimulation(LastGap.Id, LastGapMission.Version, seed)
-                { Construction = new Construction(stock, separate: separate) };
+                { Construction = new Construction(stock, separate: separate), Allies = ResolveAllies(separate, allies) };
             game.Mission = new LastGapMission(game.Construction, rules ?? new MissionRules());
             game.Mission.UpdateWeather(0);
             return game;
@@ -80,7 +92,7 @@ namespace Grimbel.Simulation
         public GameSimulation RestartMission()
         {
             if (Mission == null || Construction.Earth != null) throw new InvalidOperationException("No mission to restart.");
-            return Mission.Rules.ThawStep == 0 ? CreateMission(Seed, Construction.Initial, Mission.Rules, Construction.Separate)
+            return Mission.Rules.ThawStep == 0 ? CreateMission(Seed, Construction.Initial, Mission.Rules, Construction.Separate, Allies)
                 : CreateWeatherTrial(Mission.Rules.ThawStep);
         }
 
@@ -98,7 +110,7 @@ namespace Grimbel.Simulation
 
         private bool IsValid(PlanCommand command) =>
             command.Step > 0 && command.Order >= 0 &&
-            command.Work.Village == CoopOrders.Village(Construction?.Separate == true, command.Author) &&
+            command.Work.Village == CoopOrders.Village(Allies, command.Author) &&
             (!IsHome || (command.Author == CoopOrders.Host && HomeVillage.Allows(command.Work))) &&
             !string.IsNullOrWhiteSpace(command.Author) &&
             !string.IsNullOrWhiteSpace(command.Settlement) &&
@@ -175,6 +187,7 @@ namespace Grimbel.Simulation
             Paused = Paused,
             Plans = plans.Values.ToArray(),
             Pending = pending.ToArray(),
+            Allies = Allies,
             Construction = Construction?.Capture(),
             Mission = Mission?.Capture()
         };
@@ -196,6 +209,7 @@ namespace Grimbel.Simulation
                 Step = snapshot.Step,
                 remainingTicks = snapshot.RemainingTicks,
                 Paused = snapshot.Paused,
+                Allies = ResolveAllies(snapshot.Construction?.Separate == true, snapshot.Allies),
                 Construction = snapshot.Construction == null ? null : Construction.Restore(snapshot.Construction),
                 randomState = snapshot.RandomState
             };

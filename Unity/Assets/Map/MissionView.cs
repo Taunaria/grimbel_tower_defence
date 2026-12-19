@@ -43,7 +43,7 @@ namespace Grimbel.Map
         private string epoch;
 
         public GameSimulation Game { get; private set; }
-        internal int LocalVillage => CoopOrders.Village(Board.Separate, Coop?.Role);
+        internal int LocalVillage => CoopOrders.Village(Game.Allies, Coop?.Role);
         public ConstructionSnapshot Board { get; private set; }
         public MissionModels Models => models;
 
@@ -68,7 +68,7 @@ namespace Grimbel.Map
             }
             Game = Coop is { ThawStep: > 0 } ? GameSimulation.CreateWeatherTrial(Coop.ThawStep) :
                 Game == null ? GameSimulation.CreateMission(758, new Materials(6,2), Coop?.Room?.Options.Rules(),
-                    Coop?.Room?.Lineup.Separate == true) : Game.RestartMission();
+                    Coop?.Room?.Lineup.Separate == true, Coop?.Room?.Lineup.Allies ?? default) : Game.RestartMission();
             Coop?.Reset(Game);
             DisplayGame(Game);
         }

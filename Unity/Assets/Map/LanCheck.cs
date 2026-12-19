@@ -67,7 +67,7 @@ namespace Grimbel.Map
                 room.GuestName!=null && !VisibleResult(room.GuestName) ||
                 controls.Any(c=>c.key=="applyTeams")!=canApply ||
                 controls.Any(c=>c.key=="memberHost")!=room.Host ||
-                controls.Any(c=>c.key=="addBot") && room.GuestName!=null ||
+                controls.Any(c=>c.key=="addBot") && !room.Host ||
                 !room.Host && controls.Any(c=>c.key is not ("back" or "villages")))
                 throw new InvalidOperationException("Incorrect team content or permissions");
         }
@@ -76,8 +76,8 @@ namespace Grimbel.Map
         {
             CheckLabels();
             if (!VisibleResult("Gemeinsames Dorf") || !VisibleResult("Eigene Dörfer") ||
-                !VisibleResult(LanLineup.Name(room.Lineup.Host)) || VisibleResult("Zuordnung anpassen") ||
-                !controls.Any(c=>c.key=="back") || !room.Host && controls.Count!=1 ||
+                !VisibleResult(LanLineup.Name(room.Lineup.Host)) || !VisibleResult(room.Host ? "Zuordnung anpassen" : room.Lineup.Separate ? "Zuordnung ansehen" : "Gemeinsames Dorf") ||
+                !controls.Any(c=>c.key=="back") || !room.Host && controls.Any(c=>c.key is not ("back" or "assign")) ||
                 room.Host && !controls.Any(c=>c.key=="applyVillage"))
                 throw new InvalidOperationException("Village cards or role mismatch");
         }
@@ -329,7 +329,7 @@ namespace Grimbel.Map
             if (!host)
             {
                 Hud.CheckTeams(room,false);
-                Require(Hud.VisibleResult("Team Rot  2/2"),"guest did not follow host");
+                Require(Hud.VisibleResult("Team Rot  2/"+room.Options.Seats),"guest did not follow host");
                 Hud.NetworkEnter();
             }
             yield return Shot("team-lobby");
@@ -349,6 +349,112 @@ namespace Grimbel.Map
             Hud.NetworkEnter();
             yield return null;
             yield return rendered;
+        }
+
+        IEnumerator CheckAssignment(bool host,bool move)
+        {
+            string tag=move ? "moved" : "mixed";
+            room.SetAlias(host ? "Alexander" : "Jürgen");
+            if (host) room.Open();
+            yield return Barrier(tag+"open");
+            if (!host)
+            {
+                room.Search(Time.unscaledTimeAsDouble);
+                room.Join("127.0.0.1",Time.unscaledTimeAsDouble);
+            }
+            yield return Until(()=>room.Page==LanPage.Lobby && room.GuestName!=null,tag+" join");
+            yield return null;
+            yield return rendered;
+            int revision=room.Revision;
+            if (!host) yield return Enter("primary");
+            yield return Until(()=>room.Ready,tag+" ready");
+            if (host)
+            {
+                foreach (string key in new[]{"teams","addBot","saveBot","villages","assign"})
+                    yield return Enter(key);
+                yield return Enter("assignPartner");
+                yield return Enter("miefburg");
+                Require(Hud.VisibleResult("Pilzdorf ist leer") && Hud.VisibleResult("Übernahme gesperrt"),"empty village");
+                yield return Shot(tag+"-empty");
+                Hud.CheckLabels();
+                yield return Enter("back");
+                Require(room.Ready && room.Revision==revision && !room.WithPartner,"cancelled assignment");
+                yield return Enter("assign");
+                yield return Enter("applyAssignment");
+            }
+            yield return Until(()=>room.Revision==revision+1,tag+" initial assignment");
+            Require(!room.Ready && !room.CanStart && room.Lineup.Allies==CoopSeat.Partner,"initial villages");
+            yield return Shot(tag+"-lobby");
+            Hud.CheckLobby(room);
+            if (!host) yield return Enter("primary");
+            yield return Until(()=>room.Ready,tag+" renewed");
+            foreach (string key in new[]{"teams","villages","assign"}) yield return Enter(key);
+            yield return Barrier(tag+"draft");
+            if (host)
+            {
+                if (move)
+                {
+                    yield return Enter("assignGuest");
+                    yield return Enter("pilzdorf");
+                }
+                yield return Shot(tag);
+                Hud.CheckLabels();
+                Require(room.Ready && room.Lineup.Allies==CoopSeat.Partner,"preview changed room");
+                yield return Enter("applyAssignment");
+                Require(room.CanStart!=move,"unexpected start gate");
+            }
+            if (move) yield return Until(()=>room.Revision==revision+2,"move sync");
+            if (!host)
+            {
+                yield return Shot(tag);
+                Hud.CheckLabels();
+                Require(Hud.VisibleResult("Alexander") && Hud.VisibleResult("Jürgen") &&
+                    Hud.VisibleResult("Pip") && Hud.VisibleResult("Nur Ansicht") && Hud.NetworkFocus=="back","guest assignment");
+                for (int i=0;i<3;i++) yield return Enter("back");
+                if (move) yield return Enter("primary");
+            }
+            yield return Until(()=>room.Ready,tag+" final ready");
+            yield return Barrier(tag+"start");
+            if (host) yield return Enter("primary");
+            yield return Until(()=>view.Coop?.Connected==true,tag+" game");
+            yield return Barrier(tag+"play");
+            if (!host) view.Place(WorkKind.Wall,LastGap.Gap);
+            yield return Until(()=>view.Board.Sections.Length==1,tag+" wall");
+            int village=move ? 1 : 0;
+            void CheckStock()
+            {
+                Require(view.LocalVillage==(host ? 0 : village) && view.Game.Allies==room.Lineup.Allies &&
+                    view.Board.Stock(village).Equals(default(Materials)) &&
+                    view.Board.Stock(1-village).Equals(new Materials(6,2)) &&
+                    view.Board.Sections.Single().Order.Village==village,"wrong stock or assignment");
+            }
+            CheckStock();
+            if (host) view.Coop.Submit(view.Game,new CoopRequest { Action=WorkAction.Cancel, OrderId=1 });
+            yield return Until(()=>view.Coop.Current.HostResult=="abgelehnt · fremder Auftrag","order ownership");
+            yield return Barrier(tag+"drop");
+            if (!host) view.Coop.Disconnect();
+            yield return Until(()=>room.Page==LanPage.Lost,tag+" lost");
+            yield return Shot(tag+"-lost");
+            yield return Barrier(tag+"lost");
+            if (!host) yield return Enter("retry");
+            yield return Until(()=>view.Coop.Connected && view.Board.Sections.Length==1,tag+" resume");
+            CheckStock();
+            yield return Shot(tag+"-stock");
+            yield return Barrier(tag+"resume");
+            if (!host) view.Coop.Submit(view.Game,new CoopRequest { Action=WorkAction.Cancel, OrderId=1 });
+            yield return Until(()=>view.Board.Sections.Single().State==WorkState.Cancelled,tag+" refund");
+            Require(view.Board.Stock(village).Equals(new Materials(6,2)),"missing refund");
+            if (host)
+            {
+                view.Begin();
+                view.Advance(TimeSpan.FromSeconds(7));
+            }
+            yield return Until(()=>view.Game.Step>=70,tag+" partner");
+            Require(view.Game.Mission.Capture().Commands.Any(c=>c.Author==CoopOrders.Partner &&
+                c.Work.Village==1),"partner assignment");
+            Debug.Log($"LanCheck L7 {role} {tag} {Screen.width}x{Screen.height} revision={room.Revision} wall={village} resume, refund, KI=1");
+            yield return Barrier(tag+"end");
+            view.LeaveNetwork();
         }
 
         IEnumerator CheckVillages(bool host)
@@ -656,6 +762,10 @@ namespace Grimbel.Map
             yield return Barrier("done");
             yield return CheckVillages(host);
             yield return Barrier("left");
+            yield return CheckAssignment(host,false);
+            yield return Barrier("second-assignment");
+            yield return CheckAssignment(host,true);
+            yield return Barrier("after-assignments");
             if (host)
             {
                 Hud.NetworkClick("host");

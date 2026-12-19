@@ -16,13 +16,23 @@ namespace Grimbel.Simulation
 
     public enum OrderResult { Accepted, Occupied, Insufficient, NotOwner, Invalid, Stale, ReadOnly }
 
+    [Flags]
+    public enum CoopSeat { None = 0, Host = 1, Guest = 2, Partner = 4 }
+
     public static class CoopOrders
     {
         public const string Host = "Gastgeber", Guest = "Gast", Partner = "KI";
 
         // The host binds the authenticated seat to its stock and worker. No village ID comes from a request.
-        public static int Village(bool separate, string author) =>
-            separate && (author == Guest || author == Partner) ? 1 : 0;
+        public const CoopSeat DefaultAllies = CoopSeat.Guest | CoopSeat.Partner;
+        public static int Village(CoopSeat allies, string author)
+        {
+            var seat = author switch
+            {
+                Host => CoopSeat.Host, Guest => CoopSeat.Guest, Partner => CoopSeat.Partner, _ => CoopSeat.None
+            };
+            return (allies & seat) != 0 ? 1 : 0;
+        }
 
         // Include all previously committed inputs for the next step without moving a worker.
         public static ConstructionSnapshot Project(SimulationSnapshot state)
@@ -48,7 +58,7 @@ namespace Grimbel.Simulation
             var state = game.Capture();
             var board = Project(state);
             int sequence = state.Pending.Length;
-            int village = Village(board.Separate, author);
+            int village = Village(game.Allies, author);
             void Schedule(WorkCommand work)
             {
                 work.Village = village;

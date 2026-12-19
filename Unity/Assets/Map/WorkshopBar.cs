@@ -213,7 +213,7 @@ namespace Grimbel.Map
             var coop=view.Coop;
             var board=view.Board;
             bool home=game.IsHome,guest=coop is { Host:false };
-            Header(game,board,grid,toggle,home ? "Heimatdorf" : board.Separate ? "Mein Dorf" : "Die letzte Lücke",view.LocalVillage);
+            Header(game,board,grid,toggle,home ? "Heimatdorf" : board.Separate ? (view.LocalVillage==0 ? "Miefburg" : "Pilzdorf") : "Die letzte Lücke",view.LocalVillage);
             BookContext(home ? BookMode.Home : BookMode.Classic,coop,board.Initial);
             Connection(coop,home,view.SaveOrLoad);
             if (coop==null && returnHome==null)

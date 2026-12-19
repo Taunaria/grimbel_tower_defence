@@ -69,6 +69,8 @@ namespace Grimbel.Map
             var partner = room.Lineup.Partner;
             string slot = room.Lineup.Separate ? "last-gap-lan-separate" : "last-gap-lan";
             if (room.WithPartner) slot += $"-{partner.Strength}-{partner.Style}";
+            if (room.WithPartner && room.GuestName != null) slot += "-guest";
+            if (room.Lineup.Custom) slot += "-v" + (int)room.Lineup.Allies;
             savePath = Path.Combine(Application.persistentDataPath, slot + ".json");
         }
 
@@ -216,7 +218,7 @@ namespace Grimbel.Map
                 if (state.Snapshot?.Mission?.Rules == null || state.Snapshot.Mission.Rules.ThawStep != ThawStep)
                     throw new InvalidDataException("Keine Koop-Mission");
                 game = GameSimulation.Restore(state.Snapshot, LastGapMission.Version);
-                if (game.Construction.Separate != (Room?.Lineup.Separate == true))
+                if (game.Allies != (Room?.Lineup.Allies ?? default))
                     throw new InvalidDataException("Dorfwahl passt nicht zur Partie.");
             }
             if (Host)

@@ -33,6 +33,182 @@ public sealed class LanRoomTests
         Until(() => guest.Page == LanPage.Lobby, host, guest);
     }
 
+    [Theory]
+    [InlineData((int)Blue)]
+    [InlineData((int)Red)]
+    public void MixedManagementChecksMembershipAndReadinessOnBothTeams(int teamId)
+    {
+        var team = (LanTeam)teamId;
+        using var host = new LanRoom("a");
+        using var guest = new LanRoom("a");
+        Connect(host, guest);
+        var trio = new LanLineup(team, team, team, new CoopPartner(PartnerStrength.Strong, PartnerStyle.Build));
+        var proposed = trio.WithAssignment(trio.Assignment);
+        Assert.Equal(CoopSeat.Partner, proposed.Allies);
+        Assert.True(host.ConfirmTeams(proposed, host.Revision, now));
+        Until(() => guest.Lineup.Equals(proposed), host, guest);
+        int seen = guest.Revision;
+        Assert.False(host.CanStart);
+        guest.Toggle(seen);
+        Until(() => guest.Ready && host.CanStart, host, guest);
+        var moved = proposed.WithAssignment(proposed.Assignment.Move(CoopSeat.Guest, true));
+        Assert.False(guest.ConfirmTeams(moved, seen, now));
+        Assert.True(host.ConfirmTeams(proposed.WithAssignment(proposed.Assignment), seen, now));
+        Assert.Equal(seen, host.Revision);
+        Assert.True(host.CanStart);
+        Assert.True(host.ConfirmTeams(moved, seen, now));
+        Assert.False(host.CanStart);
+        Until(() => guest.Lineup.Equals(moved), host, guest);
+        Assert.False(guest.Ready);
+        Assert.Equal(CoopSeat.Guest | CoopSeat.Partner, guest.Lineup.Allies);
+        guest.Disconnect();
+        Until(() => host.GuestName == null, host);
+        Assert.Null(host.TeamConflict(host.Lineup));
+        Assert.False(host.ConfirmTeams(proposed, seen + 1, now));
+        guest.Reconnect(now);
+        Until(() => guest.Page == LanPage.Lobby, host, guest);
+        Assert.Equal(moved, guest.Lineup);
+        Assert.False(host.CanStart);
+        guest.Toggle(guest.Revision);
+        Until(() => host.CanStart, host, guest);
+        host.Start();
+        Until(() => guest.Online, host, guest);
+        guest.Disconnect();
+        Until(() => host.Page == LanPage.Lost, host);
+        Assert.False(host.Online);
+        guest.Reconnect(now);
+        Until(() => host.Online && guest.Online, host, guest);
+        Assert.Equal(moved, host.Lineup);
+        Assert.Equal(moved, guest.Lineup);
+    }
+
+    [Fact]
+    public void AssignmentRejectsMissingDuplicateForeignAndEmptyBeforeCommit()
+    {
+        using var host = new LanRoom("a");
+        using var guest = new LanRoom("a");
+        Connect(host, guest);
+        var trio = new LanLineup(Blue, Blue, Blue);
+        var all = trio.Members;
+        int seen = host.Revision;
+        foreach (var invalid in new[] {
+            new VillageAssignment(0, all), new VillageAssignment(all, 0),
+            new VillageAssignment(CoopSeat.Host, CoopSeat.Guest),
+            new VillageAssignment(all, CoopSeat.Guest),
+            new VillageAssignment(CoopSeat.Host, (CoopSeat)14) })
+        {
+            Assert.NotNull(invalid.Conflict(all));
+            Assert.False(host.ConfirmTeams(trio.WithAssignment(invalid), seen, now));
+        }
+        var foreign = new LanLineup(Blue, Red, Blue).WithAssignment(trio.Assignment);
+        Assert.Contains("Mitglieder", foreign.VillageConflict(Blue, 2));
+        Assert.False(host.ConfirmTeams(foreign, seen, now));
+        Assert.Contains("Dorfplätze", trio.WithAssignment(trio.Assignment).VillageConflict(Blue, 1));
+        Assert.Equal(seen, host.Revision);
+        Assert.True(host.ConfirmTeams(host.Lineup.WithAssignment(host.Lineup.Assignment), seen, now));
+        Assert.Equal(VillageMode.Separate, host.Lineup.Village(Blue));
+        Assert.True(host.ConfirmTeams(host.Lineup.WithAssignment(host.Lineup.Assignment), seen + 1, now));
+        Assert.Equal(seen + 1, host.Revision);
+    }
+
+    [Fact]
+    public void JoiningAfterPartnerKeepsBothSeatsAndExistingVillages()
+    {
+        using var host = new LanRoom("a");
+        using var guest = new LanRoom("a");
+        host.Open();
+        var pair = new LanLineup(Blue, computer: Blue).WithVillage(Blue, VillageMode.Separate);
+        Assert.True(host.ConfirmTeams(pair, host.Revision, now));
+        guest.Search(now);
+        guest.Join(Local, now);
+        Until(() => guest.Page == LanPage.Lobby, host, guest);
+        Assert.Equal(CoopSeat.Partner, guest.Lineup.Allies);
+        Assert.Equal(3, guest.Lineup.Count(Blue));
+        Assert.False(host.CanStart);
+    }
+
+    [Fact]
+    public void EveryTwoVillageSplitSurvivesRosterChangesWithoutMovingTeams()
+    {
+        var trio = new LanLineup(Blue, Blue, Blue);
+        for (int mask = 1; mask < (int)trio.Members; mask++)
+        {
+            var second = (CoopSeat)mask;
+            var split = trio.WithAssignment(new VillageAssignment(trio.Members & ~second, second));
+            Assert.Null(LanMap.LastGap.Conflict(split, true));
+            Assert.Equal(second, split.Allies);
+            foreach (var seat in new[] { CoopSeat.Host, CoopSeat.Guest, CoopSeat.Partner })
+            {
+                var apart = split.MoveTeam(seat, Red);
+                Assert.Equal(1, apart.Count(Red));
+                Assert.Equal(2, apart.Count(Blue));
+                Assert.NotNull(LanMap.LastGap.Conflict(apart, true));
+                Assert.Equal(split, apart.MoveTeam(seat, Blue));
+            }
+            var noGuest = split.WithRoster(None, Blue, default);
+            var noBot = split.WithRoster(Blue, None, default);
+            Assert.Null(LanMap.LastGap.Conflict(noGuest, false));
+            Assert.Null(LanMap.LastGap.Conflict(noBot, true));
+            Assert.Equal(Blue, noGuest.Computer);
+            Assert.Equal(Blue, noBot.Guest);
+        }
+    }
+
+    [Fact]
+    public void OldSavesRetainDefaultRolesAndInvalidVillageMasksAreRejected()
+    {
+        var state = GameSimulation.CreateMission(758, new Materials(6, 2), separate: true).Capture();
+        state.Allies = default;
+        Assert.Equal(CoopOrders.DefaultAllies, GameSimulation.Restore(state, LastGapMission.Version).Allies);
+        foreach (var invalid in new[] { (CoopSeat)7, (CoopSeat)8 })
+        {
+            state.Allies = invalid;
+            Assert.Throws<System.IO.InvalidDataException>(() => GameSimulation.Restore(state, LastGapMission.Version));
+        }
+        var shared = GameSimulation.CreateMission(758, new Materials(6, 2)).Capture();
+        shared.Allies = CoopSeat.Guest;
+        Assert.Throws<System.IO.InvalidDataException>(() => GameSimulation.Restore(shared, LastGapMission.Version));
+    }
+
+    [Fact]
+    public void MixedOrdersKeepAuthorStockAndCommonGoalThroughRestoreAndRestart()
+    {
+        var stock = new Materials(6, 2);
+        foreach (var second in new[] { CoopSeat.Partner, CoopSeat.Guest | CoopSeat.Partner, CoopSeat.Host })
+        {
+            var game = GameSimulation.CreateMission(758, stock, new MissionRules { BuildSeconds = 180 },
+                separate: true, allies: second);
+            Assert.Equal(OrderResult.Accepted, CoopOrders.Submit(game, "e", CoopOrders.Guest,
+                new CoopRequest { Epoch = "e", Action = WorkAction.Add, Kind = WorkKind.Wall, Cells = new[] { LastGap.Gap } }));
+            int village = (second & CoopSeat.Guest) == 0 ? 0 : 1;
+            var board = CoopOrders.Project(game.Capture());
+            Assert.Equal(stock, board.Stock(1 - village));
+            Assert.Equal(default, board.Stock(village));
+            var cancel = new CoopRequest { Epoch = "e", Action = WorkAction.Cancel, OrderId = 1 };
+            Assert.Equal(OrderResult.NotOwner, CoopOrders.Submit(game, "e", CoopOrders.Partner, cancel));
+            game = GameSimulation.Restore(game.Capture(), LastGapMission.Version);
+            Assert.Equal(OrderResult.NotOwner, CoopOrders.Submit(game, "e", CoopOrders.Host, cancel));
+            Assert.Equal(OrderResult.Accepted, CoopOrders.Submit(game, "e", CoopOrders.Guest, cancel));
+            Assert.Equal(stock, CoopOrders.Project(game.Capture()).Stock(village));
+            game.Paused = false;
+            game.Advance(TimeSpan.FromSeconds(2.9));
+            new CoopPartner(PartnerStrength.Strong, PartnerStyle.Defend).Plan(game, "e");
+            var snapshot = game.Capture();
+            Assert.Equal(second == CoopSeat.Host ? 0 : 1, Assert.Single(snapshot.Pending).Work.Village);
+            Assert.Equal(second, GameSimulation.Restore(snapshot, LastGapMission.Version).RestartMission().Allies);
+            // One worker per village needs more than the default 45 s for the upgrade.
+            game.Advance(TimeSpan.FromSeconds(42.1));
+            Assert.False(game.Construction.TowerUpgraded);
+            game.Advance(TimeSpan.FromSeconds(75));
+            Assert.True(game.Construction.TowerUpgraded);
+            Assert.Equal(0, game.Mission.Wave);
+            game.Advance(TimeSpan.FromMinutes(2));
+            Assert.Equal(MissionPhase.Victory, game.Mission.Phase);
+            snapshot.Allies = second == CoopSeat.Host ? CoopSeat.Partner : CoopSeat.Host;
+            Assert.Throws<System.IO.InvalidDataException>(() => GameSimulation.Restore(snapshot, LastGapMission.Version));
+        }
+    }
+
     [Fact]
     public void VillageLimitsArePerTeamAndCountComputerSeats()
     {
@@ -257,7 +433,7 @@ public sealed class LanRoomTests
         Assert.False(guest.ConfirmTeams(red, seen, now));
         Assert.False(host.ConfirmTeams(new LanLineup(Red), seen, now));
         Assert.False(host.ConfirmTeams(new LanLineup(Red, Blue), seen, now));
-        Assert.False(host.ConfirmTeams(new LanLineup(Blue, Blue, Blue), seen, now));
+        Assert.False(host.ConfirmTeams(new LanLineup(Blue, Blue, Blue).WithVillage(Blue, VillageMode.Separate), seen, now));
         Assert.True(host.ConfirmTeams(blue, seen, now));
         Assert.Equal(seen, host.Revision);
         Assert.True(host.CanStart);
@@ -285,8 +461,9 @@ public sealed class LanRoomTests
     [Fact]
     public void ComputerReservationAndJoinCannotClaimTheSameSeat()
     {
-        using var host = new LanRoom("a");
-        using var guest = new LanRoom("a");
+        var maps = new[] { new LanMap(LanOptions.LastGapId, LanOptions.MapName, seats: 2) };
+        using var host = new LanRoom("a", () => LanOptions.Default.Encode(), catalog: maps);
+        using var guest = new LanRoom("a", catalog: maps);
         host.Open();
         var reserved = new LanLineup(Red, computer: Red);
         Assert.True(host.ConfirmTeams(reserved, host.Revision, now));
