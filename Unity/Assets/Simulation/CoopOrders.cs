@@ -18,7 +18,7 @@ namespace Grimbel.Simulation
 
     public static class CoopOrders
     {
-        public const string Host = "Gastgeber", Guest = "Gast";
+        public const string Host = "Gastgeber", Guest = "Gast", Partner = "KI";
 
         // Include all previously committed inputs for the next step without moving a worker.
         public static ConstructionSnapshot Project(SimulationSnapshot state)
@@ -37,7 +37,7 @@ namespace Grimbel.Simulation
         public static OrderResult Submit(GameSimulation game, string epoch, string author, CoopRequest request)
         {
             if (game.IsHome && author != Host) return OrderResult.ReadOnly;
-            if (request == null || (author != Host && author != Guest) ||
+            if (request == null || (author != Host && author != Guest && author != Partner) ||
                 (!game.IsHome && (game.Mission == null || game.Mission.Rules.ThawStep != 0 || game.Mission.Finished)))
                 return OrderResult.Invalid;
             if (request.Epoch != epoch) return OrderResult.Stale;

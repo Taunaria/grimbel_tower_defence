@@ -34,9 +34,10 @@ namespace Grimbel.Map
         readonly Action<string> remember;
         public bool Ready { get; private set; }
         public bool Started { get; private set; }
-        public bool Online => admitted && Page == LanPage.Playing;
-        public bool CanStart => Host && Page == LanPage.Lobby && admitted && Ready && MapConflict == null &&
-            Lineup.Computer == LanTeam.None && TeamConflict(Lineup) == null;
+        public bool WithPartner => Host && Lineup.Computer != LanTeam.None;
+        public bool Online => (admitted || WithPartner) && Page == LanPage.Playing;
+        public bool CanStart => Host && Page == LanPage.Lobby && MapConflict == null &&
+            TeamConflict(Lineup) == null && (WithPartner || admitted && Ready);
         public bool CanReady => !Host && Page == LanPage.Lobby && admitted && MapConflict == null;
         readonly string localMap;
         string peerMap;
@@ -198,7 +199,10 @@ namespace Grimbel.Map
             if (!CanStart) return;
             Started = true;
             Page = LanPage.Playing;
-            control = "PLAY";
+            // The partner owns the only other seat. Close even a pending
+            // connection so no guest can enter, send orders or pause this game.
+            if (WithPartner) Dispose();
+            else control = "PLAY";
         }
 
         void SetReady(bool value, double now)
@@ -323,6 +327,7 @@ namespace Grimbel.Map
 
         public void Tick(double now, Action<string> game = null, Func<string> outgoing = null, Action sent = null)
         {
+            if (Started && WithPartner) return;
             if (Page is LanPage.Search or LanPage.Address)
             {
                 Discovery.Tick(now);

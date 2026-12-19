@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Grimbel.Simulation;
 using UnityEngine;
 using LanInput = UnityEngine.Input;
 
@@ -17,6 +18,7 @@ namespace Grimbel.Map
         bool details, editingRules;
         LanOptions? optionsDraft;
         LanLineup? teamDraft;
+        CoopPartner? partnerDraft;
         string selectedPlayer;
         int draftRevision;
         int offset;
@@ -73,6 +75,12 @@ namespace Grimbel.Map
 
         void Back(LanRoom room,Action close)
         {
+            if (partnerDraft.HasValue)
+            {
+                partnerDraft=null;
+                active=teamDraft.Value.Free ? "addBot" : "editBot";
+                return;
+            }
             if (teamDraft.HasValue) { teamDraft=null; selectedPlayer=null; active="teams"; return; }
             if (optionsDraft.HasValue) { optionsDraft=null; active=editingRules ? "rules" : "maps"; return; }
             if (edit is "name" or "alias") { edit=null; return; }
@@ -160,6 +168,7 @@ namespace Grimbel.Map
                 active=edit=firstRoomId=null;
                 optionsDraft=null;
                 teamDraft=null;
+                partnerDraft=null;
                 selectedPlayer=null;
                 details=false;
                 offset=0;
@@ -203,7 +212,8 @@ namespace Grimbel.Map
                     Search(room,Return);
                     break;
                 case LanPage.Lobby:
-                    if (teamDraft.HasValue) Teams(room,Return);
+                    if (partnerDraft.HasValue) PartnerEditor(room,Return);
+                    else if (teamDraft.HasValue) Teams(room,Return);
                     else if (optionsDraft.HasValue && editingRules) Rules(room,Return);
                     else if (optionsDraft.HasValue) MapPreview(room,Return);
                     else Lobby(room,Return);
@@ -374,6 +384,68 @@ namespace Grimbel.Map
             Element(panels,images++,Area(x,y,side,side),tint).Pose(WorkshopImage.Layer.Crest,blue ? 0 : 1);
         }
 
+        static string StrengthLabel(PartnerStrength value) => value switch
+        {
+            PartnerStrength.Easy => "Leicht", PartnerStrength.Strong => "Stark", _ => "Normal"
+        };
+
+        static string StyleLabel(PartnerStyle value) => value switch
+        {
+            PartnerStyle.Build => "Aufbau", PartnerStyle.Defend => "Verteidigung", _ => "Ausgewogen"
+        };
+
+        static string Profile(CoopPartner partner) => StrengthLabel(partner.Strength)+" · "+StyleLabel(partner.Style);
+
+        void PartnerEditor(LanRoom room,Action back)
+        {
+            Ambient("Lobby");
+            var lineup=teamDraft.Value;
+            var partner=partnerDraft.Value;
+            bool adding=lineup.Free;
+            bool editable=room.Host && draftRevision==room.Revision;
+            Heading(adding ? "KI hinzufügen" : "KI ändern",234,7,494,90);
+            ArtPart("Search",new Rect(323,438,275,49),Area(99,113,762,276));
+            Plate(Art.Tafel,92,105,776,291);
+            Plate(Art.Pergament,109,122,209,255);
+            Plate(Art.Baumeister,126,136,175,155);
+            Badge(lineup.Host,185,267,57);
+            TypeAt(121,330,185,LanLineup.Name(lineup.Host),22,Ink,true);
+            TypeAt(329,121,515,"Stärke",23,Paper,true);
+            void Strength(PartnerStrength value,float x) =>
+                Command("strength"+value,StrengthLabel(value),x,152,168,53,
+                    editable ? ()=>partnerDraft=new CoopPartner(value,partner.Style) : null,
+                    value==partner.Strength ? Art.Aktion : Art.Schild,20);
+            Strength(PartnerStrength.Easy,329);
+            Strength(PartnerStrength.Normal,501);
+            Strength(PartnerStrength.Strong,673);
+            TypeAt(329,210,515,"Spielweise",23,Paper,true);
+            void Style(PartnerStyle value,Art icon,float x)
+            {
+                bool chosen=value==partner.Style;
+                Plate(chosen ? Art.Aktion : Art.Pergament,x,241,168,91);
+                Plate(icon,x+60,246,48,46);
+                TypeAt(x+7,297,154,StyleLabel(value),18,Ink);
+                if (editable) Hit("style"+value,Area(x,241,168,91),
+                    ()=>partnerDraft=new CoopPartner(partner.Strength,value));
+            }
+            Style(PartnerStyle.Build,Art.Mauer,329);
+            Style(PartnerStyle.Balanced,Art.Graben,501);
+            Style(PartnerStyle.Defend,Art.Balliste,673);
+            string first=partner.Style==PartnerStyle.Build ? "Mauer" :
+                partner.Style==PartnerStyle.Defend ? "Turmausbau" : "Graben";
+            TypeAt(327,345,518,editable ? $"Alle {partner.Seconds} s planen · zuerst {first}" :
+                "Platz geändert. Zurück zu den Teams.",18,Gold);
+            Command("back","Zurück",106,404,247,70,back,Art.Schild,22);
+            if (editable)
+                Command("saveBot",adding ? "KI hinzufügen" : "KI ändern",565,397,297,83,()=>
+                {
+                    if (draftRevision!=room.Revision) return;
+                    teamDraft=new LanLineup(lineup.Host,computer:lineup.Host,partner:partner);
+                    partnerDraft=null;
+                    active="applyTeams";
+                },Art.Start,24);
+        }
+
         void Teams(LanRoom room,Action back)
         {
             Ambient("Lobby");
@@ -411,9 +483,14 @@ namespace Grimbel.Map
                 if (lineup.Computer==team)
                 {
                     Plate(Art.Pergament,x,y,362,75);
-                    TypeAt(x+14,y+26,140,"KI-Platz",20,Ink);
-                    if (editable) Command("removeBot","Freigeben",x+158,y+9,188,57,
-                        ()=>teamDraft=new LanLineup(lineup.Host),Art.Schild);
+                    TypeAt(x+12,y+10,338,"KI · "+Profile(lineup.Partner),18,Ink);
+                    if (editable && selectedPlayer==null)
+                    {
+                        Command("editBot","Ändern",x+19,y+32,157,39,
+                            ()=>partnerDraft=lineup.Partner,Art.Aktion,17);
+                        Command("removeBot","Entfernen",x+186,y+32,157,39,
+                            ()=>teamDraft=new LanLineup(lineup.Host),Art.Schild,17);
+                    }
                     y+=79;
                 }
                 var source=selectedPlayer=="memberHost" ? lineup.Host : lineup.Guest;
@@ -425,7 +502,7 @@ namespace Grimbel.Map
                         Command("move","Hierher wechseln",x+35,y+7,292,61,()=>
                         {
                             teamDraft=selectedPlayer=="memberHost" ?
-                                new LanLineup(team,lineup.Guest,lineup.Computer) :
+                                new LanLineup(team,lineup.Guest,lineup.Computer==LanTeam.None ? LanTeam.None : team,lineup.Partner) :
                                 new LanLineup(lineup.Host,team,lineup.Computer);
                             active=selectedPlayer;
                             selectedPlayer=null;
@@ -433,7 +510,7 @@ namespace Grimbel.Map
                     }
                     else if (editable && lineup.Free && selectedPlayer==null && team==lineup.Host)
                         Command("addBot","+ KI hinzufügen",x+35,y+7,292,61,
-                            ()=>teamDraft=new LanLineup(lineup.Host,computer:team),Art.Aktion,21);
+                            ()=>partnerDraft=new CoopPartner(),Art.Aktion,21);
                     else TypeAt(x+15,y+27,332,"Platz frei",19,Ink);
                 }
             }
@@ -442,7 +519,7 @@ namespace Grimbel.Map
             string hint=stale ? "Belegung geändert. Gehe zurück und öffne die Teams erneut." :
                 !room.Host ? "Der Gastgeber ändert die Teams. Im Koop spielt ihr zusammen." :
                 selectedPlayer!=null ? "Wähle „Hierher wechseln“ im anderen Team." :
-                conflict ?? (lineup.Computer!=LanTeam.None ? "KI nur zur Planung. Für den Spielstart den KI-Platz freigeben." :
+                conflict ?? (lineup.Computer!=LanTeam.None ? "Übernehmen bestätigt die KI. Für einen Gast zuerst die KI entfernen." :
                 "Wähle einen Spieler und dann einen freien Platz im anderen Team.");
             TypeAt(121,350,718,hint,19,Gold);
             Command("back","Zurück",106,404,247,70,back,Art.Schild,22);
@@ -466,8 +543,6 @@ namespace Grimbel.Map
             int revision=room.Revision;
             if (room.MapConflict!=null)
                 Command("","Karte nicht verfügbar",565,397,297,83,null,Art.Schild,20);
-            else if (bot)
-                Command("","Unter Teams KI-Platz freigeben",565,397,297,83,null,Art.Schild,18);
             else if (room.Host && !room.CanStart)
                 Command("",occupied ? "Wir warten auf "+room.GuestName : "Warten auf Mitspieler …",565,397,297,83,null,Art.Schild,18);
             else Command("primary",room.Host ? "Spiel starten" : room.Ready ? "Zurücknehmen" : "Bereit",
@@ -520,7 +595,12 @@ namespace Grimbel.Map
                 {
                     ArtPart("Search",new Rect(323,438,275,49),Area(577,y-9,284,92));
                     Plate(Art.Pergament,580,y-6,279,85);
-                    TypeAt(591,y+22,254,bot ? "KI · nur Planung" : "Platz frei",21,Ink);
+                    if (bot)
+                    {
+                        TypeAt(591,y+9,254,"KI · bereit",21,Ink);
+                        TypeAt(591,y+40,254,Profile(room.Lineup.Partner),18,Ink);
+                    }
+                    else TypeAt(591,y+22,254,"Platz frei",21,Ink);
                     continue;
                 }
                 Plate(Art.Pergament,672,y,185,69);

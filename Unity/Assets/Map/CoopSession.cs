@@ -66,7 +66,9 @@ namespace Grimbel.Map
         {
             Room = room;
             Host = room.Host;
-            savePath = Path.Combine(Application.persistentDataPath, "last-gap-lan.json");
+            var partner = room.Lineup.Partner;
+            savePath = Path.Combine(Application.persistentDataPath, room.WithPartner
+                ? $"last-gap-lan-{partner.Strength}-{partner.Style}.json" : "last-gap-lan.json");
         }
 
         public void Reset(GameSimulation game)

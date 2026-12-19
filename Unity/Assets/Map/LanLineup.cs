@@ -1,3 +1,5 @@
+using Grimbel.Simulation;
+
 namespace Grimbel.Map
 {
     internal enum LanTeam { None, Blue, Red }
@@ -7,11 +9,14 @@ namespace Grimbel.Map
     internal readonly struct LanLineup
     {
         public readonly LanTeam Host, Guest, Computer;
-        public LanLineup(LanTeam host, LanTeam guest = LanTeam.None, LanTeam computer = LanTeam.None)
+        public readonly CoopPartner Partner;
+        public LanLineup(LanTeam host, LanTeam guest = LanTeam.None, LanTeam computer = LanTeam.None,
+            CoopPartner partner = default)
         {
             Host = host;
             Guest = guest;
             Computer = computer;
+            Partner = computer == LanTeam.None ? default : partner;
         }
 
         public int Count(LanTeam team) =>
@@ -24,7 +29,7 @@ namespace Grimbel.Map
             if (Host is not (LanTeam.Blue or LanTeam.Red) ||
                 Guest is not (LanTeam.None or LanTeam.Blue or LanTeam.Red) ||
                 Computer is not (LanTeam.None or LanTeam.Blue or LanTeam.Red) ||
-                guestPresent != (Guest != LanTeam.None))
+                !Partner.Valid || guestPresent != (Guest != LanTeam.None))
                 return "Belegung geändert. Öffne die Teams erneut.";
             int blue = Count(LanTeam.Blue), red = Count(LanTeam.Red);
             if (blue > capacity || red > capacity) return "Team voll. Gib zuerst einen Platz frei.";

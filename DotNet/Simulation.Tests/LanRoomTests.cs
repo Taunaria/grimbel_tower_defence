@@ -34,6 +34,103 @@ public sealed class LanRoomTests
     }
 
     [Fact]
+    public void ConfirmedPartnerStartsWithoutGuestAndCannotBeReplacedDuringPlay()
+    {
+        using var room = new LanRoom("a");
+        room.Open();
+        var defaults = new LanLineup(Blue, computer: Blue);
+        Assert.Equal(PartnerStrength.Normal, defaults.Partner.Strength);
+        Assert.Equal(PartnerStyle.Balanced, defaults.Partner.Style);
+        Assert.False(room.ConfirmTeams(new LanLineup(Blue, computer: Blue,
+            partner: new CoopPartner((PartnerStrength)99, PartnerStyle.Build)), room.Revision, now));
+        Assert.False(room.ConfirmTeams(new LanLineup(Blue, computer: Red), room.Revision, now));
+        Assert.True(room.ConfirmTeams(defaults, room.Revision, now));
+        int revision = room.Revision;
+        var edited = new LanLineup(Blue, computer: Blue,
+            partner: new CoopPartner(PartnerStrength.Strong, PartnerStyle.Defend));
+        Assert.True(room.ConfirmTeams(edited, revision, now));
+        Assert.False(room.ConfirmTeams(defaults, revision, now));
+        Assert.True(room.CanStart);
+        room.Start();
+        room.Tick(now + 20);
+        Assert.True(room.Online);
+        Assert.Null(room.GuestName);
+        Assert.Equal(edited, room.Lineup);
+        Assert.False(room.ConfirmTeams(new LanLineup(Blue), room.Revision, now));
+        room.Menu();
+        Assert.False(room.WithPartner || room.Online);
+    }
+
+    [Theory]
+    [InlineData(PartnerStrength.Easy, 150)]
+    [InlineData(PartnerStrength.Normal, 70)]
+    [InlineData(PartnerStrength.Strong, 30)]
+    public void PartnerPlansOnTheSimulationClock(PartnerStrength strength, int step)
+    {
+        foreach (var (style, kind) in new[] {
+            (PartnerStyle.Build, WorkKind.Wall), (PartnerStyle.Balanced, WorkKind.Trench),
+            (PartnerStyle.Defend, WorkKind.TowerUpgrade) })
+        {
+            var partner = new CoopPartner(strength, style);
+            var game = GameSimulation.CreateMission(758, new Materials(6, 2));
+            game.Paused = false;
+            for (int i = 0; i < step; i++)
+            {
+                partner.Plan(game, "epoch");
+                game.Advance(SimulationTime.StepDuration);
+            }
+            var restored = GameSimulation.Restore(game.Capture(), LastGapMission.Version);
+            var command = Assert.Single(restored.Mission.Capture().Commands);
+            Assert.Equal(step, command.Step);
+            Assert.Equal(CoopOrders.Partner, command.Author);
+            Assert.Equal(kind, command.Work.Kind);
+            Assert.Equal(kind == WorkKind.Trench ? new Materials(6, 2) : default, restored.Construction.Capture().Free);
+        }
+    }
+
+    [Fact]
+    public void PartnerRespectsHumanReservationsAndNeverTakesOverOrders()
+    {
+        var game = GameSimulation.CreateMission(758, new Materials(6, 2));
+        game.Paused = false;
+        game.Advance(TimeSpan.FromSeconds(2.9));
+        Assert.Equal(OrderResult.Accepted, CoopOrders.Submit(game, "e", CoopOrders.Host, new CoopRequest
+        {
+            Epoch = "e", Action = WorkAction.Add, Kind = WorkKind.Wall, Cells = new[] { LastGap.Gap }
+        }));
+        var partner = new CoopPartner(PartnerStrength.Strong, PartnerStyle.Build);
+        partner.Plan(game, "e");
+        var state = game.Capture();
+        Assert.Equal(2, state.Pending.Length);
+        Assert.Equal(CoopOrders.Host, CoopOrders.Owner(state, 1));
+        Assert.Equal(CoopOrders.Partner, CoopOrders.Owner(state, 2));
+        Assert.Equal(WorkKind.Trench, state.Pending[1].Work.Kind);
+        Assert.Equal(default, CoopOrders.Project(state).Free);
+        Assert.Equal(OrderResult.NotOwner, CoopOrders.Submit(game, "e", CoopOrders.Partner,
+            new CoopRequest { Epoch = "e", Action = WorkAction.Cancel, OrderId = 1 }));
+    }
+
+    [Fact]
+    public void TwoHumansFaceMissionAttackersWithoutAnExtraPlayer()
+    {
+        using var host = new LanRoom("a");
+        using var guest = new LanRoom("a");
+        Connect(host, guest);
+        Assert.False(host.ConfirmTeams(new LanLineup(Blue, Blue, Red), host.Revision, now));
+        guest.Toggle(guest.Revision);
+        Until(() => host.CanStart, host, guest);
+        host.Start();
+        Until(() => guest.Online, host, guest);
+        Assert.False(host.WithPartner);
+        var game = GameSimulation.CreateMission(758, new Materials(6, 2), host.Options.Rules());
+        game.Paused = false;
+        game.Advance(TimeSpan.FromSeconds(host.Options.BuildSeconds));
+        Assert.Equal(MissionPhase.Attack, game.Mission.Phase);
+        Assert.Single(game.Mission.Capture().Attackers);
+        Assert.Empty(game.Mission.Capture().Commands);
+    }
+
+    [Fact]
     public void TeamRulesDistinguishCoopFromOpposingTeamsAndCapacity()
     {
         var together = new LanLineup(Blue, Blue);
@@ -99,12 +196,12 @@ public sealed class LanRoomTests
         guest.Search(now);
         guest.Join(Local, now);
         Until(() => guest.Error == LanRoom.Full, host, guest);
-        host.Start();
-        Assert.False(host.Started);
+        Assert.True(host.CanStart);
         Assert.Equal(reserved, host.Lineup);
         Assert.Null(host.GuestName);
         host.Tick(now += 1);
         Assert.True(host.ConfirmTeams(new LanLineup(Red), host.Revision, now));
+        Assert.False(host.CanStart);
         int available = host.Revision;
         guest.Reconnect(now);
         Until(() => guest.Page == LanPage.Lobby, host, guest);

@@ -12,7 +12,7 @@ namespace Grimbel.Map
     {
         internal string NetworkFocus => active;
         internal bool VisibleResult(string result) => labels.Any(l=>l.enabled && l.text.Contains(result));
-        void CheckLabels()
+        internal void CheckLabels()
         {
             foreach (var label in labels.Where(l=>l.enabled && !string.IsNullOrEmpty(l.text)))
             {
@@ -143,11 +143,15 @@ namespace Grimbel.Map
             Hud.CheckTeams(room,true);
             Hud.NetworkClick("addBot");
             yield return Shot("bot");
+            Hud.CheckLabels();
+            Require(Hud.NetworkFocus=="strengthEasy" && Hud.VisibleResult("Alle 7 s planen · zuerst Graben"),"default partner");
+            Hud.NetworkClick("saveBot");
+            yield return Shot("bot-team");
             Hud.CheckTeams(room,true);
             Require(room.Lineup.Free,"draft occupied a seat");
             Hud.NetworkClick("applyTeams");
             yield return Shot("reserved");
-            Require(!room.CanStart && !room.Lineup.Free && Hud.VisibleResult("freigeben"),"computer start gate");
+            Require(room.CanStart && room.WithPartner && Hud.VisibleResult("Normal · Ausgewogen"),"computer start gate");
             Hud.NetworkClick("teams");
             yield return null;
             yield return rendered;
@@ -157,7 +161,52 @@ namespace Grimbel.Map
             Hud.NetworkClick("applyTeams");
             yield return null;
             yield return rendered;
-            Require(room.Lineup.Free,"seat still reserved");
+            Require(room.Lineup.Free && !room.CanStart,"seat still reserved");
+        }
+
+        IEnumerator CheckPartner()
+        {
+            foreach (string key in new[]{"teams","addBot","saveBot","editBot"})
+            {
+                Hud.NetworkClick(key);
+                yield return null;
+                yield return rendered;
+            }
+            Hud.NetworkTab();
+            Hud.NetworkTab();
+            Require(Hud.NetworkFocus=="strengthStrong","strength focus");
+            Hud.NetworkEnter();
+            yield return null;
+            yield return rendered;
+            Hud.NetworkTab();
+            Hud.NetworkTab();
+            Hud.NetworkTab();
+            Require(Hud.NetworkFocus=="styleDefend","style focus");
+            Hud.NetworkEnter();
+            yield return Shot("partner-edit");
+            Hud.CheckLabels();
+            Require(Hud.VisibleResult("Alle 3 s planen · zuerst Turmausbau"),"edited priorities");
+            foreach (string key in new[]{"saveBot","editBot","strengthEasy","back"})
+            {
+                Hud.NetworkClick(key);
+                yield return null;
+                yield return rendered;
+            }
+            Require(Hud.VisibleResult("Stark · Verteidigung") && room.Lineup.Free,"cancel partner edit");
+            Hud.NetworkClick("applyTeams");
+            yield return Shot("partner-lobby");
+            Hud.CheckLabels();
+            Require(room.CanStart && Hud.VisibleResult("Stark · Verteidigung"),"partner not confirmed");
+            Hud.NetworkClick("primary");
+            yield return Until(()=>view.Coop?.Connected==true,"partner start");
+            view.Begin();
+            view.Advance(TimeSpan.FromSeconds(3));
+            var order=view.Game.Mission.Capture().Commands.Single();
+            Require(order.Author==CoopOrders.Partner && order.Step==30 &&
+                order.Work.Kind==WorkKind.TowerUpgrade && room.GuestName==null,"partner simulation");
+            Debug.Log($"LanCheck L5 {Screen.width}x{Screen.height} {order.Author} {order.Work.Kind} step={order.Step}");
+            yield return Shot("partner-game");
+            view.LeaveNetwork();
         }
 
         IEnumerator CheckTeams(bool host)
@@ -449,8 +498,14 @@ namespace Grimbel.Map
             Hud.Reduced=true;
             yield return Shot("direct");
             yield return Barrier("done");
-            if (host) yield return Until(()=>room.GuestName==null,"guest exit");
-            Hud.NetworkClick("back");
+            if (host)
+            {
+                yield return Until(()=>room.GuestName==null,"guest exit");
+                yield return null;
+                yield return rendered;
+                yield return CheckPartner();
+            }
+            else Hud.NetworkClick("back");
             yield return null;
             yield return rendered;
             Hud.NetworkClick("back");

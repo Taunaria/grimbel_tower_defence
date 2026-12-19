@@ -299,6 +299,8 @@ namespace Grimbel.Map
             {
                 elapsedTicks -= step.Ticks;
                 var previous = Board.Workers;
+                if (Coop?.Room is { WithPartner: true } room)
+                    room.Lineup.Partner.Plan(Game, Coop.Current.Epoch);
                 var change = Game.Advance(step)[0];
                 if (pendingSelection!=0) { selected=pendingSelection; pendingSelection=0; }
                 Board = Game.Construction.Capture();
