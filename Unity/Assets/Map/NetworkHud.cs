@@ -16,6 +16,8 @@ namespace Grimbel.Map
         string active, edit, draft, firstRoomId;
         bool details, editingRules;
         LanOptions? optionsDraft;
+        LanLineup? teamDraft;
+        string selectedPlayer;
         int draftRevision;
         int offset;
         float unit, ox, oy;
@@ -71,6 +73,7 @@ namespace Grimbel.Map
 
         void Back(LanRoom room,Action close)
         {
+            if (teamDraft.HasValue) { teamDraft=null; selectedPlayer=null; active="teams"; return; }
             if (optionsDraft.HasValue) { optionsDraft=null; active=editingRules ? "rules" : "maps"; return; }
             if (edit is "name" or "alias") { edit=null; return; }
             if (details) { details=false; return; }
@@ -156,6 +159,8 @@ namespace Grimbel.Map
             {
                 active=edit=firstRoomId=null;
                 optionsDraft=null;
+                teamDraft=null;
+                selectedPlayer=null;
                 details=false;
                 offset=0;
                 lastPage=room.Page;
@@ -198,7 +203,8 @@ namespace Grimbel.Map
                     Search(room,Return);
                     break;
                 case LanPage.Lobby:
-                    if (optionsDraft.HasValue && editingRules) Rules(room,Return);
+                    if (teamDraft.HasValue) Teams(room,Return);
+                    else if (optionsDraft.HasValue && editingRules) Rules(room,Return);
                     else if (optionsDraft.HasValue) MapPreview(room,Return);
                     else Lobby(room,Return);
                     break;
@@ -361,15 +367,107 @@ namespace Grimbel.Map
             Command("back","Zurück",106,404,247,70,back,Art.Schild,22);
         }
 
+        void Badge(LanTeam team,float x,float y,float side)
+        {
+            bool blue=team==LanTeam.Blue;
+            var tint=blue ? new Color32(30,95,172,255) : new Color32(174,35,28,255);
+            Element(panels,images++,Area(x,y,side,side),tint).Pose(WorkshopImage.Layer.Crest,blue ? 0 : 1);
+        }
+
+        void Teams(LanRoom room,Action back)
+        {
+            Ambient("Lobby");
+            Heading(room.Host ? "Teams ändern" : "Teams",234,7,494,90);
+            bool stale=room.Host && draftRevision!=room.Revision;
+            bool editable=room.Host && !stale;
+            var lineup=editable ? teamDraft.Value : room.Lineup;
+            string conflict=room.TeamConflict(lineup);
+            ArtPart("Search",new Rect(323,438,275,49),Area(99,113,762,276));
+            Plate(Art.Tafel,92,105,776,291);
+
+            void Column(LanTeam team,float x)
+            {
+                int count=lineup.Count(team);
+                Plate(Art.Schild,x+13,115,336,64);
+                Badge(team,x+37,120,54);
+                TypeAt(x+96,133,227,$"{LanLineup.Name(team)}  {count}/{room.Options.Seats}",24,Paper,true);
+                float y=182;
+                void Player(string key,string name,string role)
+                {
+                    bool selected=selectedPlayer==key;
+                    Plate(selected ? Art.Aktion : Art.Pergament,x,y,362,75);
+                    Badge(team,x+15,y+14,46);
+                    TypeAt(x+63,y+11,278,name,21,Ink);
+                    TypeAt(x+63,y+41,278,role,16,Ink);
+                    if (editable) Hit(key,Area(x,y,362,75),()=>
+                    {
+                        selectedPlayer=selected ? null : key;
+                        if (!selected) active="move";
+                    });
+                    y+=79;
+                }
+                if (lineup.Host==team) Player("memberHost",room.HostName,"Gastgeber");
+                if (lineup.Guest==team) Player("memberGuest",room.GuestName,"Gast");
+                if (lineup.Computer==team)
+                {
+                    Plate(Art.Pergament,x,y,362,75);
+                    TypeAt(x+14,y+26,140,"KI-Platz",20,Ink);
+                    if (editable) Command("removeBot","Freigeben",x+158,y+9,188,57,
+                        ()=>teamDraft=new LanLineup(lineup.Host),Art.Schild);
+                    y+=79;
+                }
+                var source=selectedPlayer=="memberHost" ? lineup.Host : lineup.Guest;
+                for (int i=count;i<room.Options.Seats;i++,y+=79)
+                {
+                    Plate(Art.Pergament,x,y,362,75);
+                    if (editable && i==count && selectedPlayer!=null && team!=source)
+                    {
+                        Command("move","Hierher wechseln",x+35,y+7,292,61,()=>
+                        {
+                            teamDraft=selectedPlayer=="memberHost" ?
+                                new LanLineup(team,lineup.Guest,lineup.Computer) :
+                                new LanLineup(lineup.Host,team,lineup.Computer);
+                            active=selectedPlayer;
+                            selectedPlayer=null;
+                        },Art.Aktion,21);
+                    }
+                    else if (editable && lineup.Free && selectedPlayer==null && team==lineup.Host)
+                        Command("addBot","+ KI hinzufügen",x+35,y+7,292,61,
+                            ()=>teamDraft=new LanLineup(lineup.Host,computer:team),Art.Aktion,21);
+                    else TypeAt(x+15,y+27,332,"Platz frei",19,Ink);
+                }
+            }
+            Column(LanTeam.Blue,109);
+            Column(LanTeam.Red,489);
+            string hint=stale ? "Belegung geändert. Gehe zurück und öffne die Teams erneut." :
+                !room.Host ? "Der Gastgeber ändert die Teams. Im Koop spielt ihr zusammen." :
+                selectedPlayer!=null ? "Wähle „Hierher wechseln“ im anderen Team." :
+                conflict ?? (lineup.Computer!=LanTeam.None ? "KI nur zur Planung. Für den Spielstart den KI-Platz freigeben." :
+                "Wähle einen Spieler und dann einen freien Platz im anderen Team.");
+            TypeAt(121,350,718,hint,19,Gold);
+            Command("back","Zurück",106,404,247,70,back,Art.Schild,22);
+            if (editable && conflict==null && selectedPlayer==null)
+                Command("applyTeams","Übernehmen",565,397,297,83,()=>
+                {
+                    if (room.ConfirmTeams(lineup,draftRevision,Now)) back();
+                },Art.Start,24);
+            else Command("",room.Host ? "Übernahme gesperrt" : "Koop · Gemeinsames Team",
+                565,397,297,83,null,Art.Schild,19);
+        }
+
         void Lobby(LanRoom room,Action back)
         {
             Ambient("Lobby");
             bool occupied=room.GuestName!=null;
+            bool bot=room.Lineup.Computer!=LanTeam.None;
+            var team=room.Lineup.Host;
             Heading(edit=="name" ? draft+"|" : room.Title,234,7,494,90);
             var options=room.Options;
             int revision=room.Revision;
             if (room.MapConflict!=null)
                 Command("","Karte nicht verfügbar",565,397,297,83,null,Art.Schild,20);
+            else if (bot)
+                Command("","Unter Teams KI-Platz freigeben",565,397,297,83,null,Art.Schild,18);
             else if (room.Host && !room.CanStart)
                 Command("",occupied ? "Wir warten auf "+room.GuestName : "Warten auf Mitspieler …",565,397,297,83,null,Art.Schild,18);
             else Command("primary",room.Host ? "Spiel starten" : room.Ready ? "Zurücknehmen" : "Bereit",
@@ -401,14 +499,19 @@ namespace Grimbel.Map
                     optionsDraft=options;
                     draftRevision=revision;
                 }
-                Command("maps",room.Host ? "Karte wählen" : "Karte ansehen",278,247,145,48,()=>OpenOptions(false),Art.Aktion,17);
-                Command("rules","Spielregeln",425,247,137,48,()=>OpenOptions(true),Art.Aktion,17);
+                Command("maps",room.Host ? "Karte wählen" : "Karte ansehen",231,247,121,48,()=>OpenOptions(false),Art.Aktion,16);
+                Command("rules","Spielregeln",353,247,116,48,()=>OpenOptions(true),Art.Aktion,16);
+                Command("teams","Teams",470,247,92,48,()=>
+                {
+                    teamDraft=room.Lineup;
+                    draftRevision=room.Revision;
+                },Art.Aktion,17);
                 if (room.MapConflict!=null)
                     Command("",room.MapConflict,105,159,452,61,null,Art.Schild,17);
             }
             ArtPart("Search",new Rect(323,438,275,49),Area(580,116,275,43));
-            Element(panels,images++,Area(589,115,43,45),new Color32(30,95,172,255)).Pose(WorkshopImage.Layer.Crest);
-            TypeAt(632,123,217,$"{options.Team}  {(occupied ? 2 : 1)}/{options.Seats}",24,Paper,true);
+            Badge(team,589,115,44);
+            TypeAt(632,123,217,$"{LanLineup.Name(team)}  {room.Lineup.Count(team)}/{options.Seats}",24,Paper,true);
             for (int i=0;i<options.Seats;i++)
             {
                 bool host=i==0;
@@ -417,7 +520,7 @@ namespace Grimbel.Map
                 {
                     ArtPart("Search",new Rect(323,438,275,49),Area(577,y-9,284,92));
                     Plate(Art.Pergament,580,y-6,279,85);
-                    TypeAt(591,y+22,254,"Platz frei",21,Ink);
+                    TypeAt(591,y+22,254,bot ? "KI · nur Planung" : "Platz frei",21,Ink);
                     continue;
                 }
                 Plate(Art.Pergament,672,y,185,69);

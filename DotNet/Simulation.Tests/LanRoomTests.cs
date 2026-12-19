@@ -4,6 +4,7 @@ using System.Threading;
 using Grimbel.Map;
 using Grimbel.Simulation;
 using Xunit;
+using static Grimbel.Map.LanTeam;
 
 namespace Grimbel.Tests;
 
@@ -30,6 +31,98 @@ public sealed class LanRoomTests
         guest.Search(now);
         guest.Join(Local, now);
         Until(() => guest.Page == LanPage.Lobby, host, guest);
+    }
+
+    [Fact]
+    public void TeamRulesDistinguishCoopFromOpposingTeamsAndCapacity()
+    {
+        var together = new LanLineup(Blue, Blue);
+        Assert.Null(together.Conflict(true, 2, false));
+        Assert.Contains("Gegenseite", together.Conflict(true, 2, true));
+        Assert.Contains("voll", together.Conflict(true, 1, false));
+        var apart = new LanLineup(Blue, Red);
+        Assert.Null(apart.Conflict(true, 1, true));
+        Assert.Contains("Koop", apart.Conflict(true, 2, false));
+        Assert.NotNull(new LanLineup(None).Conflict(false, 2, false));
+        Assert.NotNull(new LanLineup(Blue, (LanTeam)99).Conflict(true, 2, false));
+    }
+
+    [Fact]
+    public void HostAppliesOneTeamRevisionAndRejectsRacingEditsAndStaleReady()
+    {
+        using var host = new LanRoom("a");
+        using var guest = new LanRoom("a");
+        host.SetAlias("Gleicher Name");
+        guest.SetAlias("Gleicher Name");
+        Connect(host, guest);
+        var blue = new LanLineup(Blue, Blue);
+        var red = new LanLineup(Red, Red);
+        int seen = guest.Revision;
+        guest.Toggle(seen);
+        Until(() => guest.Ready && host.CanStart, host, guest);
+        Assert.False(guest.ConfirmTeams(red, seen, now));
+        Assert.False(host.ConfirmTeams(new LanLineup(Red), seen, now));
+        Assert.False(host.ConfirmTeams(new LanLineup(Red, Blue), seen, now));
+        Assert.False(host.ConfirmTeams(new LanLineup(Blue, Blue, Blue), seen, now));
+        Assert.True(host.ConfirmTeams(blue, seen, now));
+        Assert.Equal(seen, host.Revision);
+        Assert.True(host.CanStart);
+        Assert.True(host.ConfirmTeams(red, seen, now));
+        Assert.False(host.ConfirmTeams(blue, seen, now));
+        Assert.False(host.CanStart);
+        Until(() => guest.Revision == seen + 1, host, guest);
+        Assert.False(guest.Ready);
+        Assert.Equal(red, guest.Lineup);
+        Assert.Equal(guest.Lineup, host.Lineup);
+        Assert.Equal(LanOptions.Default, guest.Options);
+        guest.Toggle(guest.Revision);
+        guest.Tick(now += .005);
+        Assert.True(host.ConfirmTeams(blue, host.Revision, now));
+        Until(() => guest.Revision == seen + 2, host, guest);
+        Assert.Equal(blue, guest.Lineup);
+        Assert.False(guest.Ready || host.CanStart);
+        guest.Toggle(guest.Revision);
+        Until(() => host.CanStart, host, guest);
+        host.Start();
+        Until(() => guest.Online, host, guest);
+        Assert.False(host.ConfirmTeams(red, host.Revision, now));
+    }
+
+    [Fact]
+    public void ComputerReservationAndJoinCannotClaimTheSameSeat()
+    {
+        using var host = new LanRoom("a");
+        using var guest = new LanRoom("a");
+        host.Open();
+        var reserved = new LanLineup(Red, computer: Red);
+        Assert.True(host.ConfirmTeams(reserved, host.Revision, now));
+        guest.Search(now);
+        guest.Join(Local, now);
+        Until(() => guest.Error == LanRoom.Full, host, guest);
+        host.Start();
+        Assert.False(host.Started);
+        Assert.Equal(reserved, host.Lineup);
+        Assert.Null(host.GuestName);
+        host.Tick(now += 1);
+        Assert.True(host.ConfirmTeams(new LanLineup(Red), host.Revision, now));
+        int available = host.Revision;
+        guest.Reconnect(now);
+        Until(() => guest.Page == LanPage.Lobby, host, guest);
+        Assert.False(host.ConfirmTeams(reserved, available, now));
+        Assert.Equal(new LanLineup(Red, Red), guest.Lineup);
+        int prior = guest.Revision;
+        guest.Toggle(prior);
+        Until(() => host.CanStart, host, guest);
+        guest.Disconnect();
+        Until(() => host.GuestName == null, host);
+        Assert.True(host.Lineup.Free);
+        guest.Reconnect(now);
+        Until(() => guest.Page == LanPage.Lobby, host, guest);
+        Assert.False(guest.Ready || host.CanStart);
+        Assert.Equal(new LanLineup(Red, Red), guest.Lineup);
+        Assert.False(host.ConfirmTeams(new LanLineup(Blue, Blue), prior, now));
+        host.Open();
+        Assert.Equal(new LanLineup(Blue), host.Lineup);
     }
 
     [Fact]

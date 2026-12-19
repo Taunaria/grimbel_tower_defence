@@ -5,7 +5,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Unity/Assets/Map/CoopLink.cs;../../Unity/Assets/Map/LanRoom.cs;../../Unity/Assets/Map/LanOptions.cs;../../Unity/Assets/Map/LanDiscovery.cs" />
+    <Compile Include="../../Unity/Assets/Map/CoopLink.cs;../../Unity/Assets/Map/LanRoom.cs;../../Unity/Assets/Map/LanLineup.cs;../../Unity/Assets/Map/LanOptions.cs;../../Unity/Assets/Map/LanDiscovery.cs" />
     <ProjectReference Include="../Simulation/Grimbel.Simulation.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />

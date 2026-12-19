@@ -70,7 +70,21 @@ namespace Grimbel.Map
             Shape(1,new Color32(86,40,12,255));
             Shape(.94f,new Color32(255,195,58,255));
             Shape(.79f,color);
-            Shape(.26f,new Color32(255,245,206,255),true);
+            Color ivory=new Color32(255,245,206,255);
+            if (amount==0) Shape(.26f,ivory,true);
+            else
+            {
+                // Lightning for red. Keep the two silhouettes distinct without colour.
+                int start=mesh.currentVertCount;
+                void Point(float x,float y) => mesh.AddVert(center+Vector2.Scale(size,new Vector2(x,y)),ivory,Vector2.zero);
+                Point(-.04f,.23f); Point(.16f,.23f); Point(.02f,.04f);
+                Point(.17f,.04f); Point(-.13f,-.27f); Point(-.04f,-.04f); Point(-.17f,-.04f);
+                mesh.AddTriangle(start,start+1,start+2);
+                mesh.AddTriangle(start,start+2,start+6);
+                mesh.AddTriangle(start+6,start+2,start+5);
+                mesh.AddTriangle(start+2,start+3,start+5);
+                mesh.AddTriangle(start+5,start+3,start+4);
+            }
         }
 
         void Glow(VertexHelper mesh)

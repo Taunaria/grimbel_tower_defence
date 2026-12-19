@@ -3,7 +3,7 @@ using Grimbel.Simulation;
 
 namespace Grimbel.Map
 {
-    // One playable map and lineup so far. Persist the same allow-listed payload we
+    // One playable co-op map so far. Persist the same allow-listed payload we
     // send to peers, independent of the room title, participants and session.
     internal readonly struct LanOptions
     {
@@ -15,7 +15,7 @@ namespace Grimbel.Map
         public string Weather => "Trocken";
         public string Protection => BuildSeconds % 60 != 0 ? BuildSeconds + " Sekunden" :
             BuildSeconds == 60 ? "1 Minute" : BuildSeconds / 60 + " Minuten";
-        public string Team => "Team Blau";
+        public bool RequiresOpponent => false;
         public int Seats => 2;
         public string Opposition => "KI · Fußgänger und Kletterer";
         const string Scenario = LastGapId + ":cauldron:shared-2:";

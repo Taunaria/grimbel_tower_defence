@@ -49,11 +49,23 @@ namespace Grimbel.Map
                 !controls.Any(c=>c.key=="back"))
                 throw new InvalidOperationException("Missing map warning or unsafe control");
         }
+        internal void CheckTeams(LanRoom room,bool canApply)
+        {
+            CheckLabels();
+            if (!VisibleResult("Team Blau") || !VisibleResult("Team Rot") || !VisibleResult(room.HostName) ||
+                room.GuestName!=null && !VisibleResult(room.GuestName) ||
+                controls.Any(c=>c.key=="applyTeams")!=canApply ||
+                controls.Any(c=>c.key=="memberHost")!=room.Host ||
+                controls.Any(c=>c.key=="addBot") && room.GuestName!=null ||
+                !room.Host && controls.Any(c=>c.key!="back"))
+                throw new InvalidOperationException("Incorrect team content or permissions");
+        }
+
         internal void CheckLobby(LanRoom room)
         {
             CheckLabels();
             if (!VisibleResult(room.Options.Map) || !VisibleResult(room.Options.Goal) ||
-                !VisibleResult(room.Options.Team) || !VisibleResult(room.Options.Opposition) ||
+                !VisibleResult(LanLineup.Name(room.Lineup.Host)) || !VisibleResult(room.Options.Opposition) ||
                 !VisibleResult(room.HostName) || !VisibleResult(room.GuestName) ||
                 controls.Any(c=>c.key=="name")!=room.Host ||
                 controls.Any(c=>c.key=="primary")!=(!room.Host || room.CanStart))
@@ -122,6 +134,83 @@ namespace Grimbel.Map
             File.WriteAllBytes(Path.Combine(folder,role+"-"+name+".jpg"),pic.EncodeToJPG(90));
             Destroy(pic);
             Debug.Log($"LanCheck {role} {name} page={room?.Page} ready={room?.Ready} hits={room?.Discovery?.Discoveries} focus={Hud.NetworkFocus}");
+        }
+
+        IEnumerator CheckFreeSeat()
+        {
+            Hud.NetworkClick("teams");
+            yield return Shot("free");
+            Hud.CheckTeams(room,true);
+            Hud.NetworkClick("addBot");
+            yield return Shot("bot");
+            Hud.CheckTeams(room,true);
+            Require(room.Lineup.Free,"draft occupied a seat");
+            Hud.NetworkClick("applyTeams");
+            yield return Shot("reserved");
+            Require(!room.CanStart && !room.Lineup.Free && Hud.VisibleResult("freigeben"),"computer start gate");
+            Hud.NetworkClick("teams");
+            yield return null;
+            yield return rendered;
+            Hud.NetworkClick("removeBot");
+            yield return null;
+            yield return rendered;
+            Hud.NetworkClick("applyTeams");
+            yield return null;
+            yield return rendered;
+            Require(room.Lineup.Free,"seat still reserved");
+        }
+
+        IEnumerator CheckTeams(bool host)
+        {
+            int revision=room.Revision;
+            Hud.NetworkClick("teams");
+            yield return Shot("teams");
+            Hud.CheckTeams(room,host);
+            yield return Barrier("teams");
+            if (host)
+            {
+                Require(Hud.NetworkFocus=="memberHost","initial team focus");
+                Hud.NetworkTab();
+                Hud.NetworkEnter();
+                yield return Shot("select");
+                Require(Hud.NetworkFocus=="move","keyboard destination");
+                Hud.NetworkEnter();
+                yield return Shot("split");
+                Hud.CheckTeams(room,false);
+                Require(Hud.VisibleResult("Koop braucht"),"missing team conflict");
+                Hud.NetworkClick("back");
+                yield return Shot("teams-cancel");
+                Require(Hud.NetworkFocus=="teams" && room.CanStart && room.Revision==revision &&
+                    room.Lineup.Host==LanTeam.Blue,"cancel changed lineup");
+                Hud.NetworkEnter();
+                foreach (string key in new[]{"memberHost","move","memberGuest","move"})
+                {
+                    yield return null;
+                    yield return rendered;
+                    Hud.NetworkClick(key);
+                }
+                yield return Shot("team-draft");
+                Hud.CheckTeams(room,true);
+                Require(room.Lineup.Host==LanTeam.Blue && room.CanStart,"draft leaked");
+                Hud.NetworkClick("applyTeams");
+            }
+            yield return Until(()=>room.Revision==revision+1,"team sync");
+            yield return Shot("team-applied");
+            Require(!room.Ready && room.Lineup.Count(LanTeam.Red)==2,"team mismatch");
+            if (!host)
+            {
+                Hud.CheckTeams(room,false);
+                Require(Hud.VisibleResult("Team Rot  2/2"),"guest did not follow host");
+                Hud.NetworkEnter();
+            }
+            yield return Shot("team-lobby");
+            Hud.CheckLobby(room);
+            yield return Barrier("team-lobby");
+            if (!host) Hud.NetworkClick("primary");
+            yield return Until(()=>room.Ready,"ready after team change");
+            yield return null;
+            yield return rendered;
+            Debug.Log($"LanCheck L4 {role} {Screen.width}x{Screen.height} revision={room.Revision} red={room.Lineup.Count(LanTeam.Red)}");
         }
 
         IEnumerator CheckRules(bool host)
@@ -220,11 +309,13 @@ namespace Grimbel.Map
                 Require(room.Page==LanPage.Lobby,"one click");
                 Debug.Log("LanCheck host LAN address available="+(room.Discovery.Address!="Kein LAN gefunden"));
                 yield return Shot("open");
+                yield return CheckFreeSeat();
                 Hud.NetworkClick("details");
                 yield return Shot("details");
                 Hud.NetworkClick("details");
             }
-            else
+            yield return Barrier("available");
+            if (!host)
             {
                 yield return Until(()=>room.Discovery.Games.Count>0,"discovery");
                 var item=room.Discovery.Games.First();
@@ -305,6 +396,7 @@ namespace Grimbel.Map
             if (!host) Hud.NetworkClick("primary");
             yield return Until(()=>room.Ready,"ready after map change");
             yield return CheckRules(host);
+            yield return CheckTeams(host);
             if (host) Hud.NetworkClick("primary");
             yield return Until(()=>view.Coop?.Connected==true,"start");
             var rules=view.Game.Mission.Rules;
@@ -331,6 +423,7 @@ namespace Grimbel.Map
             yield return Barrier("lost");
             if (!host) Hud.NetworkClick("retry");
             yield return Until(()=>view.Coop.Connected && view.Board.Sections.Length==1,"reconnect");
+            Require(room.Lineup.Count(LanTeam.Red)==2,"team lost on resume");
             yield return Shot("resumed");
             yield return Barrier("resume");
             string address=room.Address;
