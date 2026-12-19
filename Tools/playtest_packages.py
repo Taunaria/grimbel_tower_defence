@@ -27,7 +27,8 @@ def snapshot(work, commit, number):
     # Read committed inputs only. Hydrate pointers from verified local LFS files.
     archive = work / "source.tar"
     subprocess.run(["git", "archive", "-o", archive, commit, "DotNet", "Unity/Assets",
-                    "Unity/Packages", "Unity/ProjectSettings", "Tools/windows-playtest.sh"],
+                    "Unity/Packages", "Unity/ProjectSettings", "Tools/windows-playtest.sh",
+                    "Tools/WindowsPlaytest"],
                    cwd=ROOT, env=dict(os.environ, GIT_LFS_SKIP_SMUDGE="1"), check=True)
     with tarfile.open(archive) as source:
         source.extractall(work, filter="data")
@@ -149,6 +150,16 @@ def package(builds, stage, manifest):
     return dict(platform=platform, archive=archive.name, files=len(files), sha256=sha256(archive))
 
 
+def add_windows_kit(work, player):
+    source = work / "Tools/WindowsPlaytest"
+    for name in ("Alex.txt", "Pruefen.cmd"):
+        require_files(source, name)
+        # Ship Windows line endings regardless of the build machine's checkout.
+        encoding = "ascii" if name.endswith(".cmd") else "utf-8-sig"
+        (player / name).write_text((source / name).read_text(encoding=encoding),
+                                   encoding=encoding, newline="\r\n")
+
+
 def publish(run, builds, identity, passed):
     # Only the final directory name denotes success. Never reuse a previous run.
     with tempfile.TemporaryDirectory(dir=run) as temp:
@@ -181,6 +192,7 @@ def main():
     work.mkdir()
     identity = snapshot(work, commit, args.build_number)
     builds, passed = build(work)
+    add_windows_kit(work, builds / WINDOWS)
     publish(run, builds, identity, passed)
     print(f"Geprüfte Testpakete: {run / 'packages'}")
 

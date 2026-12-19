@@ -1,0 +1,56 @@
+Grimbel für Alex • Die letzte Lücke • Windows x64
+
+1. Im Explorer „Alle extrahieren“ wählen. Nimm einen neuen lokalen Ordner,
+   etwa „Grimbel Test“ unter Dokumente. Lass alle Dateien zusammen.
+   Du brauchst weder Unity noch Git oder ein Entwicklerpaket. Falls Windows
+   den Start sperrt, bitte abbrechen und die Meldung nennen.
+
+2. Automatisch prüfen
+   Schließe Grimbel. Doppelklick auf Pruefen.cmd (Windows PowerShell).
+   Das Spiel prüft selbst Mauer, Balliste und eine Niederlage ohne Auftrag.
+   Lass das Fenster unverändert. Es schließt sich am Ende von selbst.
+   Nur „BESTANDEN - PlaytestCheck“ im Konsolenfenster zählt als Erfolg.
+   Das ist noch keine Bewertung der Spielbarkeit.
+
+   Der angezeigte Ordner Pruefung-… neben Grimbel.exe enthält Player.log,
+   bei regulärem Ablauf auch Feedback.txt und Prüfbilder unter LastGap.
+   Bei „FEHLGESCHLAGEN“ auf die erste Fehlermeldung achten. Ein fehlender
+   Abschluss kann einen Abbruch bedeuten. Ohne Log zuerst prüfen, ob alle
+   Dateien entpackt sind und du in dem Ordner schreiben kannst. Bei einem
+   Hänger nach fünf Minuten das Spielfenster schließen (Alt+F4).
+
+3. Selbst spielen
+   Grimbel.exe doppelklicken. Die Uhr steht bei 45 Sekunden. Unter dem
+   Zahnrad „Wege ein“ wählen. Taste 2, dann unten den Mauerbau bestätigen.
+   Leertaste startet und pausiert. Nach dem Bau nehmen die Fußgänger den
+   Umweg am Turm vorbei. Nach zwei Wellen solltest du mit 2/3 Punkten am
+   Kessel gewinnen.
+
+   Neustart bestätigen. Wieder 45 Sekunden, 3/3 Punkte, 6 Stein, 2 Holz,
+   keine Aufträge. Jetzt nur mit 3 die Balliste wählen, Bau bestätigen
+   und starten. Die Lücke bleibt offen. Der stärkere Turm schafft 3/3.
+   Was hat dir den Wegwechsel gezeigt? Was würdest du anders versuchen?
+
+4. Beim Spielen ausprobieren
+   • Mausrad zoomt, Q/E dreht, G zeigt das Raster. Rechtsklick verwirft
+     eine Bauvorschau. F1 öffnet das Feldbuch, Esc schließt es.
+   • Vergleiche die Bedienleiste im Prüfbild LastGap/Start.jpg mit dem
+     Spiel bei deiner normalen Auflösung. Sind Texte lesbar, alle Knöpfe
+     erreichbar und Ziele frei? Bleiben Gelände und Wege beim Drehen klar?
+   • Achte bei Bau und Angriff auf Licht, Schatten, Treffer und Ton.
+     Flackert etwas, fehlen Oberflächen oder ruckelt es bei den Wellen?
+   • Ändere im Zahnrad die Effektlautstärke. Wähle mit Tab ein Gebäude,
+     belege mit Strg+9 einen freien Platz. Nach Alt+F4 und erneutem Start
+     sollten die Lautstärke und der Aufruf mit Alt+9 erhalten sein.
+     Strg+9 am selben Gebäude löst die Belegung wieder.
+   • Die Solomission startet frisch. Sichern/Laden (F5/F9) gibt es beim
+     Koop-Gastgeber und in der separaten Geländevariante. Nur falls dort
+     verfügbar und mit freiem Teststand: pausiert sichern, weiterspielen,
+     laden. Baufortschritt und Vorrat sollten dem gesicherten Stand gleichen.
+
+Rückmeldung
+   Bestanden / Fehlgeschlagen / Nicht geprüft. Ein kurzer Hinweis genügt.
+   Freiwillig für eigene Notizen: In Feedback.txt stehen die technischen
+   Daten des Prüflaufs. Ergänze bei Bedarf Schritt, erwartete und tatsächliche
+   Wirkung. Ein Bildschirmfoto ist optional. Bei einem frühen Startfehler
+   geht das auch ohne Datei.
