@@ -20,6 +20,10 @@ namespace Grimbel.Simulation
     {
         public const string Host = "Gastgeber", Guest = "Gast", Partner = "KI";
 
+        // The host binds the authenticated seat to its stock and worker. No village ID comes from a request.
+        public static int Village(bool separate, string author) =>
+            separate && (author == Guest || author == Partner) ? 1 : 0;
+
         // Include all previously committed inputs for the next step without moving a worker.
         public static ConstructionSnapshot Project(SimulationSnapshot state)
         {
@@ -44,11 +48,18 @@ namespace Grimbel.Simulation
             var state = game.Capture();
             var board = Project(state);
             int sequence = state.Pending.Length;
-            void Schedule(WorkCommand work) => game.Schedule(new PlanCommand
+            int village = Village(board.Separate, author);
+            void Schedule(WorkCommand work)
             {
-                Step = state.Step + 1, Order = sequence++, Author = author, Settlement = "Dorf", Work = work
-            });
+                work.Village = village;
+                game.Schedule(new PlanCommand
+                {
+                    Step = state.Step + 1, Order = sequence++, Author = author,
+                    Settlement = board.Separate ? "Dorf " + (village + 1) : "Dorf", Work = work
+                });
+            }
 
+            // Existing orders remain author-controlled even when the economy is shared.
             if (request.Action != WorkAction.Add)
             {
                 if (request.Action is not (WorkAction.Cancel or WorkAction.Pause or WorkAction.Resume or WorkAction.Prioritize)
@@ -69,7 +80,7 @@ namespace Grimbel.Simulation
             // Check the whole stroke before scheduling any section. Cancelled IDs stay retired.
             int id = 1 + board.Sections.Select(s => s.Order.OrderId).DefaultIfEmpty().Max();
             var orders = cells.Select(cell => WorkCommand.Build(id, request.Kind, cell)).ToArray();
-            var free = board.Free;
+            var free = board.Stock(village);
             for (int i = 0; i < orders.Length; i++)
             {
                 var order = orders[i];

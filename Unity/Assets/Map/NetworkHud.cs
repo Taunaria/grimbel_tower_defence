@@ -19,6 +19,7 @@ namespace Grimbel.Map
         LanOptions? optionsDraft;
         LanLineup? teamDraft;
         CoopPartner? partnerDraft;
+        VillageMode? villageDraft;
         string selectedPlayer;
         int draftRevision;
         int offset;
@@ -75,6 +76,7 @@ namespace Grimbel.Map
 
         void Back(LanRoom room,Action close)
         {
+            if (villageDraft.HasValue) { villageDraft=null; active="villages"; return; }
             if (partnerDraft.HasValue)
             {
                 partnerDraft=null;
@@ -166,6 +168,7 @@ namespace Grimbel.Map
             if (lastPage!=room.Page)
             {
                 active=edit=firstRoomId=null;
+                villageDraft=null;
                 optionsDraft=null;
                 teamDraft=null;
                 partnerDraft=null;
@@ -212,7 +215,8 @@ namespace Grimbel.Map
                     Search(room,Return);
                     break;
                 case LanPage.Lobby:
-                    if (partnerDraft.HasValue) PartnerEditor(room,Return);
+                    if (villageDraft.HasValue) Villages(room,Return);
+                    else if (partnerDraft.HasValue) PartnerEditor(room,Return);
                     else if (teamDraft.HasValue) Teams(room,Return);
                     else if (optionsDraft.HasValue && editingRules) Rules(room,Return);
                     else if (optionsDraft.HasValue) MapPreview(room,Return);
@@ -308,7 +312,7 @@ namespace Grimbel.Map
 
             Plate(Art.Pergament,228,297,224,86);
             TypeAt(241,310,196,choice.Map,22,Ink,true);
-            TypeAt(241,346,196,choice.Mode,16,Ink);
+            TypeAt(241,346,196,room.Lineup.Mode,16,Ink);
             Plate(Art.Pergament,442,111,426,279);
             Plate(Art.Kessel,461,128,63,65);
             TypeAt(535,134,310,"Spielziel",23,Ink,true,false);
@@ -352,7 +356,7 @@ namespace Grimbel.Map
             string conflict=room.Conflict(choice);
             Plate(Art.Pergament,229,298,334,85);
             TypeAt(243,310,306,choice.Map,26,Ink,true);
-            TypeAt(240,348,312,choice.Mode,18,Ink);
+            TypeAt(240,348,312,room.Lineup.Mode,18,Ink);
 
             ArtPart("Search",new Rect(323,438,275,49),Area(572,115,287,271));
             Plate(Art.Tafel,571,111,294,279);
@@ -440,7 +444,8 @@ namespace Grimbel.Map
                 Command("saveBot",adding ? "KI hinzufügen" : "KI ändern",565,397,297,83,()=>
                 {
                     if (draftRevision!=room.Revision) return;
-                    teamDraft=new LanLineup(lineup.Host,computer:lineup.Host,partner:partner);
+                    teamDraft=new LanLineup(lineup.Host,computer:lineup.Host,partner:partner)
+                        .WithVillage(lineup.Host,lineup.Village(lineup.Host));
                     partnerDraft=null;
                     active="applyTeams";
                 },Art.Start,24);
@@ -453,7 +458,7 @@ namespace Grimbel.Map
             bool stale=room.Host && draftRevision!=room.Revision;
             bool editable=room.Host && !stale;
             var lineup=editable ? teamDraft.Value : room.Lineup;
-            string conflict=room.TeamConflict(lineup);
+            string conflict=room.MapConflict ?? room.TeamConflict(lineup);
             ArtPart("Search",new Rect(323,438,275,49),Area(99,113,762,276));
             Plate(Art.Tafel,92,105,776,291);
 
@@ -489,7 +494,7 @@ namespace Grimbel.Map
                         Command("editBot","Ändern",x+19,y+32,157,39,
                             ()=>partnerDraft=lineup.Partner,Art.Aktion,17);
                         Command("removeBot","Entfernen",x+186,y+32,157,39,
-                            ()=>teamDraft=new LanLineup(lineup.Host),Art.Schild,17);
+                            ()=>teamDraft=new LanLineup(lineup.Host).WithVillage(team,lineup.Village(team)),Art.Schild,17);
                     }
                     y+=79;
                 }
@@ -502,8 +507,9 @@ namespace Grimbel.Map
                         Command("move","Hierher wechseln",x+35,y+7,292,61,()=>
                         {
                             teamDraft=selectedPlayer=="memberHost" ?
-                                new LanLineup(team,lineup.Guest,lineup.Computer==LanTeam.None ? LanTeam.None : team,lineup.Partner) :
-                                new LanLineup(lineup.Host,team,lineup.Computer);
+                                new LanLineup(team,lineup.Guest,lineup.Computer==LanTeam.None ? LanTeam.None : team,lineup.Partner)
+                                    .WithVillage(team,lineup.Village(lineup.Host)) :
+                                new LanLineup(lineup.Host,team,lineup.Computer,lineup.Partner,lineup.Blue,lineup.Red);
                             active=selectedPlayer;
                             selectedPlayer=null;
                         },Art.Aktion,21);
@@ -523,6 +529,12 @@ namespace Grimbel.Map
                 "Wähle einen Spieler und dann einen freien Platz im anderen Team.");
             TypeAt(121,350,718,hint,19,Gold);
             Command("back","Zurück",106,404,247,70,back,Art.Schild,22);
+            if (!stale && selectedPlayer==null && room.TeamConflict(lineup)==null)
+                Command("villages","Dörfer verwalten",355,404,209,70,()=>
+                {
+                    villageDraft=lineup.Village(lineup.Host);
+                    active=room.Host && lineup.Separate ? "separate" : "shared";
+                },Art.Aktion,19);
             if (editable && conflict==null && selectedPlayer==null)
                 Command("applyTeams","Übernehmen",565,397,297,83,()=>
                 {
@@ -530,6 +542,54 @@ namespace Grimbel.Map
                 },Art.Start,24);
             else Command("",room.Host ? "Übernahme gesperrt" : "Koop · Gemeinsames Team",
                 565,397,297,83,null,Art.Schild,19);
+        }
+
+        void Villages(LanRoom room,Action back)
+        {
+            Ambient("Lobby");
+            Heading("Dörfer verwalten",207,5,546,91);
+            bool stale=room.Host && room.Revision!=draftRevision;
+            var lineup=room.Host ? teamDraft.Value : room.Lineup;
+            var team=lineup.Host;
+            var chosen=room.Host ? villageDraft.Value : lineup.Village(team);
+            string conflict=stale ? "Belegung geändert. Öffne die Teams erneut." : room.MapConflict;
+            bool editable=room.Host && conflict==null;
+            ArtPart("Search",new Rect(323,438,275,49),Area(78,105,804,286));
+            Plate(Art.Tafel,72,97,816,304);
+            Plate(Art.Schild,324,74,312,65);
+            Badge(team,364,81,48);
+            TypeAt(413,91,178,LanLineup.Name(team),24,Paper,true);
+            void Card(VillageMode mode,float x)
+            {
+                bool split=mode==VillageMode.Separate;
+                bool selected=chosen==mode;
+                string reason=lineup.WithVillage(team,mode).VillageConflict(team,room.Options.VillagePlaces);
+                Plate(selected ? Art.Aktion : Art.Pergament,x,141,385,243);
+                TypeAt(x+12,157,selected ? 251 : 361,split ? "Eigene Dörfer" : "Gemeinsames Dorf",25,Ink,true);
+                // Only sample the two illustrations from A2. All captions and states are live.
+                ArtPart("Villages",new Rect(split ? 508 : 114,244,337,111),Area(x+22,193,341,112));
+                TypeAt(x+12,313,361,split ? "Eigene Vorräte und Aufträge" : "Ihr teilt Vorräte und Aufträge.",18,Ink);
+                TypeAt(x+12,339,361,reason ?? (split ? "Ein Goblin pro Dorf" : "Zwei Goblins für das Team"),17,Ink);
+                if (selected) Command("","Gewählt",x+263,147,108,44,null,Art.Start,16);
+                if (editable && reason==null)
+                    Hit(split ? "separate" : "shared",Area(x,141,385,243),()=>villageDraft=mode);
+            }
+            Card(VillageMode.Shared,90);
+            Card(VillageMode.Separate,485);
+            Command("back","Zurück",106,404,239,70,back,Art.Schild,22);
+            if (conflict!=null) Command("",conflict,348,404,511,70,null,Art.Schild,18);
+            else
+            {
+                Command("","Ein Team · ein Kessel",347,404,215,70,null,Art.Schild,18);
+                if (editable)
+                    Command("applyVillage","Übernehmen",565,397,297,83,()=>
+                    {
+                        if (!room.ConfirmTeams(lineup.WithVillage(team,chosen),draftRevision,Now)) return;
+                        villageDraft=null;
+                        back();
+                    },Art.Start,24);
+                else Command("","Gastgeber wählt",565,397,297,83,null,Art.Schild,21);
+            }
         }
 
         void Lobby(LanRoom room,Action back)
@@ -560,12 +620,11 @@ namespace Grimbel.Map
                 Hit("title",Area(244,13,474,76),Rename);
             }
 
-            // The current co-op has one shared village. Mission attackers are
-            // deliberately outside the team roster and never count as a guest.
+            // Mission attackers remain outside the team roster.
             Plate(Art.Pergament,229,298,334,85);
             TypeAt(243,305,306,options.Map,24,Ink,true);
             TypeAt(240,333,312,options.Goal,16,Ink);
-            TypeAt(242,354,308,$"Koop · {options.BuildSeconds} s Schutz · {options.Weather}",16,Ink);
+            TypeAt(242,354,308,$"{(room.Lineup.Separate ? "Eigene Dörfer" : "Gemeinsames Dorf")} · {options.BuildSeconds} s · {options.Weather}",16,Ink);
             if (!details && edit==null)
             {
                 void OpenOptions(bool rules)

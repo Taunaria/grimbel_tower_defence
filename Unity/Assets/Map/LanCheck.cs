@@ -25,7 +25,7 @@ namespace Grimbel.Map
         {
             CheckLabels();
             if (!VisibleResult(room.Options.Map) || !VisibleResult(room.Options.Goal) ||
-                !VisibleResult(room.Options.Mode) || !VisibleResult(room.Options.Seats+" Spieler") ||
+                !VisibleResult(room.Lineup.Mode) || !VisibleResult(room.Options.Seats+" Spieler") ||
                 !VisibleResult(seconds+" s") || controls.Any(c=>c.key=="applyMap")!=room.Host ||
                 controls.Any(c=>c.key=="longer")!=room.Host || !controls.Any(c=>c.key=="back"))
                 throw new InvalidOperationException("Map preview content or role mismatch");
@@ -57,8 +57,18 @@ namespace Grimbel.Map
                 controls.Any(c=>c.key=="applyTeams")!=canApply ||
                 controls.Any(c=>c.key=="memberHost")!=room.Host ||
                 controls.Any(c=>c.key=="addBot") && room.GuestName!=null ||
-                !room.Host && controls.Any(c=>c.key!="back"))
+                !room.Host && controls.Any(c=>c.key is not ("back" or "villages")))
                 throw new InvalidOperationException("Incorrect team content or permissions");
+        }
+
+        internal void CheckVillages(LanRoom room)
+        {
+            CheckLabels();
+            if (!VisibleResult("Gemeinsames Dorf") || !VisibleResult("Eigene Dörfer") ||
+                !VisibleResult(LanLineup.Name(room.Lineup.Host)) || VisibleResult("Zuordnung anpassen") ||
+                !controls.Any(c=>c.key=="back") || !room.Host && controls.Count!=1 ||
+                room.Host && !controls.Any(c=>c.key=="applyVillage"))
+                throw new InvalidOperationException("Village cards or role mismatch");
         }
 
         internal void CheckLobby(LanRoom room)
@@ -260,6 +270,81 @@ namespace Grimbel.Map
             yield return null;
             yield return rendered;
             Debug.Log($"LanCheck L4 {role} {Screen.width}x{Screen.height} revision={room.Revision} red={room.Lineup.Count(LanTeam.Red)}");
+        }
+
+        IEnumerator Enter(string key)
+        {
+            for (int i=0;i<20 && Hud.NetworkFocus!=key;i++) Hud.NetworkTab();
+            Require(Hud.NetworkFocus==key,"keyboard focus "+key);
+            Hud.NetworkEnter();
+            yield return null;
+            yield return rendered;
+        }
+
+        IEnumerator CheckVillages(bool host)
+        {
+            if (!host) yield return Enter("primary");
+            yield return Until(()=>room.Ready,"ready before villages");
+            int revision=room.Revision;
+            yield return Enter("teams");
+            yield return Enter("villages");
+            yield return Shot("villages");
+            Hud.CheckVillages(room);
+            yield return Barrier("villages");
+            if (host)
+            {
+                yield return Enter("separate");
+                yield return Enter("back");
+                yield return Enter("villages");
+                yield return Enter("applyVillage");
+                Require(room.Ready && room.Revision==revision && !room.Lineup.Separate,"discard or unchanged choice");
+                yield return Enter("teams");
+                yield return Enter("villages");
+                yield return Enter("separate");
+                yield return Shot("separate");
+                Hud.CheckVillages(room);
+                Require(room.Ready && !room.Lineup.Separate,"leaked draft");
+                yield return Enter("applyVillage");
+            }
+            yield return Until(()=>room.Revision==revision+1,"village sync");
+            Require(!room.Ready && room.Lineup.Separate,"wrong village or stale ready");
+            if (!host)
+            {
+                yield return Shot("separate");
+                Hud.CheckVillages(room);
+                yield return Enter("back");
+                yield return Enter("back");
+                yield return Enter("primary");
+            }
+            yield return Until(()=>room.Ready,"ready after villages");
+            yield return Shot("separate-lobby");
+            yield return Barrier("separate-lobby");
+            if (host) yield return Enter("primary");
+            yield return Until(()=>view.Coop?.Connected==true,"separate start");
+            yield return Barrier("separate-start");
+            if (!host) view.Place(WorkKind.Wall,LastGap.Gap);
+            yield return Until(()=>view.Board.Sections.Length==1,"guest wall");
+            Require(view.Board.Separate && view.Board.Free.Equals(new Materials(6,2)) &&
+                view.Board.AllyFree.Equals(default(Materials)) && view.Board.Sections.Single().Order.Village==1 &&
+                view.LocalVillage==(host ? 0 : 1),"wrong village debited");
+            yield return Shot("separate-stock");
+            yield return Barrier("stock");
+            if (!host) view.Coop.Disconnect();
+            yield return Until(()=>room.Page==LanPage.Lost,"separate loss");
+            yield return Shot("separate-lost");
+            yield return Barrier("separate-lost");
+            if (!host) Hud.NetworkClick("retry");
+            yield return Until(()=>view.Coop.Connected && view.Board.Sections.Length==1,"separate reconnect");
+            Require(room.Lineup.Separate && view.Board.Free.Equals(new Materials(6,2)) &&
+                view.Board.AllyFree.Equals(default(Materials)),"lost village stock");
+            yield return Barrier("separate-resume");
+            if (host) view.Place(WorkKind.TowerUpgrade,LastGap.Tower);
+            yield return Until(()=>view.Board.Sections.Length==2,"host tower");
+            Require(view.Board.Free.Equals(default(Materials)) && view.Board.AllyFree.Equals(default(Materials)),
+                "wrong final stock");
+            Debug.Log($"LanCheck L6 {role} {Screen.width}x{Screen.height} revision={room.Revision} guest wall, resume, host tower");
+            yield return Barrier("separate-end");
+            view.LeaveNetwork();
         }
 
         IEnumerator CheckRules(bool host)
@@ -498,14 +583,15 @@ namespace Grimbel.Map
             Hud.Reduced=true;
             yield return Shot("direct");
             yield return Barrier("done");
+            yield return CheckVillages(host);
+            yield return Barrier("left");
             if (host)
             {
-                yield return Until(()=>room.GuestName==null,"guest exit");
+                Hud.NetworkClick("host");
                 yield return null;
                 yield return rendered;
                 yield return CheckPartner();
             }
-            else Hud.NetworkClick("back");
             yield return null;
             yield return rendered;
             Hud.NetworkClick("back");

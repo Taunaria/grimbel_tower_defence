@@ -8,7 +8,7 @@ namespace Grimbel.Map
 {
     internal sealed partial class MissionHud
     {
-        void Header(GameSimulation game,ConstructionSnapshot board,bool grid,Action toggle,string title)
+        void Header(GameSimulation game,ConstructionSnapshot board,bool grid,Action toggle,string title,int village=0)
         {
             BeginFrame();
             float x=left;
@@ -32,9 +32,11 @@ namespace Grimbel.Map
             Panel(x+749,0,338,59);
             Paint(Art.Stein,x+775,7,31,24);
             Paint(Art.Holz,x+923,7,31,24);
-            Label(x+813,5,104,board.Free.Stone.ToString(),18,Paper,true);
-            Label(x+961,5,105,board.Free.Wood.ToString(),18,Paper,true);
-            Label(x+765,28,305,$"Reserviert  {board.Sections.Sum(s=>s.Reserved.Stone)} Stein  ·  {board.Sections.Sum(s=>s.Reserved.Wood)} Holz",14,Soft,true,true);
+            var stock=board.Stock(village);
+            var local=board.Sections.Where(s=>s.Order.Village==village);
+            Label(x+813,5,104,stock.Stone.ToString(),18,Paper,true);
+            Label(x+961,5,105,stock.Wood.ToString(),18,Paper,true);
+            Label(x+765,28,305,$"Reserviert  {local.Sum(s=>s.Reserved.Stone)} Stein  ·  {local.Sum(s=>s.Reserved.Wood)} Holz",14,Soft,true,true);
             Paint(title=="Wetterprobe" && game.Construction.CrossingState==Crossing.Ice ? Art.Frost : Art.Sonne,x+1100,9,41,41);
             var options=new Rect(x+1153,2,58,56);
             buttons.Add((options,()=>menu=true));
@@ -211,7 +213,7 @@ namespace Grimbel.Map
             var coop=view.Coop;
             var board=view.Board;
             bool home=game.IsHome,guest=coop is { Host:false };
-            Header(game,board,grid,toggle,home ? "Heimatdorf" : "Die letzte Lücke");
+            Header(game,board,grid,toggle,home ? "Heimatdorf" : board.Separate ? "Mein Dorf" : "Die letzte Lücke",view.LocalVillage);
             BookContext(home ? BookMode.Home : BookMode.Classic,coop,board.Initial);
             Connection(coop,home,view.SaveOrLoad);
             if (coop==null && returnHome==null)
@@ -254,7 +256,7 @@ namespace Grimbel.Map
             if (end) Outcome(game,board);
             else
             {
-                string Lock(WorkKind kind) => !home && jobs.Any(j=>j.First().Order.Kind==kind) ? "Belegt" : null;
+                string Lock(WorkKind kind) => !home && board.Sections.Any(s=>s.Order.Kind==kind && s.State!=WorkState.Cancelled) ? "Belegt" : null;
                 Tile(0,Art.Graben,"Graben",tool==WorkKind.Trench,()=>choose(WorkKind.Trench));
                 Tile(1,Art.Mauer,"Mauer",tool==WorkKind.Wall,()=>choose(WorkKind.Wall),Lock(WorkKind.Wall));
                 Tile(2,Art.Balliste,"Balliste",tool==WorkKind.TowerUpgrade,()=>choose(WorkKind.TowerUpgrade),Lock(WorkKind.TowerUpgrade));

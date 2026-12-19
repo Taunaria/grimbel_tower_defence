@@ -9,7 +9,8 @@ namespace Grimbel.Map
     {
         public const string LastGapId = "last-gap";
         public const string MapName = "Die letzte Lücke";
-        public string Mode => "Koop · Gemeinsames Dorf";
+        public int VillagePlaces => 2;
+        public VillageMode Recommended => VillageMode.Shared;
         public string Map => MapName;
         public string Goal => "Verteidigt den Kessel über zwei Wellen.";
         public string Weather => "Trocken";
@@ -18,6 +19,7 @@ namespace Grimbel.Map
         public bool RequiresOpponent => false;
         public int Seats => 2;
         public string Opposition => "KI · Fußgänger und Kletterer";
+        // Keep the original preference key. Village choices belong to the live lineup.
         const string Scenario = LastGapId + ":cauldron:shared-2:";
         public static readonly LanOptions Default = new(new MissionRules().BuildSeconds);
         static readonly int[] Times = { Default.BuildSeconds, 60, 180, 300, 600 };
@@ -52,7 +54,7 @@ namespace Grimbel.Map
             return true;
         }
 
-        // The fixed scenario encodes cauldron defence in a dry shared village.
+        // Both layouts defend the same cauldron.
         // The isolated frost trial replaces the build phase and disables orders.
         public MissionRules Rules()
         {

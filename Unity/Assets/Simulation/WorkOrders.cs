@@ -36,7 +36,7 @@ namespace Grimbel.Simulation
     public struct WorkCommand
     {
         public WorkAction Action;
-        public int OrderId, Priority;
+        public int OrderId, Priority, Village;
         public bool Urgent;
         public bool ReserveOnAdd;
         public WorkKind Kind;
@@ -99,7 +99,9 @@ namespace Grimbel.Simulation
     public sealed class ConstructionSnapshot
     {
         public int Version;
-        public Materials Initial, Free;
+        public Materials Initial, Free, AllyFree;
+        public bool Separate => Version == 2;
+        public Materials Stock(int village) => village == 0 ? Free : AllyFree;
         public WorkSection[] Sections;
         public Goblin[] Workers;
         public int[] Shares;

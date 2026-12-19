@@ -43,6 +43,7 @@ namespace Grimbel.Map
         private string epoch;
 
         public GameSimulation Game { get; private set; }
+        internal int LocalVillage => CoopOrders.Village(Board.Separate, Coop?.Role);
         public ConstructionSnapshot Board { get; private set; }
         public MissionModels Models => models;
 
@@ -66,7 +67,8 @@ namespace Grimbel.Map
                 return;
             }
             Game = Coop is { ThawStep: > 0 } ? GameSimulation.CreateWeatherTrial(Coop.ThawStep) :
-                Game == null ? GameSimulation.CreateMission(758, new Materials(6,2), Coop?.Room?.Options.Rules()) : Game.RestartMission();
+                Game == null ? GameSimulation.CreateMission(758, new Materials(6,2), Coop?.Room?.Options.Rules(),
+                    Coop?.Room?.Lineup.Separate == true) : Game.RestartMission();
             Coop?.Reset(Game);
             DisplayGame(Game);
         }
@@ -189,7 +191,8 @@ namespace Grimbel.Map
             if (Board.Sections.Length > before)
             {
                 models.Interrupt();
-                selected = Board.Sections.Last().Order.OrderId;
+                var latest = Board.Sections.LastOrDefault(s=>s.Order.Village==LocalVillage);
+                if (latest!=null) selected = latest.Order.OrderId;
                 for (int i=before;i<Board.Sections.Length;i++)
                     if (CoopOrders.Owner(Coop.Current.Snapshot,Board.Sections[i].Order.OrderId)==Coop.Role)
                     {
@@ -426,11 +429,12 @@ namespace Grimbel.Map
                 return (cost,error,false);
             }
             string work=$"{order.WorkSteps*proposal.Length*.1:0.#} s Arbeit";
-            if (order.Cost.Stone>Board.Free.Stone || order.Cost.Wood>Board.Free.Wood)
+            var stock=Board.Stock(LocalVillage);
+            if (order.Cost.Stone>stock.Stone || order.Cost.Wood>stock.Wood)
             {
                 MaterialBlocked=Coop!=null;
-                int stone=Math.Max(0,order.Cost.Stone-Board.Free.Stone);
-                int wood=Math.Max(0,order.Cost.Wood-Board.Free.Wood);
+                int stone=Math.Max(0,order.Cost.Stone-stock.Stone);
+                int wood=Math.Max(0,order.Cost.Wood-stock.Wood);
                 string missing=$"Fehlt: {stone} Stein + {wood} Holz";
                 return (cost,MaterialBlocked ? missing : work+" · "+missing+" · wartet",!MaterialBlocked);
             }
@@ -443,8 +447,12 @@ namespace Grimbel.Map
                 int id=1+Board.Sections.Select(s=>s.Order.OrderId).DefaultIfEmpty().Max();
                 int index=state.Pending.Select(c=>c.Order).DefaultIfEmpty(-1).Max()+1;
                 foreach (int i in proposal)
-                    copy.Schedule(new PlanCommand { Step=copy.Step+1, Order=index++, Author="Spieler", Settlement="Dorf",
-                        Work=WorkCommand.Build(id,tool,i) });
+                {
+                    var forecast=WorkCommand.Build(id,tool,i);
+                    forecast.Village=LocalVillage;
+                    copy.Schedule(new PlanCommand { Step=copy.Step+1, Order=index++, Author=Coop?.Role ?? "Spieler",
+                        Settlement=Board.Separate ? "Dorf "+(LocalVillage+1) : "Dorf", Work=forecast });
+                }
                 estimate=Estimate(copy,id,out long finish);
                 if (finish<0) estimate=work+" · "+estimate;
                 estimateStep=Game.Step;
@@ -673,7 +681,7 @@ namespace Grimbel.Map
                 hud.DrawWeather(Game, Board, Coop, warning, WeatherAction, WeatherSteps.Last(),ToggleGrid,grid,SaveOrLoad);
                 return;
             }
-            var jobs = Board.Sections.Where(s=>s.State!=WorkState.Cancelled).GroupBy(s=>s.Order.OrderId).ToArray();
+            var jobs = Board.Sections.Where(s=>s.Order.Village==LocalVillage && s.State!=WorkState.Cancelled).GroupBy(s=>s.Order.OrderId).ToArray();
             if (!jobs.Any(j=>j.Key==selected)) selected = jobs.LastOrDefault()?.Key ?? 0;
             hud.Keys.Refresh(Game,Board,Coop?.Role ?? "Solo");
             bool visitor=Game.IsHome && !Coop.Host;

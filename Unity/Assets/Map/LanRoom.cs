@@ -28,7 +28,9 @@ namespace Grimbel.Map
         public LanOptions Options { get; private set; } = LanOptions.Default;
         public LanLineup Lineup { get; private set; }
         public string TeamConflict(LanLineup lineup) =>
-            lineup.Conflict(GuestName != null, Options.Seats, Options.RequiresOpponent);
+            lineup.Conflict(GuestName != null, Options.Seats, Options.RequiresOpponent) ??
+            lineup.VillageConflict(LanTeam.Blue, Options.VillagePlaces) ??
+            lineup.VillageConflict(LanTeam.Red, Options.VillagePlaces);
         public int Revision { get; private set; }
         readonly Func<string> recall;
         readonly Action<string> remember;
@@ -56,7 +58,7 @@ namespace Grimbel.Map
         public LanRoom(string version, Func<string> recall = null, Action<string> remember = null,
             string installedMap = LanOptions.LastGapId)
         {
-            Version = "5-" + version;
+            Version = "6-" + version;
             localMap = installedMap ?? "";
             this.recall = recall;
             this.remember = remember;
@@ -74,7 +76,7 @@ namespace Grimbel.Map
 
         public bool ConfirmTeams(LanLineup lineup, int expectedRevision, double now)
         {
-            if (!Host || Page != LanPage.Lobby || expectedRevision != Revision || TeamConflict(lineup) != null)
+            if (!Host || Page != LanPage.Lobby || expectedRevision != Revision || MapConflict != null || TeamConflict(lineup) != null)
                 return false;
             if (Lineup.Equals(lineup)) return true;
             Lineup = lineup;
@@ -99,7 +101,7 @@ namespace Grimbel.Map
             ticket = id = control = Error = HostName = GuestName = peerMap = null;
             ChangedAt = double.NegativeInfinity;
             Options = LanOptions.Default;
-            Lineup = new LanLineup(LanTeam.Blue);
+            Lineup = new LanLineup(LanTeam.Blue).WithVillage(LanTeam.Blue, Options.Recommended);
             Revision = 0;
             Page = LanPage.Menu;
         }
@@ -186,7 +188,7 @@ namespace Grimbel.Map
             catch (SocketException) { Disconnect(Missing); }
         }
 
-        string Status() => $"ROOM|{id}|{ticket}|{Title}|{HostName}|{GuestName}|{(Ready ? 1 : 0)}|{Revision}|{Options.Encode()}|{localMap}|{Lineup.Host}";
+        string Status() => $"ROOM|{id}|{ticket}|{Title}|{HostName}|{GuestName}|{(Ready ? 1 : 0)}|{Revision}|{Options.Encode()}|{localMap}|{Lineup.Host}|{Lineup.Village(Lineup.Host)}";
 
         public void Toggle(int displayedRevision)
         {
@@ -233,7 +235,7 @@ namespace Grimbel.Map
                 else
                 {
                     GuestName = f[4];
-                    Lineup = new LanLineup(Lineup.Host, Lineup.Host);
+                    Lineup = new LanLineup(Lineup.Host, Lineup.Host).WithVillage(Lineup.Host, Lineup.Village(Lineup.Host));
                     Revision++; // A newly occupied slot is a new lineup, even with the same name.
                     ticket = Guid.NewGuid().ToString("N");
                     SetReady(false, now);
@@ -277,17 +279,22 @@ namespace Grimbel.Map
             if (!Host && !Started && frame.StartsWith("ROOM|", StringComparison.Ordinal))
             {
                 var f = frame.Split('|');
-                // ROOM is sent only to an admitted human in the shared two-seat mission.
-                if (f.Length != 11 || f[10] is not ("Blue" or "Red") || f[9].Length > 64 || !int.TryParse(f[7], NumberStyles.None, CultureInfo.InvariantCulture, out int revision) ||
+                // ROOM is sent only to an admitted human in the two-seat co-op mission.
+                if (f.Length != 12 || f[11] is not ("Shared" or "Separate") || f[10] is not ("Blue" or "Red") ||
+                    f[9].Length > 64 || !int.TryParse(f[7], NumberStyles.None, CultureInfo.InvariantCulture, out int revision) ||
                     revision <= 0 || revision < Revision || !LanOptions.TryRead(f[8], out var options) ||
-                    (revision == Revision && (!Options.Equals(options) || f[10] != Lineup.Host.ToString())) || !Guid.TryParseExact(f[1], "N", out _) ||
+                    (revision == Revision && (!Options.Equals(options) || f[10] != Lineup.Host.ToString() ||
+                        f[11] != Lineup.Village(Lineup.Host).ToString())) || !Guid.TryParseExact(f[1], "N", out _) ||
                     !Guid.TryParseExact(f[2], "N", out _) || (id != null && f[1] != id) ||
                     !Valid(f[3]) || !Valid(f[4]) || !Valid(f[5]) || f[6] is not ("1" or "0"))
                     throw new InvalidDataException();
                 id = f[1];
                 ticket = f[2];
                 var team = f[10] == "Blue" ? LanTeam.Blue : LanTeam.Red;
-                Lineup = new LanLineup(team, team);
+                var lineup = new LanLineup(team, team).WithVillage(team,
+                    f[11] == "Shared" ? VillageMode.Shared : VillageMode.Separate);
+                if (lineup.VillageConflict(team, options.VillagePlaces) != null) throw new InvalidDataException();
+                Lineup = lineup;
                 Revision = revision;
                 Options = options;
                 peerMap = f[9];
@@ -313,7 +320,7 @@ namespace Grimbel.Map
                 {
                     if (GuestName != null)
                     {
-                        Lineup = new LanLineup(Lineup.Host);
+                        Lineup = new LanLineup(Lineup.Host).WithVillage(Lineup.Host, Lineup.Village(Lineup.Host));
                         Revision++;
                     }
                     GuestName = ticket = peerMap = null;

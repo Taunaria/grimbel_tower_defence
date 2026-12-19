@@ -44,9 +44,10 @@ namespace Grimbel.Simulation
         public Construction Construction { get; private set; }
         public LastGapMission Mission { get; private set; }
 
-        public static GameSimulation CreateMission(uint seed, Materials stock, MissionRules rules = null)
+        public static GameSimulation CreateMission(uint seed, Materials stock, MissionRules rules = null, bool separate = false)
         {
-            var game = CreateLastGap(LastGapMission.Version, seed, stock);
+            var game = new GameSimulation(LastGap.Id, LastGapMission.Version, seed)
+                { Construction = new Construction(stock, separate: separate) };
             game.Mission = new LastGapMission(game.Construction, rules ?? new MissionRules());
             game.Mission.UpdateWeather(0);
             return game;
@@ -79,7 +80,7 @@ namespace Grimbel.Simulation
         public GameSimulation RestartMission()
         {
             if (Mission == null || Construction.Earth != null) throw new InvalidOperationException("No mission to restart.");
-            return Mission.Rules.ThawStep == 0 ? CreateMission(Seed, Construction.Initial, Mission.Rules)
+            return Mission.Rules.ThawStep == 0 ? CreateMission(Seed, Construction.Initial, Mission.Rules, Construction.Separate)
                 : CreateWeatherTrial(Mission.Rules.ThawStep);
         }
 
@@ -97,6 +98,7 @@ namespace Grimbel.Simulation
 
         private bool IsValid(PlanCommand command) =>
             command.Step > 0 && command.Order >= 0 &&
+            command.Work.Village == CoopOrders.Village(Construction?.Separate == true, command.Author) &&
             (!IsHome || (command.Author == CoopOrders.Host && HomeVillage.Allows(command.Work))) &&
             !string.IsNullOrWhiteSpace(command.Author) &&
             !string.IsNullOrWhiteSpace(command.Settlement) &&
@@ -197,6 +199,8 @@ namespace Grimbel.Simulation
                 Construction = snapshot.Construction == null ? null : Construction.Restore(snapshot.Construction),
                 randomState = snapshot.RandomState
             };
+            if (game.Construction?.Separate == true && snapshot.Mission == null)
+                throw new InvalidDataException("Separate villages require a mission.");
             if (snapshot.Mission != null)
             {
                 if (game.Construction == null || game.RuleVersion != LastGapMission.Version ||

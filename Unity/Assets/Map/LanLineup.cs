@@ -4,15 +4,38 @@ namespace Grimbel.Map
 {
     internal enum LanTeam { None, Blue, Red }
 
+    internal enum VillageMode { Shared, Separate }
+
     // Identities come from admission, never from a display name or a saved setting.
     // The second seat may hold a guest or a computer, not a mission attacker.
     internal readonly struct LanLineup
     {
         public readonly LanTeam Host, Guest, Computer;
         public readonly CoopPartner Partner;
-        public LanLineup(LanTeam host, LanTeam guest = LanTeam.None, LanTeam computer = LanTeam.None,
-            CoopPartner partner = default)
+        public readonly VillageMode Blue, Red;
+        public VillageMode Village(LanTeam team) => team == LanTeam.Blue ? Blue : Red;
+        public bool Separate => Village(Host) == VillageMode.Separate;
+        public string Mode => Separate ? "Koop · Eigene Dörfer" : "Koop · Gemeinsames Dorf";
+
+        public LanLineup WithVillage(LanTeam team, VillageMode mode) =>
+            new(Host, Guest, Computer, Partner, team == LanTeam.Blue ? mode : Blue, team == LanTeam.Red ? mode : Red);
+
+        public string VillageConflict(LanTeam team, int places)
         {
+            int members = Count(team);
+            var mode = Village(team);
+            if (mode is not (VillageMode.Shared or VillageMode.Separate) || members == 0 && mode != VillageMode.Shared)
+                return "Ungültige Dorfwahl. Öffne die Teams erneut.";
+            if (members == 0) return null;
+            int needed = mode == VillageMode.Shared ? 1 : members;
+            return needed <= places ? null : $"Zu wenige Dorfplätze für {Name(team)} ({places}/{needed}).";
+        }
+
+        public LanLineup(LanTeam host, LanTeam guest = LanTeam.None, LanTeam computer = LanTeam.None,
+            CoopPartner partner = default, VillageMode blue = default, VillageMode red = default)
+        {
+            Blue = blue;
+            Red = red;
             Host = host;
             Guest = guest;
             Computer = computer;

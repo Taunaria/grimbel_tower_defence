@@ -34,6 +34,103 @@ public sealed class LanRoomTests
     }
 
     [Fact]
+    public void VillageLimitsArePerTeamAndCountComputerSeats()
+    {
+        foreach (var team in new[] { Blue, Red })
+        {
+            var coop = new LanLineup(team, computer: team);
+            Assert.Null(coop.VillageConflict(team, 1));
+            var split = coop.WithVillage(team, VillageMode.Separate);
+            Assert.Contains("Dorfplätze", split.VillageConflict(team, 1));
+            Assert.Null(split.VillageConflict(team, 2));
+            Assert.NotNull(coop.WithVillage(team, (VillageMode)9).VillageConflict(team, 2));
+
+            // Exercise the opponent rule without advertising a playable duel map.
+            var other = team == Red ? Blue : Red;
+            var duel = new LanLineup(team, other, team).WithVillage(team, VillageMode.Separate);
+            Assert.Null(duel.Conflict(true, 2, true));
+            Assert.Null(duel.VillageConflict(other, 1));
+            Assert.NotNull(duel.VillageConflict(team, 1));
+            Assert.Null(duel.VillageConflict(team, 2));
+            Assert.Equal(VillageMode.Shared, duel.Village(other));
+        }
+    }
+
+    [Fact]
+    public void VillageSelectionSurvivesRejoinAndOnlyChangesResetReadiness()
+    {
+        using var host = new LanRoom("a");
+        using var guest = new LanRoom("a");
+        Connect(host, guest);
+        var shared = host.Lineup;
+        Assert.Equal(host.Options.Recommended, shared.Village(Blue));
+        var split = shared.WithVillage(Blue, VillageMode.Separate);
+        int seen = guest.Revision;
+        guest.Toggle(seen);
+        Until(() => guest.Ready && host.CanStart, host, guest);
+        Assert.False(guest.ConfirmTeams(split, seen, now));
+        Assert.False(host.ConfirmTeams(shared.WithVillage(Red, VillageMode.Separate), seen, now));
+        Assert.True(host.ConfirmTeams(shared, seen, now));
+        Assert.True(host.CanStart);
+        Assert.True(host.ConfirmTeams(split, seen, now));
+        Assert.False(host.CanStart);
+        Assert.False(host.ConfirmTeams(shared, seen, now));
+        Until(() => guest.Revision == seen + 1, host, guest);
+        Assert.Equal(split, guest.Lineup);
+        Assert.False(guest.Ready);
+        guest.Disconnect();
+        Until(() => host.GuestName == null, host);
+        guest.Reconnect(now);
+        Until(() => guest.Page == LanPage.Lobby, host, guest);
+        Assert.Equal(split, guest.Lineup);
+        Assert.True(host.ConfirmTeams(shared, guest.Revision, now));
+        Until(() => !guest.Lineup.Separate, host, guest);
+        Assert.Equal(shared, guest.Lineup);
+    }
+
+    [Theory]
+    [InlineData(CoopOrders.Guest)]
+    [InlineData(CoopOrders.Partner)]
+    public void SeparateVillagesReserveRefundAndWorkIndependently(string ally)
+    {
+        var stock = new Materials(6, 2);
+        var game = GameSimulation.CreateMission(758, stock, separate: true);
+        OrderResult Build(string author, WorkKind kind, int cell) =>
+            CoopOrders.Submit(game, "e", author, new CoopRequest
+            {
+                Epoch = "e", Action = WorkAction.Add, Kind = kind, Cells = new[] { cell }
+            });
+        Assert.Equal(OrderResult.Accepted, Build(ally, WorkKind.Wall, LastGap.Gap));
+        Assert.Equal(OrderResult.Occupied, Build(CoopOrders.Host, WorkKind.Wall, LastGap.Gap));
+        Assert.Equal(OrderResult.Insufficient, Build(ally, WorkKind.TowerUpgrade, LastGap.Tower));
+        var board = CoopOrders.Project(game.Capture());
+        Assert.Equal(stock, board.Free);
+        Assert.Equal(default, board.AllyFree);
+        Assert.Equal(OrderResult.Accepted, Build(CoopOrders.Host, WorkKind.TowerUpgrade, LastGap.Tower));
+        game = GameSimulation.Restore(game.Capture(), LastGapMission.Version);
+        game.Paused = false;
+        game.Advance(SimulationTime.StepDuration);
+        board = game.Construction.Capture();
+        Assert.Equal(1, board.Workers[0].Section);
+        Assert.Equal(0, board.Workers[1].Section);
+        Assert.Equal(default, board.Free);
+        Assert.Equal(default, board.AllyFree);
+        Assert.Equal(2, game.Capture().Plans.Length);
+        var cancel = new CoopRequest { Epoch = "e", Action = WorkAction.Cancel, OrderId = 1 };
+        Assert.Equal(OrderResult.NotOwner, CoopOrders.Submit(game, "e", CoopOrders.Host, cancel));
+        Assert.Equal(OrderResult.Accepted, CoopOrders.Submit(game, "e", ally, cancel));
+        game.Advance(SimulationTime.StepDuration);
+        var saved = game.Capture();
+        Assert.Equal(stock, saved.Construction.AllyFree);
+        Assert.Equal(default, saved.Construction.Free);
+        Assert.Equal(-1, saved.Construction.Workers[1].Section);
+        Assert.True(GameSimulation.Restore(saved, LastGapMission.Version).RestartMission().Construction.Separate);
+        saved.Construction.Free = stock;
+        saved.Construction.AllyFree = default;
+        Assert.Throws<System.IO.InvalidDataException>(() => GameSimulation.Restore(saved, LastGapMission.Version));
+    }
+
+    [Fact]
     public void ConfirmedPartnerStartsWithoutGuestAndCannotBeReplacedDuringPlay()
     {
         using var room = new LanRoom("a");

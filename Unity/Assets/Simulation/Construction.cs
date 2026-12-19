@@ -7,7 +7,7 @@ namespace Grimbel.Simulation
 {
     public enum Crossing { Dry, Water, Ice, Thawed }
 
-    // One settlement on LastGap. All mutations run on GameSimulation's fixed step.
+    // One shared map, with one or two settlement economies. All mutations run on GameSimulation's fixed step.
     public sealed class Construction
     {
         public const int Home = 10 * LastGap.Width + 19;
@@ -19,10 +19,13 @@ namespace Grimbel.Simulation
         private readonly bool[] blocked = new bool[LastGap.Count];
         private readonly Goblin[] workers = { Idle(Home), Idle(Home) };
         private readonly int[] shares = { 40, 30, 30 };
-        private readonly long[] balance = new long[3];
+        private readonly long[] balance;
+        private readonly Materials[] stocks;
         private LastGap map = new();
 
-        public Materials Free { get; private set; }
+        public Materials Free => stocks[0];
+        public bool Separate => stocks.Length == 2;
+        private int VillageOf(int worker) => Separate ? worker : 0;
         internal ITerrainOrders Earth { get; set; }
         public bool TowerDamaged { get; internal set; }
         public int RepairWood { get; internal set; }
@@ -68,11 +71,13 @@ namespace Grimbel.Simulation
             return route.Distance(cell) is 0 or int.MaxValue ? -1 : route.Next(cell);
         }
 
-        internal Construction(Materials stock, Func<int, int, int> terrainCost = null)
+        internal Construction(Materials stock, Func<int, int, int> terrainCost = null, bool separate = false)
         {
             this.terrainCost = terrainCost;
             if (!stock.Valid) throw new ArgumentOutOfRangeException(nameof(stock));
-            initial = Free = stock;
+            initial = stock;
+            stocks = separate ? new[] { stock, stock } : new[] { stock };
+            balance = new long[3 * stocks.Length];
         }
 
         // A path forecast is a separate board with no workers or pending changes.
@@ -112,7 +117,8 @@ namespace Grimbel.Simulation
             if (command.Action == WorkAction.Cancel) Earth?.Cancel(command.OrderId);
             foreach (var section in sections)
             {
-                if (section.Order.OrderId != command.OrderId || section.Closed) continue;
+                if (section.Order.OrderId != command.OrderId || section.Order.Village != command.Village || section.Closed)
+                    continue;
                 switch (command.Action)
                 {
                     case WorkAction.Prioritize:
@@ -122,7 +128,7 @@ namespace Grimbel.Simulation
                     case WorkAction.Pause: section.State = WorkState.Paused; break;
                     case WorkAction.Resume: section.State = WorkState.Waiting; break;
                     case WorkAction.Cancel:
-                        Free += section.Reserved;
+                        stocks[section.Order.Village] += section.Reserved;
                         section.Reserved = default;
                         section.State = WorkState.Cancelled;
                         break;
@@ -168,12 +174,13 @@ namespace Grimbel.Simulation
         {
             var need = target.Missing;
             if (need.Empty) return true;
-            var stock = Free.Take(need);
+            int village = target.Order.Village;
+            var stock = stocks[village].Take(need);
             need -= stock;
             if (!need.Empty)
             {
                 if (!target.Order.Urgent) return false;
-                var donors = sections.Where(s => !s.Reserved.Empty && s.Order.Priority < target.Order.Priority)
+                var donors = sections.Where(s => s.Order.Village == village && !s.Reserved.Empty && s.Order.Priority < target.Order.Priority)
                     .OrderBy(s => s.Order.Priority).ToArray();
                 var remaining = need;
                 foreach (var donor in donors) remaining -= donor.Reserved.Take(remaining);
@@ -192,7 +199,7 @@ namespace Grimbel.Simulation
             }
             if (commit)
             {
-                Free -= stock;
+                stocks[village] -= stock;
                 target.Reserved += stock;
             }
             return true;
@@ -245,7 +252,7 @@ namespace Grimbel.Simulation
             for (int i = 0; i < sections.Count; i++)
             {
                 var s = sections[i];
-                if (!Enabled(s) || PreviousStagePending(i)) continue;
+                if (s.Order.Village != VillageOf(worker) || !Enabled(s) || PreviousStagePending(i)) continue;
                 var order = s.Order;
                 // Normal assignments last a whole section. Urgent work can interrupt between ticks.
                 if (current != null && (!order.Urgent ||
@@ -254,9 +261,10 @@ namespace Grimbel.Simulation
                 if (distance == int.MaxValue || !Reserve(s, false)) continue;
 
                 // Charge a provisional slot even on the way. Only actual work changes long-term credit.
-                long deficit = balance[order.Area] + shares[order.Area];
+                long deficit = balance[order.Village * 3 + order.Area] + shares[order.Area];
                 foreach (var other in workers)
-                    if (other.Section >= 0 && sections[other.Section].Order.Area == order.Area)
+                    if (other.Section >= 0 && sections[other.Section].Order.Village == order.Village &&
+                        sections[other.Section].Order.Area == order.Area)
                         deficit -= 100;
                 var candidate = (order.Urgent, order.Urgent ? 0L : deficit, order.Priority, s.WaitSteps, -distance);
                 if (best >= 0 && candidate.CompareTo(rank) <= 0) continue;
@@ -325,8 +333,8 @@ namespace Grimbel.Simulation
             var before = s.Used;
             s.Progress++;
             s.Reserved -= s.Used - before;
-            for (int i = 0; i < shares.Length; i++) balance[i] += shares[i];
-            balance[order.Area] -= 100;
+            for (int i = 0; i < shares.Length; i++) balance[order.Village * 3 + i] += shares[i];
+            balance[order.Village * 3 + order.Area] -= 100;
             if (s.Progress < order.WorkSteps) return;
 
             if (order.Kind == WorkKind.Wall) walls[order.Cell] = true;
@@ -348,8 +356,10 @@ namespace Grimbel.Simulation
             if (PreviousStagePending(index)) { s.State = WorkState.Waiting; return; }
             var tree = Routes(index);
             bool accessible = false, walking = false;
-            foreach (var w in workers)
+            for (int worker = 0; worker < workers.Length; worker++)
             {
+                if (VillageOf(worker) != s.Order.Village) continue;
+                var w = workers[worker];
                 int distance = tree.Distance(w.Cell);
                 accessible |= distance < int.MaxValue;
                 if (w.Section != index) continue;
@@ -364,7 +374,8 @@ namespace Grimbel.Simulation
 
         public ConstructionSnapshot Capture() => new()
         {
-            Version = 1,
+            Version = Separate ? 2 : 1,
+            AllyFree = Separate ? stocks[1] : default,
             Initial = initial,
             Free = Free,
             Sections = sections.Select(s => s.Copy()).ToArray(),
@@ -377,38 +388,46 @@ namespace Grimbel.Simulation
 
         internal static Construction Restore(ConstructionSnapshot saved, Func<int, int, int> terrainCost = null)
         {
-            if (saved.Version != 1 || !saved.Initial.Valid || !saved.Free.Valid || saved.Sections == null ||
-                saved.Workers?.Length != 2 || saved.Shares?.Length != 3 || saved.Balance?.Length != 3 ||
+            if (saved.Version is not (1 or 2) || !saved.AllyFree.Valid ||
+                (!saved.Separate && !saved.AllyFree.Empty) || !saved.Initial.Valid || !saved.Free.Valid || saved.Sections == null ||
+                saved.Workers?.Length != 2 || saved.Shares?.Length != 3 || saved.Balance?.Length != (saved.Separate ? 6 : 3) ||
                 saved.Blocked?.Length != LastGap.Count || saved.Blocked[Home] || saved.Map == null ||
                 saved.Shares.Any(x => x < 0) || saved.Shares.Sum(x => (long)x) != 100)
                 throw new InvalidDataException("Invalid construction snapshot.");
 
-            var board = new Construction(saved.Initial, terrainCost) { Free = saved.Free, map = LastGap.Load(saved.Map) };
+            var board = new Construction(saved.Initial, terrainCost, saved.Separate) { map = LastGap.Load(saved.Map) };
+            board.stocks[0] = saved.Free;
+            if (saved.Separate) board.stocks[1] = saved.AllyFree;
             saved.Workers.CopyTo(board.workers, 0);
             saved.Shares.CopyTo(board.shares, 0);
             saved.Balance.CopyTo(board.balance, 0);
             saved.Blocked.CopyTo(board.blocked, 0);
 
-            long stone = saved.Free.Stone, wood = saved.Free.Wood;
+            long[] stone = { saved.Free.Stone, saved.AllyFree.Stone };
+            long[] wood = { saved.Free.Wood, saved.AllyFree.Wood };
             foreach (var s in saved.Sections)
             {
-                if (s == null || s.Order.Action != WorkAction.Add || !s.Order.IsValid(terrainCost != null) ||
+                if (s == null || (uint)s.Order.Village >= board.stocks.Length ||
+                    s.Order.Action != WorkAction.Add || !s.Order.IsValid(terrainCost != null) ||
                     (uint)s.State > (uint)WorkState.Done || s.Progress < 0 || s.Progress > s.Order.WorkSteps ||
                     (s.Progress == s.Order.WorkSteps) != (s.State == WorkState.Done) ||
                     !s.Reserved.Valid || !s.Missing.Valid || (s.Closed && !s.Reserved.Empty))
                     throw new InvalidDataException("Invalid section or material balance.");
-                stone += (long)s.Used.Stone + s.Reserved.Stone;
-                wood += (long)s.Used.Wood + s.Reserved.Wood;
+                stone[s.Order.Village] += (long)s.Used.Stone + s.Reserved.Stone;
+                wood[s.Order.Village] += (long)s.Used.Wood + s.Reserved.Wood;
                 board.sections.Add(s.Copy());
                 if (s.State == WorkState.Done && s.Order.Kind == WorkKind.Wall) board.walls[s.Order.Cell] = true;
             }
-            if (stone != saved.Initial.Stone || wood != saved.Initial.Wood || board.map.Remaining != 0)
+            if (stone[0] != saved.Initial.Stone || wood[0] != saved.Initial.Wood || board.map.Remaining != 0 ||
+                saved.Separate && (stone[1] != saved.Initial.Stone || wood[1] != saved.Initial.Wood))
                 throw new InvalidDataException("Invalid construction totals.");
 
-            foreach (var w in board.workers)
+            for (int i = 0; i < board.workers.Length; i++)
             {
+                var w = board.workers[i];
                 if ((uint)w.Cell >= LastGap.Count || w.Section < -1 || w.Section >= board.sections.Count ||
-                    (w.Section >= 0 && (!board.Enabled(board.sections[w.Section]) ||
+                    (w.Section >= 0 && (board.sections[w.Section].Order.Village != board.VillageOf(i) ||
+                        !board.Enabled(board.sections[w.Section]) ||
                         !board.sections[w.Section].Missing.Empty)) ||
                     (w.NextCell == -1 ? w.TravelLeft != 0 : w.Section < 0 || w.TravelLeft <= 0 ||
                         (uint)w.NextCell >= LastGap.Count))

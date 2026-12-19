@@ -20,6 +20,30 @@ public class CoopTests
     private void Load(string data) => game = GameSimulation.Restore(
         JsonSerializer.Deserialize<SimulationSnapshot>(data, Json), LastGapMission.Version);
 
+    [Fact]
+    public void SeparatePartnerPaysForTowerAndDefendsSameCauldronAfterLoading()
+    {
+        game = GameSimulation.CreateMission(758, Stock, new MissionRules { BuildSeconds = 180 }, separate: true);
+        Assert.Equal(OrderResult.Accepted, Add(Host, WorkKind.Wall, Gap));
+        var partner = new CoopPartner(PartnerStrength.Strong, PartnerStyle.Defend);
+        game.Paused = false;
+        game.Advance(SimulationTime.StepDuration * 29);
+        Assert.Equal(Stock, Board.AllyFree);
+        partner.Plan(game, "a");
+        Assert.Equal(default, Board.AllyFree);
+        Assert.Equal(Partner, Owner(game.Capture(), 2));
+        game.Advance(SimulationTime.StepDuration * 300);
+        Load(Save());
+        game.Advance(SimulationTime.StepDuration * 500);
+        Assert.True(game.Construction.IsWall(Gap));
+        Assert.True(game.Construction.TowerUpgraded);
+        Assert.All(Board.Sections, section => Assert.Equal(Stock, section.Used));
+        Assert.Equal(default, Board.Free);
+        Assert.Equal(default, Board.AllyFree);
+        game.Advance(System.TimeSpan.FromMinutes(5));
+        Assert.Equal(MissionPhase.Victory, game.Mission.Phase);
+    }
+
     [Theory]
     [InlineData(Guest, Host, WorkKind.Wall, Gap, OrderResult.Occupied)]
     [InlineData(Host, Guest, WorkKind.Wall, Gap, OrderResult.Occupied)]
