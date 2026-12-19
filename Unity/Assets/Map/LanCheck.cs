@@ -30,6 +30,17 @@ namespace Grimbel.Map
                 controls.Any(c=>c.key=="longer")!=room.Host || !controls.Any(c=>c.key=="back"))
                 throw new InvalidOperationException("Map preview content or role mismatch");
         }
+        internal void CheckRules(LanRoom room,int seconds)
+        {
+            CheckLabels();
+            if (!VisibleResult(room.Options.Map) || !VisibleResult(room.Options.Goal) ||
+                !VisibleResult(new LanOptions(seconds).Protection) || !VisibleResult(room.Options.Weather) ||
+                !controls.Any(c=>c.key=="back"))
+                throw new InvalidOperationException("Missing rule details");
+            foreach (string key in new[]{"decrease","increase","defaults","applyRules"})
+                if (controls.Any(c=>c.key==key)!=(room.Host && room.MapConflict==null))
+                    throw new InvalidOperationException("Incorrect rule access: "+key);
+        }
         internal void CheckMapConflict(LanRoom room)
         {
             CheckLabels();
@@ -111,6 +122,68 @@ namespace Grimbel.Map
             File.WriteAllBytes(Path.Combine(folder,role+"-"+name+".jpg"),pic.EncodeToJPG(90));
             Destroy(pic);
             Debug.Log($"LanCheck {role} {name} page={room?.Page} ready={room?.Ready} hits={room?.Discovery?.Discoveries} focus={Hud.NetworkFocus}");
+        }
+
+        IEnumerator CheckRules(bool host)
+        {
+            int revision=room.Revision;
+            yield return null;
+            yield return rendered;
+            Hud.NetworkClick("rules");
+            yield return Shot("rules");
+            Hud.CheckRules(room,60);
+            yield return Barrier("rules");
+            if (host)
+            {
+                Require(Hud.NetworkFocus=="decrease","rules focus");
+                Hud.NetworkTab();
+                Hud.NetworkEnter();
+                yield return Shot("rules-draft");
+                Hud.CheckRules(room,180);
+                Hud.NetworkClick("back");
+                yield return Shot("rules-cancel");
+                Require(Hud.NetworkFocus=="rules" && room.CanStart && room.Revision==revision &&
+                    room.Options.BuildSeconds==60,"cancel changed rules");
+                Hud.NetworkEnter();
+                yield return null;
+                yield return rendered;
+                Hud.NetworkClick("defaults");
+                yield return Shot("rules-reset");
+                Hud.CheckRules(room,45);
+                Require(room.CanStart && room.Options.BuildSeconds==60,"reset leaked before apply");
+                Hud.NetworkTab();
+                Require(Hud.NetworkFocus=="applyRules","apply focus");
+                Hud.NetworkEnter();
+            }
+            yield return Until(()=>room.Revision==revision+1,"reset sync");
+            Require(!room.Ready && room.Options.Equals(LanOptions.Default),"reset not applied");
+            yield return Shot("defaults");
+            if (!host) Hud.CheckRules(room,45);
+            yield return Barrier("defaults");
+            if (host)
+            {
+                Hud.NetworkClick("rules");
+                yield return null;
+                yield return rendered;
+                Hud.NetworkEnter();
+                yield return Shot("rules-max");
+                Hud.CheckRules(room,600);
+                Hud.NetworkClick("applyRules");
+            }
+            yield return Until(()=>room.Revision==revision+2,"rules sync");
+            Require(!room.Ready && room.Options.BuildSeconds==600,"wrong final rules");
+            yield return Shot("rules-applied");
+            if (!host)
+            {
+                Hud.CheckRules(room,600);
+                Hud.NetworkEnter();
+                yield return null;
+                yield return rendered;
+                Hud.NetworkClick("primary");
+            }
+            yield return Until(()=>room.Ready,"ready after rule change");
+            yield return null;
+            yield return rendered;
         }
 
         IEnumerator Start()
@@ -231,11 +304,13 @@ namespace Grimbel.Map
             yield return Barrier("synced");
             if (!host) Hud.NetworkClick("primary");
             yield return Until(()=>room.Ready,"ready after map change");
-            yield return null;
-            yield return rendered;
+            yield return CheckRules(host);
             if (host) Hud.NetworkClick("primary");
             yield return Until(()=>view.Coop?.Connected==true,"start");
-            Require(view.Game.Mission.Rules.BuildSeconds==room.Options.BuildSeconds,"lobby rules");
+            var rules=view.Game.Mission.Rules;
+            Require(rules.BuildSeconds==600 && rules.ThawStep==0 && view.Game.Construction.CrossingState==Crossing.Dry &&
+                view.Game.Mission.Cauldron==rules.CauldronHealth && view.Game.Mission.Phase==MissionPhase.Planning,"lobby rules");
+            Debug.Log($"LanCheck L3 {role} {Screen.width}x{Screen.height} revision={room.Revision} protection={rules.BuildSeconds} weather={view.Game.Construction.CrossingState} cauldron={view.Game.Mission.Cauldron}");
             Debug.Log($"LanCheck L1 {role} {Screen.width}x{Screen.height} revision={room.Revision} options={room.Options.Encode()}");
             yield return Barrier("play");
             view.Place(WorkKind.Wall,LastGap.Gap);
@@ -308,6 +383,12 @@ namespace Grimbel.Map
             Hud.NetworkClick("maps");
             yield return Shot("blocked",true);
             Hud.CheckMapConflict(room);
+            Hud.NetworkClick("back");
+            Hud.DrawNetwork(room,()=>{});
+            Hud.NetworkClick("rules");
+            yield return Shot("rules-blocked",true);
+            Hud.CheckMapConflict(room);
+            Hud.CheckRules(room,45);
             yield return Barrier("blocked");
             Debug.Log($"LanCheck passed {role} direct, discovery, resume, solo {Application.buildGUID}");
             Application.Quit(0);

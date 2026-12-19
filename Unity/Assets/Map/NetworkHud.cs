@@ -14,9 +14,9 @@ namespace Grimbel.Map
         readonly List<(string key, Rect area, Action run)> controls = new();
         LanPage? lastPage;
         string active, edit, draft, firstRoomId;
-        bool details;
-        LanOptions? mapDraft;
-        int mapRevision;
+        bool details, editingRules;
+        LanOptions? optionsDraft;
+        int draftRevision;
         int offset;
         float unit, ox, oy;
         double clock;
@@ -71,7 +71,7 @@ namespace Grimbel.Map
 
         void Back(LanRoom room,Action close)
         {
-            if (mapDraft.HasValue) { mapDraft=null; active="maps"; return; }
+            if (optionsDraft.HasValue) { optionsDraft=null; active=editingRules ? "rules" : "maps"; return; }
             if (edit is "name" or "alias") { edit=null; return; }
             if (details) { details=false; return; }
             switch (room.Page)
@@ -155,7 +155,7 @@ namespace Grimbel.Map
             if (lastPage!=room.Page)
             {
                 active=edit=firstRoomId=null;
-                mapDraft=null;
+                optionsDraft=null;
                 details=false;
                 offset=0;
                 lastPage=room.Page;
@@ -198,7 +198,8 @@ namespace Grimbel.Map
                     Search(room,Return);
                     break;
                 case LanPage.Lobby:
-                    if (mapDraft.HasValue) MapPreview(room,Return);
+                    if (optionsDraft.HasValue && editingRules) Rules(room,Return);
+                    else if (optionsDraft.HasValue) MapPreview(room,Return);
                     else Lobby(room,Return);
                     break;
                 case LanPage.Address:
@@ -279,14 +280,59 @@ namespace Grimbel.Map
             Command("back","Zurück",142,438,171,56,back);
         }
 
+        void Rules(LanRoom room,Action back)
+        {
+            Ambient("Lobby");
+            Heading("Spielregeln",234,7,494,90);
+            var choice=room.Host ? optionsDraft.Value : room.Options;
+            string conflict=room.Conflict(choice);
+            if (room.Host && draftRevision!=room.Revision)
+                conflict="Belegung geändert. Öffne die Regeln erneut.";
+            bool editable=room.Host && conflict==null;
+
+            Plate(Art.Pergament,228,297,224,86);
+            TypeAt(241,310,196,choice.Map,22,Ink,true);
+            TypeAt(241,346,196,choice.Mode,16,Ink);
+            Plate(Art.Pergament,442,111,426,279);
+            Plate(Art.Kessel,461,128,63,65);
+            TypeAt(535,134,310,"Spielziel",23,Ink,true,false);
+            TypeAt(535,166,310,choice.Goal,18,Ink,false,false);
+
+            Plate(Art.Sanduhr,461,207,63,78);
+            TypeAt(535,205,310,"Startschutz",23,Ink,true,false);
+            TypeAt(535,238,310,"Danach beginnt die erste Welle.",17,Ink,false,false);
+            TypeAt(597,269,185,choice.Protection,21,Ink);
+            if (editable)
+            {
+                Command("decrease","‹",535,257,56,48,()=>optionsDraft=choice.NextTime(-1),Art.Aktion,25);
+                Command("increase","›",788,257,56,48,()=>optionsDraft=choice.NextTime(1),Art.Aktion,25);
+            }
+
+            Plate(Art.Sonne,461,311,63,63);
+            TypeAt(535,312,310,"Wetter · "+choice.Weather,23,Ink,true,false);
+            TypeAt(535,346,310,"Kein Frost, kein Tauwetter.",17,Ink,false,false);
+            Command("back","Zurück",106,404,editable ? 112 : 247,70,back);
+            if (editable)
+            {
+                Command("defaults","Standardwerte",220,404,172,70,()=>optionsDraft=LanOptions.Default,Art.Schild,18);
+                Command("applyRules","Übernehmen",565,397,297,83,()=>
+                {
+                    if (room.Confirm(choice,draftRevision,Now)) back();
+                },Art.Start,24);
+            }
+            else Command("",conflict==null ? "Gastgeber legt Regeln fest" : "Übernahme gesperrt",
+                565,397,297,83,null,Art.Schild,19);
+            if (conflict!=null) Command("",conflict,105,117,335,60,null,Art.Schild,17);
+        }
+
         void MapPreview(LanRoom room,Action back)
         {
             Ambient("Lobby");
             Heading(room.Host ? "Karte wählen" : "Kartenvorschau",234,7,494,90);
             // The one playable card uses the text-free gate scene from the lobby.
             // Guests follow the live room, while the host edits a private snapshot.
-            var choice=room.Host ? mapDraft.Value : room.Options;
-            bool stale=room.Host && mapRevision!=room.Revision;
+            var choice=room.Host ? optionsDraft.Value : room.Options;
+            bool stale=room.Host && draftRevision!=room.Revision;
             string conflict=room.Conflict(choice);
             Plate(Art.Pergament,229,298,334,85);
             TypeAt(243,310,306,choice.Map,26,Ink,true);
@@ -301,11 +347,11 @@ namespace Grimbel.Map
             TypeAt(647,304,142,choice.BuildSeconds+" s",27,Paper,true);
             if (room.Host && !stale && conflict==null)
             {
-                Command("shorter","‹",596,294,55,50,()=>mapDraft=choice.NextTime(-1),Art.Aktion,27);
-                Command("longer","›",785,294,55,50,()=>mapDraft=choice.NextTime(1),Art.Aktion,27);
+                Command("shorter","‹",596,294,55,50,()=>optionsDraft=choice.NextTime(-1),Art.Aktion,27);
+                Command("longer","›",785,294,55,50,()=>optionsDraft=choice.NextTime(1),Art.Aktion,27);
                 Command("applyMap","Karte übernehmen",565,397,297,83,()=>
                 {
-                    if (room.Confirm(choice,mapRevision,Now)) back();
+                    if (room.Confirm(choice,draftRevision,Now)) back();
                 },Art.Start,24);
             }
             else Command("",conflict!=null || stale ? "Übernahme gesperrt" : "Gastgeber wählt",565,397,297,83,null,Art.Schild,21);
@@ -346,14 +392,17 @@ namespace Grimbel.Map
             Plate(Art.Pergament,229,298,334,85);
             TypeAt(243,305,306,options.Map,24,Ink,true);
             TypeAt(240,333,312,options.Goal,16,Ink);
-            TypeAt(242,354,308,$"Koop · {options.BuildSeconds} s Aufbauzeit",16,Ink);
+            TypeAt(242,354,308,$"Koop · {options.BuildSeconds} s Schutz · {options.Weather}",16,Ink);
             if (!details && edit==null)
             {
-                Command("maps",room.Host ? "Karte wählen" : "Karte ansehen",308,247,198,48,()=>
+                void OpenOptions(bool rules)
                 {
-                    mapDraft=options;
-                    mapRevision=revision;
-                },Art.Aktion,18);
+                    editingRules=rules;
+                    optionsDraft=options;
+                    draftRevision=revision;
+                }
+                Command("maps",room.Host ? "Karte wählen" : "Karte ansehen",278,247,145,48,()=>OpenOptions(false),Art.Aktion,17);
+                Command("rules","Spielregeln",425,247,137,48,()=>OpenOptions(true),Art.Aktion,17);
                 if (room.MapConflict!=null)
                     Command("",room.MapConflict,105,159,452,61,null,Art.Schild,17);
             }

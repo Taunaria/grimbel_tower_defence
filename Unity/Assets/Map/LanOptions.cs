@@ -12,6 +12,9 @@ namespace Grimbel.Map
         public string Mode => "Koop · Gemeinsames Dorf";
         public string Map => MapName;
         public string Goal => "Verteidigt den Kessel über zwei Wellen.";
+        public string Weather => "Trocken";
+        public string Protection => BuildSeconds % 60 != 0 ? BuildSeconds + " Sekunden" :
+            BuildSeconds == 60 ? "1 Minute" : BuildSeconds / 60 + " Minuten";
         public string Team => "Team Blau";
         public int Seats => 2;
         public string Opposition => "KI · Fußgänger und Kletterer";
@@ -49,6 +52,12 @@ namespace Grimbel.Map
             return true;
         }
 
-        public MissionRules Rules() => new() { BuildSeconds = BuildSeconds };
+        // The fixed scenario encodes cauldron defence in a dry shared village.
+        // The isolated frost trial replaces the build phase and disables orders.
+        public MissionRules Rules()
+        {
+            if (!Valid) throw new System.InvalidOperationException("Ungültige Aufbauzeit.");
+            return new MissionRules { BuildSeconds = BuildSeconds, ThawStep = 0 };
+        }
     }
 }

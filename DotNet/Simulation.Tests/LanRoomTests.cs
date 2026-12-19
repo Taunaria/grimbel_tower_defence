@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using System.Threading;
 using Grimbel.Map;
+using Grimbel.Simulation;
 using Xunit;
 
 namespace Grimbel.Tests;
@@ -199,6 +200,55 @@ public sealed class LanRoomTests
     }
 
     [Theory]
+    [InlineData(45)]
+    [InlineData(60)]
+    [InlineData(180)]
+    [InlineData(300)]
+    [InlineData(600)]
+    public void ConfirmedProtectionExpiresOnTheSameStepForBothPlayers(int seconds)
+    {
+        using var host = new LanRoom("a");
+        using var guest = new LanRoom("a");
+        Connect(host, guest);
+        Assert.True(host.Confirm(new LanOptions(seconds), host.Revision, now));
+        Until(() => guest.Revision == host.Revision, host, guest);
+        guest.Toggle(guest.Revision);
+        Until(() => host.CanStart, host, guest);
+        host.Start();
+        Until(() => guest.Online, host, guest);
+        foreach (var peer in new[] { host, guest })
+        {
+            var game = GameSimulation.CreateMission(758, new Materials(6, 2), peer.Options.Rules());
+            Assert.Equal(0, game.Mission.Rules.ThawStep);
+            Assert.Equal(MissionPhase.Planning, game.Mission.Phase);
+            game.Paused = false;
+            game.Advance(TimeSpan.FromSeconds(seconds) - SimulationTime.StepDuration);
+            Assert.Equal(MissionPhase.Building, game.Mission.Phase);
+            Assert.Equal(0, game.Mission.Wave);
+            game.Advance(SimulationTime.StepDuration);
+            Assert.Equal(MissionPhase.Attack, game.Mission.Phase);
+            Assert.Equal(1, game.Mission.Wave);
+            Assert.Equal(Crossing.Dry, game.Construction.CrossingState);
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(44)]
+    [InlineData(46)]
+    [InlineData(599)]
+    [InlineData(601)]
+    public void InvalidProtectionCannotReachSimulation(int seconds)
+    {
+        var invalid = new LanOptions(seconds);
+        Assert.False(LanOptions.TryRead(invalid.Encode(), out var fallback));
+        Assert.Equal(LanOptions.Default, fallback);
+        Assert.Throws<InvalidOperationException>(() => invalid.Rules());
+    }
+
+    [Theory]
+    [InlineData("last-gap:cauldron:shared-2:45:frost")]
+    [InlineData("last-gap:cauldron:shared-2:045")]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("unknown:cauldron:shared-2:45")]
