@@ -180,6 +180,51 @@ Der Test spielt beide Varianten mit 30 und 60 simulierten Bildern pro
 Sekunde ab, vergleicht jeden Schritt mit dem Spielkern und speichert
 Kamerabilder unter `Unity/artifacts/760/`.
 
+### Gemeinsame Testpakete für macOS und Windows x64
+
+Auf dem Mac werden Python ab 3.12, Git LFS mit lokal ausgecheckten
+Spieldateien, das .NET SDK und Unity einschließlich Windows Build Support
+(Mono) wie unten beschrieben benötigt. Bei einem anderen Editorpfad
+`UNITY` exportieren. Im Repository-Stamm eine positive Buildnummer angeben,
+für einen neuen Teststand eine neue Nummer wählen.
+
+```sh
+python3 Tools/playtest_packages.py 42
+```
+
+Der Befehl nimmt den aktuellen **Commit** (`HEAD`). Lokale Änderungen am
+Spiel bleiben außen vor. Die großen Dateien müssen zu seinen LFS-Prüfsummen
+passen. Nur in der Kopie wird die Standalone-Buildnummer gesetzt. Der Ablauf
+führt Restore mit Paketbindung, .NET-Build und alle Simulationstests aus,
+prüft die Testergebnisse und startet den unten beschriebenen Unity-Ablauf.
+Die Spielversion kommt aus den Unity-Projekteinstellungen. Version, Nummer
+und Commit-Kürzel bilden die gemeinsame Kennung.
+
+Nur bei Exitcode 0 den zuletzt als **Geprüfte Testpakete** ausgegebenen
+Ordner `artifacts/playtest-…/packages/` verwenden. Darin liegen
+
+- je eine ZIP-Datei für Windows x64 und macOS, jeweils mit `manifest.json`
+  (Kennung, Version, Buildnummer, vollständiger Commit und Plattform),
+- `SHA256SUMS` für `shasum -a 256 -c SHA256SUMS` im Paketordner und
+- `report.json` mit gemeinsamem Prüfergebnis, Test- und Dateizahlen.
+
+Beide ZIPs werden getrennt in leere Ordner entpackt und Datei für Datei
+mit der Buildausgabe verglichen. Unity-Diagnoseordner mit der Endung
+`_DoNotShip` bleiben draußen. Geprüft werden außerdem die Pflichtdateien,
+die Spielversion in den Unity-Daten und bei der Mac-App die Bundle-Version,
+das Ausführungsrecht und die Signatur. Das prüft keinen Spielstart und
+keine Freigabe durch Gatekeeper. Die Windows-EXE zeigt in ihren
+Dateieigenschaften gegebenenfalls die Editorversion.
+
+Jeder Aufruf erzeugt ein neues Arbeitsverzeichnis. Bei einem Fehler gibt
+es für diesen Lauf keinen fertigen Paketordner. Die .NET-Ergebnisse unter
+`source/tests/` und die Unity-Protokolle unter
+`source/artifacts/Windows-x64-…/` bleiben zur Fehlersuche erhalten.
+Eine Wiederholung mit gleicher Nummer und gleichem Commit hat dieselbe
+Kennung. Die ZIP-Prüfsummen können sich durch Unity-Builddaten und
+Zeitstempel unterscheiden. Für eine Prüfung der Fehlerfälle ohne Unity
+`python3 -B Tools/test_playtest_packages.py -v` ausführen.
+
 ### Windows-x64-Spieltest auf dem Mac
 
 Für Unity 6000.3.21f1 im [Unity Hub](https://docs.unity.com/en-us/hub)
