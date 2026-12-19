@@ -225,6 +225,29 @@ Kennung. Die ZIP-Prüfsummen können sich durch Unity-Builddaten und
 Zeitstempel unterscheiden. Für eine Prüfung der Fehlerfälle ohne Unity
 `python3 -B Tools/test_playtest_packages.py -v` ausführen.
 
+### Geprüfte Testpakete im Mac-Ordner „Downloads“ ablegen
+
+Nach dem Build den ausgegebenen Paketordner einsetzen. Der erste Aufruf
+prüft beide ZIPs, ihre Manifeste, den Bericht und die Prüfsummen lokal.
+Der zweite wiederholt die Prüfung und legt eine Kopie an.
+
+```sh
+pakete=artifacts/playtest-1b7iqiab/packages
+python3 -B Tools/playtest_transfer.py "$pakete"
+python3 -B Tools/playtest_transfer.py "$pakete" --downloads
+```
+
+Im Finder **Downloads → Grimbel** öffnen und den ausgegebenen Ordner
+wählen. Sein Name enthält die Buildkennung und die ersten zwölf Zeichen
+der Prüfsumme von `report.json`. So bleiben verschiedene Läufe mit
+derselben Buildnummer getrennt. Das passende ZIP endet auf `-macOS.zip`
+oder `-Windows-x64.zip`. Daneben liegen `report.json` und `SHA256SUMS`.
+
+Erst nach erfolgreichem SHA-256-Vergleich aller vier Dateien wird der
+Ordner sichtbar. Eine erneute Ablage prüft eine vorhandene Kopie und
+bricht bei Abweichungen ab. Die Originale bleiben unverändert.
+Es werden keine Pakete hochgeladen.
+
 ### Windows-x64-Spieltest auf dem Mac
 
 Für Unity 6000.3.21f1 im [Unity Hub](https://docs.unity.com/en-us/hub)

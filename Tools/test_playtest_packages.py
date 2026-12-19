@@ -8,6 +8,7 @@ from unittest.mock import patch
 import zipfile
 
 import playtest_packages as packages
+import playtest_transfer as transfer
 
 
 class PackageTests(unittest.TestCase):
@@ -58,7 +59,7 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unvollst"):
             packages.passed_tests(self.root)
 
-    def test_repeat_and_failed_second_package(self):
+    def skip_fixture_signature(self):
         # Only the synthetic app lacks a signature. Still use the real unzip.
         real_run = packages.subprocess.run
 
@@ -66,7 +67,10 @@ class PackageTests(unittest.TestCase):
             if command[0] != "codesign":
                 return real_run(command, **kwargs)
 
-        with patch.object(packages.subprocess, "run", run):
+        return patch.object(packages.subprocess, "run", run)
+
+    def test_repeat_and_failed_second_package(self):
+        with self.skip_fixture_signature():
             first = self.publish("first")
             self.write(first / "stale.zip")
             second = self.publish("second")
@@ -90,6 +94,55 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "UnityPlayer.dll"):
             self.publish("incomplete")
         self.assertFalse((self.root / "incomplete/packages").exists())
+
+    def test_downloads(self):
+        with self.skip_fixture_signature():
+            folder = self.publish("original")
+        self.write(folder / "unrelated.txt")
+        copy = transfer.save(folder, self.root)
+        self.assertEqual(copy.parent, self.root / "Grimbel")
+        self.assertTrue(copy.name.startswith(self.identity["buildId"]))
+        self.assertEqual(len(list(copy.iterdir())), 4)
+        self.assertFalse((copy / "unrelated.txt").exists())
+        self.assertEqual(transfer.inventory(copy), transfer.inventory(folder))
+        self.assertEqual(transfer.save(folder, self.root), copy)
+        self.write(copy / "report.json", b"changed")
+        with self.assertRaisesRegex(ValueError, "Abweichende Kopie"):
+            transfer.save(folder, self.root)
+        self.assertEqual((copy / "report.json").read_bytes(), b"changed")
+        self.assertEqual(len(list(copy.parent.iterdir())), 1)
+
+    def test_failed_copy_is_not_published(self):
+        with self.skip_fixture_signature():
+            folder = self.publish("original")
+        with patch.object(transfer.shutil, "copyfile", side_effect=OSError("Abbruch")):
+            with self.assertRaisesRegex(OSError, "Abbruch"):
+                transfer.save(folder, self.root)
+        self.assertEqual(list((self.root / "Grimbel").iterdir()), [])
+        self.assertEqual(len(transfer.inventory(folder)[1]), 4)
+
+    def test_transfer_rejects_mixed_inputs(self):
+        with self.skip_fixture_signature():
+            folder = self.publish("original")
+        report = json.loads((folder / "report.json").read_text())
+        first, second = report["packages"]
+        report["commit"] = "a" * 12 + "b" * 28
+        (folder / "report.json").write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "Manifest"):
+            transfer.inventory(folder)
+        report["commit"] = self.identity["commit"]
+        report["packages"] = [first, first]
+        (folder / "report.json").write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "Je ein Paket"):
+            transfer.inventory(folder)
+        report["packages"] = [first, second]
+        (folder / "report.json").write_text(json.dumps(report))
+        self.write(folder / "SHA256SUMS")
+        with self.assertRaisesRegex(ValueError, "SHA256SUMS"):
+            transfer.inventory(folder)
+        self.write(folder / first["archive"])
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            transfer.inventory(folder)
 
     def test_wrong_game_version(self):
         self.write(self.windows / "Grimbel_Data/globalgamemanagers", b"0.2.0")
