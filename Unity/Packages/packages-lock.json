@@ -1,11 +1,10 @@
 {
   "dependencies": {
     "com.taunaria.voxelnexus.unity": {
-      "version": "0.2.0-rc.1",
+      "version": "file:com.taunaria.voxelnexus.unity-0.2.0-v5.813.gdec16da.2dad438c.tgz",
       "depth": 0,
-      "source": "registry",
-      "dependencies": {},
-      "url": "https://ctf.thegamby.de/unity/taunaria-unity"
+      "source": "local-tarball",
+      "dependencies": {}
     },
     "com.unity.burst": {
       "version": "1.8.30",

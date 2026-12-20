@@ -1,4 +1,4 @@
-#if GTD_V5
+#if GTD_V5 || GTD_G7
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -12,7 +12,7 @@ using static Grimbel.Simulation.LastGap;
 
 namespace Grimbel.Map
 {
-    internal enum Brush { Graben, Erdwall, Rampe, Planieren, Glätten, Tausch, Bauplatz }
+    internal enum Brush { Graben, Erdwall, Rampe, Planieren, Glätten, Tausch, Bauplatz, Abtragen, Aufschütten }
 
     // Full cells, not densities. Keep the original materials even when the height is unchanged.
     internal sealed class GroundVolume : ITerrainProfile<byte>

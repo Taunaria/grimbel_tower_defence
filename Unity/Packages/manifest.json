@@ -7,7 +7,7 @@
     }
   ],
   "dependencies": {
-    "com.taunaria.voxelnexus.unity": "0.2.0-rc.1",
+    "com.taunaria.voxelnexus.unity": "file:com.taunaria.voxelnexus.unity-0.2.0-v5.813.gdec16da.2dad438c.tgz",
     "com.unity.modules.animation": "1.0.0",
     "com.unity.modules.audio": "1.0.0",
     "com.unity.modules.imageconversion": "1.0.0",

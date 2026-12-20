@@ -113,7 +113,7 @@ namespace Grimbel.Map
                     Face(a,c,d,water);
                     continue;
                 }
-#if GTD_V5
+#if GTD_V5 || GTD_G7
                 if (dynamicGround && GroundSession.Editable(i)) continue;
 #endif
                 if (Road(i) || Wall(i) || Site(i) != Plot.None) continue;

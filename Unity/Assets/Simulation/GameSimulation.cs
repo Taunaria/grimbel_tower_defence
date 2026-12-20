@@ -56,10 +56,11 @@ namespace Grimbel.Simulation
         public LastGapMission Mission { get; private set; }
 
         public static GameSimulation CreateMission(uint seed, Materials stock, MissionRules rules = null, bool separate = false,
-            CoopSeat allies = default)
+            CoopSeat allies = default, ITerrainOrders earth = null)
         {
             var game = new GameSimulation(LastGap.Id, LastGapMission.Version, seed)
                 { Construction = new Construction(stock, separate: separate), Allies = ResolveAllies(separate, allies) };
+            game.Construction.Earth = earth;
             game.Mission = new LastGapMission(game.Construction, rules ?? new MissionRules());
             game.Mission.UpdateWeather(0);
             return game;
@@ -192,7 +193,7 @@ namespace Grimbel.Simulation
             Mission = Mission?.Capture()
         };
 
-        public static GameSimulation Restore(SimulationSnapshot snapshot, string expectedRuleVersion)
+        public static GameSimulation Restore(SimulationSnapshot snapshot, string expectedRuleVersion, ITerrainOrders earth = null)
         {
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
             if (snapshot.Version != SimulationSnapshot.CurrentVersion ||
@@ -210,7 +211,7 @@ namespace Grimbel.Simulation
                 remainingTicks = snapshot.RemainingTicks,
                 Paused = snapshot.Paused,
                 Allies = ResolveAllies(snapshot.Construction?.Separate == true, snapshot.Allies),
-                Construction = snapshot.Construction == null ? null : Construction.Restore(snapshot.Construction),
+                Construction = snapshot.Construction == null ? null : Construction.Restore(snapshot.Construction, earth: earth),
                 randomState = snapshot.RandomState
             };
             if (game.Construction?.Separate == true && snapshot.Mission == null)

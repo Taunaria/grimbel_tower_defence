@@ -36,6 +36,63 @@ namespace Grimbel.Map
         private CoopSession session;
         internal LanRoom Network { get; private set; }
         private bool previousBackground;
+#if GTD_G7
+        MissionEarth terrain;
+        internal MissionEarth Earth => terrain?.Game==Game ? terrain : null;
+        internal Brush BrushTool { get; private set; }
+        internal void ChooseEarth(Brush brush)
+        {
+            Choose(WorkKind.Trench);
+            BrushTool=brush;
+        }
+
+        internal bool PlaceEarth(Brush brush,params int[] cells)
+        {
+            if(Earth==null || Game.Mission.Finished) return false;
+            MissionEarth.Quote quote;
+            try { quote=Earth.Preview(brush,cells); }
+            catch(System.IO.InvalidDataException e) { notice=e.Message; return false; }
+            int id=++nextId;
+            Earth.Reserve(id,quote);
+            if(Game.Paused) selected=id;
+            else pendingSelection=id;
+            foreach(var part in quote.Parts)
+                Send(new WorkCommand { OrderId=id, Action=WorkAction.Add, Kind=WorkKind.Terrain,
+                    Cell=part.Cell, WorkSteps=part.Work, Priority=1 });
+            Preview();
+            hud.Builder.Offer(BuilderEvent.Build);
+            return true;
+        }
+
+        (string,string,bool) EarthOffer()
+        {
+            string label=$"{BrushTool} · {proposal.Length} Feld(er)";
+            if(proposal.Length==0) return (BrushTool.ToString(),Earth.Error ?? (notice!="" ? notice : "Nur fertiger Aushub ist verfügbar"),false);
+            if(estimate==null || estimateStep!=Game.Step || estimateOrders!=nextId)
+            {
+                estimateStep=Game.Step;
+                estimateOrders=nextId;
+                forecastRoute=null;
+                try
+                {
+                    var quote=Earth.Preview(BrushTool,proposal);
+                    forecastRoute=Game.Mission.Forecast(quote.Parts.Select(p=>(p.Cell,p.Height,p.Trench)));
+                    estimate=$"−{quote.Cost} / +{quote.Yield} Erde · {quote.Parts.Sum(p=>p.Work)*.1:0.#} s Arbeit";
+                }
+                catch(System.IO.InvalidDataException e) { estimate=e.Message; }
+            }
+            return (label,estimate,forecastRoute!=null);
+        }
+#endif
+        ITerrainOrders Prediction()
+        {
+#if GTD_G7
+            return Earth?.Prediction();
+#else
+            return null;
+#endif
+        }
+
         private GameSimulation solo;
         private (int sequence, int id, int priority, long ticks, int walking) soloState;
         private GameSimulation parkedHome;
@@ -66,6 +123,15 @@ namespace Grimbel.Map
                 if (Game == null) DisplayGame(Coop.OpenHome());
                 return;
             }
+#if GTD_G7
+            if (session==null)
+            {
+                terrain?.Hide();
+                terrain=new MissionEarth();
+                DisplayGame(terrain.Game);
+                return;
+            }
+#endif
             Game = Coop is { ThawStep: > 0 } ? GameSimulation.CreateWeatherTrial(Coop.ThawStep) :
                 Game == null ? GameSimulation.CreateMission(758, new Materials(6,2), Coop?.Room?.Options.Rules(),
                     Coop?.Room?.Lineup.Separate == true, Coop?.Room?.Lineup.Allies ?? default) : Game.RestartMission();
@@ -108,6 +174,9 @@ namespace Grimbel.Map
             notice = "";
             Board = Game.IsHome ? CoopOrders.Project(Coop.Current.Snapshot) : Game.Construction.Capture();
             land.Display(LastGap.Load(Board.Map));
+#if GTD_G7
+            Earth?.Show(land);
+#endif
             models.Reset();
             Refresh(-1);
             models.Render(0);
@@ -123,6 +192,9 @@ namespace Grimbel.Map
 
         private bool Available(WorkKind kind, int cell)
         {
+#if GTD_G7
+            if (kind==WorkKind.Trench && Earth!=null) return Earth.Available(cell,BrushTool);
+#endif
             if ((uint)cell >= Count || Board.Sections.Any(s => s.Order.Cell == cell &&
                 s.State != WorkState.Cancelled)) return false;
             if (Game.IsHome)
@@ -144,6 +216,9 @@ namespace Grimbel.Map
                 Request(new CoopRequest { Action = WorkAction.Add, Kind = kind, Cells = cells });
                 return true; // Submitted for host arbitration. Only a snapshot confirms placement.
             }
+#if GTD_G7
+            if (kind==WorkKind.Trench && Earth!=null) return PlaceEarth(Brush.Graben,cells);
+#endif
             if (Game.Mission.Finished || cells.Length == 0 || cells.Distinct().Count() != cells.Length ||
                 cells.Any(c => !Available(kind,c)))
             {
@@ -244,7 +319,7 @@ namespace Grimbel.Map
             notice = "";
             estimate=null;
             if (!Game.Paused) return;
-            var forecast = GameSimulation.Restore(Game.Capture(), Game.RuleVersion);
+            var forecast = GameSimulation.Restore(Game.Capture(), Game.RuleVersion, Prediction());
             forecast.Paused = false;
             forecast.Advance(SimulationTime.StepDuration);
             Board = forecast.Construction.Capture();
@@ -307,6 +382,9 @@ namespace Grimbel.Map
                 var change = Game.Advance(step)[0];
                 if (pendingSelection!=0) { selected=pendingSelection; pendingSelection=0; }
                 Board = Game.Construction.Capture();
+#if GTD_G7
+                Earth?.Prepare(Board);
+#endif
                 if (change.CompletedSections.Count>0) hud.CheckCompletion(Board,change.CompletedSections);
                 if (change.CompletedSections.Any(i => Board.Sections[i].Order.Kind == WorkKind.Trench))
                     land.Display(LastGap.Load(Board.Map));
@@ -345,6 +423,10 @@ namespace Grimbel.Map
         {
             hud.Keys.Clear();
             tool=kind;
+#if GTD_G7
+            BrushTool=Brush.Graben;
+#endif
+            forecastRoute=null;
             stroke.Clear();
             dragging=false;
             proposal=Game.IsHome || kind==WorkKind.Trench ? Array.Empty<int>() :
@@ -356,7 +438,11 @@ namespace Grimbel.Map
         void Confirm()
         {
             if (proposal.Length==0 || proposal.Any(i=>!Available(tool,i))) return;
-            Place(tool,proposal);
+#if GTD_G7
+            if (tool==WorkKind.Trench && Earth!=null) PlaceEarth(BrushTool,proposal);
+            else
+#endif
+                Place(tool,proposal);
             proposal=Array.Empty<int>();
             estimate=null;
         }
@@ -408,6 +494,9 @@ namespace Grimbel.Map
         (string detail,string timing,bool valid) Offer()
         {
             MaterialBlocked=false;
+#if GTD_G7
+            if(tool==WorkKind.Trench && Earth!=null) return EarthOffer();
+#endif
             var order=WorkCommand.Build(1,tool,0);
             string cost=tool==WorkKind.Trench ? $"Graben · {Math.Max(1,proposal.Length)} Feld(er) · ohne Material" :
                 $"{TitleForOrder()} · {order.Cost.Stone} Stein + {order.Cost.Wood} Holz";
@@ -443,7 +532,7 @@ namespace Grimbel.Map
             if (estimate==null || Game.Step-estimateStep>=10 || estimateStep>Game.Step || estimateOrders!=Board.Sections.Length)
             {
                 var state=Game.Capture();
-                var copy=GameSimulation.Restore(state,Game.RuleVersion);
+                var copy=GameSimulation.Restore(state,Game.RuleVersion,Prediction());
                 int id=1+Board.Sections.Select(s=>s.Order.OrderId).DefaultIfEmpty().Max();
                 int index=state.Pending.Select(c=>c.Order).DefaultIfEmpty(-1).Max()+1;
                 foreach (int i in proposal)
@@ -538,6 +627,9 @@ namespace Grimbel.Map
             {
                 if (session == null)
                 {
+#if GTD_G7
+                    Earth?.Hide();
+#endif
                     solo = Game;
                     soloState = (sequence, nextId, priority, elapsedTicks, walkingSteps);
                     session = new CoopSession(Network);
@@ -628,7 +720,11 @@ namespace Grimbel.Map
                 land.Aim(hover);
                 if (Input.GetKeyDown(KeyCode.Escape) || (!over && Input.GetMouseButtonDown(1)))
                 {
-                    Choose(tool);
+#if GTD_G7
+                    if(tool==WorkKind.Trench && Earth!=null) ChooseEarth(BrushTool);
+                    else
+#endif
+                        Choose(tool);
                     proposal=Array.Empty<int>();
                 }
                 else if (pressed && hover>=0)
@@ -669,7 +765,11 @@ namespace Grimbel.Map
 
         internal void FrameLook(float degrees,float scale)
         {
+#if GTD_G7
+            hud.FrameCamera(degrees,scale,Earth!=null);
+#else
             hud.FrameCamera(degrees,scale);
+#endif
             look?.Sync();
         }
 
@@ -704,6 +804,9 @@ namespace Grimbel.Map
                 Network.Dispose();
                 Application.runInBackground = previousBackground;
             }
+#if GTD_G7
+            terrain?.Hide();
+#endif
             look?.Dispose();
             session?.Dispose();
             models.Dispose();

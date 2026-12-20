@@ -115,13 +115,27 @@ pausierte Partie mit den ursprünglichen Regeln, Vorräten und leerem Protokoll.
 
 ## Unity öffnen und prüfen
 
+Vor dem ersten Öffnen die privaten Lieferungen #813 und #815 im regulären
+Projekt bereitstellen. Auf dem Build-Mac genügen die folgenden Befehle.
+
+```sh
+python3 Tools/prepare_ground.py
+python3 Tools/prepare_ground.py --check
+```
+
+Auf einem anderen Rechner beim ersten Befehl mit `--kit` den Ordner
+`terrain-813-2dad438c` und mit `--delivery` den Ordner mit `GTD` und
+`TerrainReader.app` angeben. Das Skript prüft SHA-256 und installiert das
+lokale Unity-Archiv 0.2.0-v5.813.gdec16da.2dad438c, VoxelLab.Content und
+die Karte L5 flat. Diese Eingaben liegen außerhalb von Git. Bei abweichenden
+Prüfsummen bricht das Skript ab. Der zweite Befehl prüft die installierten
+Dateien ohne Zugriff auf die Lieferordner.
+
 In Unity Hub den Ordner `Unity/` mit Editor 6000.3.21f1 öffnen. Beim ersten
 Start die Paketauflösung und den Import abwarten. Die Szene
 `Assets/Scenes/SampleScene.unity` enthält Kamera, Licht und ein globales
 Volume der URP-Vorlage. Die Universal Render Pipeline ist auf 17.3.0 festgelegt.
-Für die Karte bezieht Unity `com.taunaria.voxelnexus.unity` 0.2.0-rc.1
-aus der privaten Taunaria-Registry. Der Erstimport benötigt bestehenden
-Lesezugriff oder einen vollständigen Paketcache.
+Unity liest VoxelNexus über den relativen Archivpfad im Paketmanifest.
 
 Für die automatisierte Prüfung das Projekt im Editor schließen. Den Pfad
 zur Unity-Anwendung bei abweichender Installation anpassen.
@@ -155,9 +169,21 @@ zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
   belegt einen Platz, dieselbe Kombination am selben Gebäude löst ihn.
   Alt+Ziffer ruft das Ziel auf. Die Zuordnung gilt lokal pro Rolle und
   Spielvariante für den jeweiligen Bauplatz. Sie bleibt beim Ausbau erhalten.
-- In der [lokalen V5-Kopie](Tests/Ground/README.md) öffnet „Gelände spielen“ im Zahnradmenü
-  die Variante mit Erdarbeiten, Reparatur und eigenem Speicherstand.
-  Der Wechsel erfordert eine Bestätigung und beginnt eine neue Partie.
+- Im Einzelspiel öffnet **Weitere Erdarbeiten** die Werkzeuge Abtragen,
+  Aufschütten, Erdwall, Rampe, Planieren und Glätten. Wie beim Graben
+  Felder anklicken oder mit Richtungswechseln ziehen, dann bestätigen.
+  Das Ufer ist erreichbar, der See und feste Bauplätze bleiben geschützt.
+  Ein Grabenfeld liefert 27 Erdzellen. Abtragen und Aufschütten ändern
+  die Höhe um 25 cm (9 Zellen), ein Erdwall kostet 18. Die Rampe führt
+  von West nach Ost über die Ebene. Planieren setzt die Ebene auf 1,50 m.
+  Glätten bezieht Nachbarhöhen ein. Die Vorschau zeigt Zu- und Abgänge
+  sowie die reine Arbeitszeit für einen Goblin. Nur fertiger Aushub ist
+  verfügbar. Abbruch erhält fertige Abschnitte und löst den Rest der
+  Reservierung. LAN und Heimatdorf behalten ihre bisherigen Regeln.
+- Der automatische Playerlauf mit `-checkLastGap` prüft auch den Übergang
+  über die Kachelgrenze bei (14,7), das Ufer und Abbrüche (`G7 PASS`).
+  Die [frühere Vergleichsprobe](Tests/Ground/README.md) beschreibt den
+  getrennten Test für Reparatur und Speichern.
 
 Mit den Pfeilen durch die Aufträge blättern. Vorrang, Pause, Weiter und
 Abbruch gelten jeweils für den gewählten Auftrag einschließlich aller

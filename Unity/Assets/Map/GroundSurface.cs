@@ -1,4 +1,4 @@
-#if GTD_V5
+#if GTD_V5 || GTD_G7
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,6 +28,12 @@ namespace Grimbel.Map
         internal sealed class Samples : IResolvedField
         {
             readonly byte[,] heights,materials;
+            public Samples(byte[,] heights,byte[,] materials)
+            {
+                this.heights=heights;
+                this.materials=materials;
+            }
+
             public Samples(GroundSession session)
             {
                 heights=(byte[,])session.Heights.Clone();
@@ -113,21 +119,47 @@ namespace Grimbel.Map
                 else Discarded++;
             }
             if(session.Dirty.Count==0) return true;
-            var dirty=new HashSet<(int,int)>();
-            foreach(int cell in session.Dirty)
-            {
-                int x=cell%Width*3,z=cell/Width*3;
-                for(int i=Math.Max(0,x-Halo)/Tile;i<=Math.Min(W-1,x+2+Halo)/Tile;i++)
-                for(int j=Math.Max(0,z-Halo)/Tile;j<=Math.Min(D-1,z+2+Halo)/Tile;j++)
-                    dirty.Add((i,j));
-            }
-            keys=Tiles.Keys.Where(dirty.Contains).ToArray();
+            keys=Affected(session.Dirty);
             owner=session;
             requested=session.Revision;
             var copy=new Samples(session);
             var batch=keys;
             work=Task.Run(()=>batch.Select(copy.Build).ToArray());
             return false;
+        }
+
+        (int,int)[] Affected(IEnumerable<int> cells)
+        {
+            var dirty=new HashSet<(int,int)>();
+            foreach(int cell in cells)
+            {
+                int x=cell%Width*3,z=cell/Width*3;
+                for(int i=Math.Max(0,x-Halo)/Tile;i<=Math.Min(W-1,x+2+Halo)/Tile;i++)
+                for(int j=Math.Max(0,z-Halo)/Tile;j<=Math.Min(D-1,z+2+Halo)/Tile;j++)
+                    dirty.Add((i,j));
+            }
+            return Tiles.Keys.Where(dirty.Contains).ToArray();
+        }
+
+        // The worker gets immutable arrays and tile keys. All Unity objects stay
+        // on the main thread. A job can be dropped on cancellation or replanning.
+        internal Task<SurfacePart[]> Prepare(Samples samples,int cell)
+        {
+            var batch=Affected(new[]{cell});
+            return Task.Run(()=>batch.Select(samples.Build).ToArray());
+        }
+
+        // The regular mission has a single writer. Finish mesh and collider staging
+        // inside its tick, then allow V5 to accept or reject the exact read set.
+        internal bool Apply(Samples samples,LastGap next,int cell=-1,Func<bool> commit=null,
+            Task<SurfacePart[]> prepared=null)
+        {
+            keys=cell<0 ? Tiles.Keys.ToArray() : Affected(new[]{cell});
+            var data=prepared?.GetAwaiter().GetResult() ?? keys.Select(samples.Build).ToArray();
+            if(!Publish(data,next,commit)) return false;
+            Published=next.Revision;
+            LastTiles=keys.Length;
+            return true;
         }
 
         void Set(int i,Mesh mesh)
@@ -137,7 +169,7 @@ namespace Grimbel.Map
             tile.GetComponent<MeshCollider>().sharedMesh=mesh;
         }
 
-        void Publish(SurfacePart[] data,LastGap next)
+        bool Publish(SurfacePart[] data,LastGap next,Func<bool> commit=null)
         {
             var prior=land.Map;
             var old=keys.Select(k=>Tiles[k].sharedMesh).ToArray();
@@ -149,7 +181,8 @@ namespace Grimbel.Map
                 for(int i=0;i<data.Length;i++) Set(i,staged[i]);
                 Physics.SyncTransforms();
                 land.Present(next);
-                done=true;
+                done=commit==null || commit();
+                return done;
             }
             finally
             {

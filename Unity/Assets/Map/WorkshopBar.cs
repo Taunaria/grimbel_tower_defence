@@ -257,14 +257,39 @@ namespace Grimbel.Map
             else
             {
                 string Lock(WorkKind kind) => !home && board.Sections.Any(s=>s.Order.Kind==kind && s.State!=WorkState.Cancelled) ? "Belegt" : null;
-                Tile(0,Art.Graben,"Graben",tool==WorkKind.Trench,()=>choose(WorkKind.Trench));
+                string action=Title(tool)+" bauen";
+                Func<WorkCommand,string> jobName=c=>Title(c.Kind);
+                bool digging=tool==WorkKind.Trench;
+#if GTD_G7
+                if(view.Earth is { } earth)
+                {
+                    jobName=c=>c.Kind==WorkKind.Terrain ? earth.Name(c.OrderId) : Title(c.Kind);
+                    if(digging) action=view.BrushTool+" bestätigen";
+                    digging&=view.BrushTool==Brush.Graben;
+                    float y=dock-44;
+                    shields.Add(new Rect(left+339,y,653,43));
+                    Panel(left+339,y,653,43);
+                    Button(left+344,y+3,238,37,"Weitere Erdarbeiten",()=>more=true);
+                    Label(left+588,y+10,398,$"Erde   {earth.Free} frei  ·  {earth.Reserved} reserviert",16,Paper,true,true);
+                    extraTools=()=>{
+                        var tools=new[] { Brush.Abtragen,Brush.Aufschütten,Brush.Erdwall,Brush.Rampe,Brush.Planieren,Brush.Glätten };
+                        for(int i=0;i<tools.Length;i++)
+                        {
+                            var brush=tools[i];
+                            Button(width/2-239+244*(i%2),height/2-74+45*(i/2),234,42,brush.ToString(),
+                                ()=>{ Dismiss(); view.ChooseEarth(brush); },tool==WorkKind.Trench && view.BrushTool==brush);
+                        }
+                    };
+                }
+#endif
+                Tile(0,Art.Graben,"Graben",digging,()=>choose(WorkKind.Trench));
                 Tile(1,Art.Mauer,"Mauer",tool==WorkKind.Wall,()=>choose(WorkKind.Wall),Lock(WorkKind.Wall));
                 Tile(2,Art.Balliste,"Balliste",tool==WorkKind.TowerUpgrade,()=>choose(WorkKind.TowerUpgrade),Lock(WorkKind.TowerUpgrade));
                 float x=left+638;
                 Paint(Art.Pergament,x,dock+6,353,113);
                 Label(x+10,dock+13,333,detail,16,Ink,true,true);
                 Label(x+10,dock+39,333,timing,15,Ink,true,true);
-                if (valid) Button(x+14,dock+68,325,38,Title(tool)+" bauen",confirm,true);
+                if (valid) Button(x+14,dock+68,325,38,action,confirm,true);
                 else if (view.MaterialBlocked)
                 {
                     // Explain a blocked attempt locally. Never submit the disabled order.
@@ -274,7 +299,7 @@ namespace Grimbel.Map
                 }
                 else Label(x+10,dock+72,333,tool==WorkKind.Trench ? "Freie Felder ziehen" :
                     game.Construction.IsWall(Gap) ? "Lücke geschlossen" : "Lücke offen",15,Ink,false,true);
-                Jobs(jobs,selected,select,view.Change,c=>Title(c.Kind),coop);
+                Jobs(jobs,selected,select,view.Change,jobName,coop);
             }
             if (guest) Label(left+1010,dock+43,191,"Zeit beim Gastgeber",17,Soft,true,true);
             else Primary(end ? "Neustart" : game.Paused ? game.Step==0 ? "Start" : "Weiter" : "Pause",

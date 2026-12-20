@@ -203,6 +203,9 @@ namespace Grimbel.Map
                 yield break;
             }
 
+#if GTD_G7
+            yield return CheckEarth();
+#endif
             Require(!view.Hud.Diagnostic,"diagnostic default");
             Debug.Log($"Workshop resolution {Screen.width}x{Screen.height}");
             yield return CheckBuilder(initial);

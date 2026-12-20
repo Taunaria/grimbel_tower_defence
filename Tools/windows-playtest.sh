@@ -25,6 +25,13 @@ if ! has_windows_mono "$contents/../.." && ! has_windows_mono "$contents"; then
     exit 2
 fi
 
+# The source archive deliberately excludes private V5/L5 binaries.
+if [[ -f Unity/Assets/VoxelLab.Content.dll ]]; then
+    python3 Tools/prepare_ground.py --check
+else
+    python3 Tools/prepare_ground.py
+fi
+
 # Keep both target switches and all importer changes in a fresh project.
 mkdir -p artifacts
 project=$(mktemp -d "$PWD/artifacts/Windows-x64-XXXXXX")

@@ -56,11 +56,13 @@ out.mkdir(exist_ok=True)
 project = Path(tempfile.mkdtemp(prefix='Trench-', dir=out))
 (project / '.gitignore').write_text('*\n')
 for folder in ('Assets', 'Packages', 'ProjectSettings'):
-    shutil.copytree(root / 'Unity' / folder, project / folder)
+    # Legacy fixtures supply their own package, content reader and definitions.
+    shutil.copytree(root / 'Unity' / folder, project / folder, ignore=shutil.ignore_patterns(
+        'VoxelLab.Content.dll*', 'L5', 'L5.meta', 'csc.rsp*', 'com.taunaria.voxelnexus.unity-*.tgz'))
 manifest = project / 'Packages/manifest.json'
 data = json.loads(manifest.read_text())
-if data['dependencies'][package] != '0.2.0-rc.1':
-    raise ValueError('Expected rc.1 baseline')
+if data['dependencies'][package] != 'file:com.taunaria.voxelnexus.unity-0.2.0-v5.813.gdec16da.2dad438c.tgz':
+    raise ValueError('Expected regular V5 baseline')
 data['dependencies'][package] = 'file:' + archive.as_posix()
 manifest.write_text(json.dumps(data, indent=2) + '\n')
 target = project / ('Assets/Trench' if args.benchmark else 'Assets/Editor/Trench')

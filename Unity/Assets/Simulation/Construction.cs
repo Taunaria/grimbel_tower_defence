@@ -80,6 +80,13 @@ namespace Grimbel.Simulation
             balance = new long[3 * stocks.Length];
         }
 
+        public LastGap PreviewSurface(int cell, int height, bool trench)
+        {
+            var next = LastGap.Load(map.Save());
+            next.Publish(cell, height, trench);
+            return next;
+        }
+
         // A path forecast is a separate board with no workers or pending changes.
         // Never consume the live movement cache while drawing a preview.
         internal Construction Forecast(IEnumerable<(int cell, int height, bool trench)> changes)
@@ -386,7 +393,7 @@ namespace Grimbel.Simulation
             Map = map.Save()
         };
 
-        internal static Construction Restore(ConstructionSnapshot saved, Func<int, int, int> terrainCost = null)
+        internal static Construction Restore(ConstructionSnapshot saved, Func<int, int, int> terrainCost = null, ITerrainOrders earth = null)
         {
             if (saved.Version is not (1 or 2) || !saved.AllyFree.Valid ||
                 (!saved.Separate && !saved.AllyFree.Empty) || !saved.Initial.Valid || !saved.Free.Valid || saved.Sections == null ||
@@ -395,7 +402,7 @@ namespace Grimbel.Simulation
                 saved.Shares.Any(x => x < 0) || saved.Shares.Sum(x => (long)x) != 100)
                 throw new InvalidDataException("Invalid construction snapshot.");
 
-            var board = new Construction(saved.Initial, terrainCost, saved.Separate) { map = LastGap.Load(saved.Map) };
+            var board = new Construction(saved.Initial, terrainCost, saved.Separate) { map = LastGap.Load(saved.Map), Earth = earth };
             board.stocks[0] = saved.Free;
             if (saved.Separate) board.stocks[1] = saved.AllyFree;
             saved.Workers.CopyTo(board.workers, 0);
@@ -408,7 +415,7 @@ namespace Grimbel.Simulation
             foreach (var s in saved.Sections)
             {
                 if (s == null || (uint)s.Order.Village >= board.stocks.Length ||
-                    s.Order.Action != WorkAction.Add || !s.Order.IsValid(terrainCost != null) ||
+                    s.Order.Action != WorkAction.Add || !s.Order.IsValid(terrainCost != null || earth != null) ||
                     (uint)s.State > (uint)WorkState.Done || s.Progress < 0 || s.Progress > s.Order.WorkSteps ||
                     (s.Progress == s.Order.WorkSteps) != (s.State == WorkState.Done) ||
                     !s.Reserved.Valid || !s.Missing.Valid || (s.Closed && !s.Reserved.Empty))

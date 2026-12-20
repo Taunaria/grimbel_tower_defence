@@ -13,3 +13,11 @@
 /*.sln
 /*.slnx
 /*.log
+
+# Local, checksum-pinned #813/#815 handoffs (Tools/prepare_ground.py)
+/Packages/com.taunaria.voxelnexus.unity-*.tgz
+/Assets/VoxelLab.Content.dll
+/Assets/VoxelLab.Content.dll.meta
+/Assets/StreamingAssets.meta
+/Assets/StreamingAssets/L5.meta
+/Assets/StreamingAssets/L5/

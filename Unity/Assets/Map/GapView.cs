@@ -30,17 +30,29 @@ namespace Grimbel.Map
 
         public MissionView Mission { get; private set; }
 
+#if GTD_G7
+        internal GroundSurface OpenGround() => new(this,terrain);
+#endif
 #if GTD_V5
         internal bool GroundRequested;
         internal GroundView Ground { get; private set; }
 
+#endif
+#if GTD_V5 || GTD_G7
         internal void Present(LastGap map)
         {
+#if GTD_G7
+            var prior=scenery.sharedMesh;
+            scenery.sharedMesh=new GapSurface(map,false).Landscape(true,true);
+            Release(prior);
+#endif
             Map=map;
             land.gameObject.SetActive(false);
             UpdateOverlay();
         }
 
+#endif
+#if GTD_V5
         internal void StartGround()
         {
             var cells=GroundVolume.Read(Path.Combine(Application.streamingAssetsPath,"L5"));
@@ -126,6 +138,7 @@ namespace Grimbel.Map
 
         public void Display(LastGap map)
         {
+            land.gameObject.SetActive(true);
             var field = new GapSurface(map, Pilot == null && Mission == null);
             var mesh = field.Build();
             var plants = field.Landscape(Mission != null, flooded: Mission?.Coop is { ThawStep: > 0 });
@@ -153,6 +166,9 @@ namespace Grimbel.Map
 
         public int Pick(Ray ray)
         {
+#if GTD_G7
+            if (Mission?.Earth?.Surface is { } ground) return ground.Pick(ray);
+#endif
             if (!surface.Raycast(ray, out var hit, 100)) return -1;
             return Cell(Mathf.FloorToInt(hit.point.x), Mathf.FloorToInt(hit.point.z));
         }

@@ -1,4 +1,4 @@
-#if GTD_V5
+#if GTD_V5 || GTD_G7
 using System;
 using System.Collections.Generic;
 using System.IO;

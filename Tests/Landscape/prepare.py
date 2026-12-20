@@ -14,12 +14,14 @@ out.mkdir(exist_ok=True)
 project = Path(tempfile.mkdtemp(prefix='Landscape-', dir=out))
 (project / '.gitignore').write_text('*\n')
 for folder in ('Assets', 'Packages', 'ProjectSettings'):
-    shutil.copytree(root / 'Unity' / folder, project / folder)
+    # Legacy fixtures supply their own package, content reader and definitions.
+    shutil.copytree(root / 'Unity' / folder, project / folder, ignore=shutil.ignore_patterns(
+        'VoxelLab.Content.dll*', 'L5', 'L5.meta', 'csc.rsp*', 'com.taunaria.voxelnexus.unity-*.tgz'))
 manifest = project / 'Packages/manifest.json'
 data = json.loads(manifest.read_text())
 package = 'com.taunaria.voxelnexus.unity'
-if data['dependencies'][package] != '0.2.0-rc.1':
-    raise SystemExit('Expected rc.1 as the baseline')
+if data['dependencies'][package] != 'file:com.taunaria.voxelnexus.unity-0.2.0-v5.813.gdec16da.2dad438c.tgz':
+    raise SystemExit('Expected regular V5 as the baseline')
 data['dependencies'][package] = '0.2.0-rc.2'
 manifest.write_text(json.dumps(data, indent=2) + '\n')
 source = Path(__file__).parent / 'Editor'

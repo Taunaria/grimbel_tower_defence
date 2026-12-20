@@ -154,7 +154,7 @@ namespace Grimbel.Simulation
                     PhaseStart = step;
                     Phase = Cauldron == 0 ? MissionPhase.Defeat :
                         Wave == 2 ? MissionPhase.Victory : MissionPhase.Recovery;
-                    if (Phase == MissionPhase.Recovery && board.Earth != null)
+                    if (Phase == MissionPhase.Recovery && board.RepairWood > 0)
                         board.TowerDamaged = true;
                 }
             }

@@ -28,7 +28,7 @@ def snapshot(work, commit, number):
     archive = work / "source.tar"
     subprocess.run(["git", "archive", "-o", archive, commit, "DotNet", "Unity/Assets",
                     "Unity/Packages", "Unity/ProjectSettings", "Tools/windows-playtest.sh",
-                    "Tools/WindowsPlaytest"],
+                    "Tools/prepare_ground.py", "Tools/WindowsPlaytest"],
                    cwd=ROOT, env=dict(os.environ, GIT_LFS_SKIP_SMUDGE="1"), check=True)
     with tarfile.open(archive) as source:
         source.extractall(work, filter="data")
