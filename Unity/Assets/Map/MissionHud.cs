@@ -371,7 +371,7 @@ namespace Grimbel.Map
         }
 
         public void Markers(GameSimulation game, LastGap map, WorkKind tool, List<int> stroke,
-            int hover, Func<WorkKind,int,bool> available, MissionModels models, LastGapMission forecast)
+            int hover, Func<WorkKind,int,bool> available, MissionModels models, LastGapMission forecast, Understory plants)
         {
             void Dot(Vector3 world,Color color,float radius,bool outline=false)
             {
@@ -398,6 +398,7 @@ namespace Grimbel.Map
                 int cell=Entrance;
                 for (int n=0;cell>=0 && n<Count;n++)
                 {
+                    plants.Reserve(cell);
                     Dot(MissionModels.Point(cell,map)+Vector3.forward*(kind==AttackerKind.Walker ? -.14f : .14f),
                         kind==AttackerKind.Walker ? Mint : Gold,3,outline:true);
                     cell=game.Mission.NextCell(cell,kind);
@@ -408,6 +409,7 @@ namespace Grimbel.Map
                 int cell=Entrance;
                 for (int n=0;cell>=0 && n<Count;n++)
                 {
+                    plants.Reserve(cell);
                     Dot(MissionModels.Point(cell,map),Paper,2,outline:true);
                     cell=forecast.NextCell(cell,AttackerKind.Walker);
                 }
@@ -416,6 +418,8 @@ namespace Grimbel.Map
             if (stroke.Count>0) target=stroke[0];
             if (game.Mission?.Finished!=true && target>=0 && (stroke.Count>0 || available(tool,target) || hover==target))
             {
+                plants.Reserve(target);
+                foreach(int i in stroke) plants.Reserve(i);
                 var at=MissionModels.Point(target,map);
                 Color color=available(tool,target) ? Paper : Coral;
                 for (int n=0;n<16;n++) Dot(at+Quaternion.Euler(0,n*22.5f,0)*Vector3.forward*.68f,color,3);

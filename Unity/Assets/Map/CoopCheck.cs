@@ -91,7 +91,7 @@ namespace Grimbel.Map
             yield return Evidence(name, digest);
         }
 
-        private IEnumerator Evidence(string name, string digest)
+        private IEnumerator Evidence(string name, string digest, string parkedPlacement = null)
         {
             var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, image.width, image.height), 0, 0);
@@ -99,6 +99,9 @@ namespace Grimbel.Map
             Destroy(image);
             string mine = Path.Combine(folder, role + "-" + name + ".sha");
             string theirs = Path.Combine(folder, other + "-" + name + ".sha");
+            string placement = parkedPlacement ?? view.Plants.Fingerprint();
+            Debug.Log($"T3 {role} {name} placement={placement}");
+            digest += "|" + placement;
             File.WriteAllText(mine + ".tmp", digest);
             File.Move(mine + ".tmp", mine);
             yield return Until(() => File.Exists(theirs), name);
@@ -139,12 +142,15 @@ namespace Grimbel.Map
                 && view.Board.Free.Equals(new Materials(54,18)), "earth and building");
             yield return VillagePoint("built");
             string village = JsonUtility.ToJson(view.Game.Capture());
+            // Only the host switches scenes. Compare the parked village to the guest's live village.
+            string villagePlacement = view.Plants.Fingerprint();
             if (host) view.SwitchVillage();
             yield return Until(() => session.Current.Event == "Gastgeber auf Mission", "park village");
             if (!host) Require(village == JsonUtility.ToJson(view.Game.Capture()), "guest left village");
             yield return rendered;
             using (var sha = SHA256.Create())
-                yield return Evidence("away", BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(village))));
+                yield return Evidence("away", BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(village))),
+                    host ? villagePlacement : null);
             if (host)
             {
                 for (int attempt=0; attempt<2; attempt++)
@@ -164,6 +170,7 @@ namespace Grimbel.Map
             yield return Until(() => session.Current.Seals.Length == 1, "reward");
             Require(village == JsonUtility.ToJson(view.Game.Capture()), "changed on return");
             yield return VillagePoint("returned");
+            Require(view.Plants.Fingerprint() == villagePlacement, "village placement changed on return");
             string epoch = session.Current.Epoch;
             if (host)
             {
@@ -210,7 +217,15 @@ namespace Grimbel.Map
                 foreach (long step in view.WeatherSteps)
                 {
                     view.Hud.TestTime+=21;
-                    if (session.Host) view.NextWeatherStep();
+                    // The guest must advance its test clock before receiving the event.
+                    // Otherwise the 21 s jump can expire the new pose before inspection.
+                    string ready = Path.Combine(folder, $"guest-{run}-{step}.ready");
+                    if (session.Host)
+                    {
+                        yield return Until(() => File.Exists(ready), "guest clock " + step);
+                        view.NextWeatherStep();
+                    }
+                    else File.WriteAllText(ready, string.Empty);
                     yield return Until(() => view.Game.Step == step, "weather step " + step);
                     if (run == "reload" && (step == MissionRules.FrostStep-1 || step == thaw-1))
                     {

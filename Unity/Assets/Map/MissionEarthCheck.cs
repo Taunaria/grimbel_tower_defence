@@ -13,6 +13,18 @@ namespace Grimbel.Map
         IEnumerator CheckEarth()
         {
             var land=GetComponent<GapView>();
+            var plants=view.Plants;
+            string initialPlants=plants.Fingerprint();
+            int clumps=plants.Check(land.Map), far=plants.Triangles;
+            plants.Show(.65f);
+            int near=plants.Triangles;
+            Require(near>far && far>0,"vegetation zoom");
+            for(int i=0;i<Count;i++) plants.Reserve(i);
+            plants.Show(.65f);
+            Require(plants.Triangles==0,"vegetation mask");
+            view.Frame();
+            Require(plants.Triangles==far && plants.Fingerprint()==initialPlants,"vegetation return");
+            Debug.Log($"T3 groups={clumps} far={far} near={near} placement={initialPlants}");
             var earth=view.Earth;
             var surface=earth.Surface;
             int first=Cell(12,7), shore=Cell(15,8);
@@ -47,6 +59,7 @@ namespace Grimbel.Map
                     if(affected) changed++;
                 }
                 Require(surface.LastTiles==changed,"tile count "+cell);
+                plants.Check(land.Map);
             }
             void Tick()
             {
@@ -124,6 +137,7 @@ namespace Grimbel.Map
                 land.Map.Height(site-1)==6,"partial cancellation");
 
             view.Restart();
+            Require(plants.Fingerprint()==initialPlants,"vegetation after restart");
             Require(!land.Map.HasPondWater(shore) && !strip.Any(land.Map.HasPondWater),"water after restart");
             Require(view.PlaceEarth(Brush.Abtragen,first) && view.PlaceEarth(Brush.Graben,first+1,first+2),"same tile");
             view.Begin();

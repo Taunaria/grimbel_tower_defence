@@ -141,7 +141,7 @@ namespace Grimbel.Map
                     }
                     sway = default;
                 }
-                else if (Roll() < (edge ? .58f : .23f))
+                else if (!mission && Roll() < (edge ? .58f : .23f))
                 {
                     // Avoid exposed roots on slopes and newly cut edges.
                     if (Mathf.Abs(columns[x*Samples,z*Samples+1]-map.Height(i))>.1f ||

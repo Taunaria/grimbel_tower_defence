@@ -146,12 +146,15 @@ namespace Grimbel.Map
             transform.position = new Vector3(Width/2,1.8f,Depth/2) - transform.forward * 36;
         }
 
-        public void Display(LastGap map)
+        internal Understory CreateUnderstory() => new(paint);
+
+        public void Display(LastGap map,bool newWorld=false)
         {
             land.gameObject.SetActive(true);
             var field = new GapSurface(map, Pilot == null && Mission == null);
             var mesh = field.Build();
             var plants = field.Landscape(Mission != null, flooded: Mission?.Coop is { ThawStep: > 0 });
+            var previous=Map;
             var old = land.sharedMesh;
             var oldPlants = scenery.sharedMesh;
             land.sharedMesh = surface.sharedMesh = mesh;
@@ -163,6 +166,10 @@ namespace Grimbel.Map
             Physics.SyncTransforms();
             Release(old);
             Release(oldPlants);
+#if GTD_G7
+            if (Mission?.Earth==null)
+#endif
+                Mission?.Plants.Classic(map,newWorld ? null : previous,surface);
             UpdateOverlay();
         }
 

@@ -182,6 +182,9 @@ namespace Grimbel.Map
                 Physics.SyncTransforms();
                 land.Present(next);
                 done=commit==null || commit();
+                if(done && land.Mission!=null)
+                    foreach(var key in keys)
+                        land.Mission.Plants.Replant(next,key,Tiles[key].GetComponent<MeshCollider>());
                 return done;
             }
             finally

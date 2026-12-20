@@ -139,9 +139,12 @@ namespace Grimbel.Map
         public ConstructionSnapshot Board { get; private set; }
         public MissionModels Models => models;
 
+        internal Understory Plants { get; }
+
         public MissionView(GapView land, Camera camera)
         {
             this.land = land;
+            Plants=land.CreateUnderstory();
             this.camera = camera;
             session = CoopSession.Open();
             models = new MissionModels();
@@ -208,7 +211,8 @@ namespace Grimbel.Map
             hover = -1;
             notice = "";
             Board = Game.IsHome ? CoopOrders.Project(Coop.Current.Snapshot) : Game.Construction.Capture();
-            land.Display(LastGap.Load(Board.Map));
+            Plants.Begin(game);
+            land.Display(LastGap.Load(Board.Map),newWorld:true);
 #if GTD_G7
             Earth?.Show(land);
 #endif
@@ -800,6 +804,12 @@ namespace Grimbel.Map
 
         internal void FrameLook(float degrees,float scale)
         {
+            FrameCamera(degrees,scale);
+            Plants.Show(scale);
+        }
+
+        private void FrameCamera(float degrees,float scale)
+        {
             land.SetTerrainZoom(scale);
 #if GTD_G7
             hud.FrameCamera(degrees,scale,Earth!=null);
@@ -811,7 +821,9 @@ namespace Grimbel.Map
 
         public void Frame()
         {
-            FrameLook(angle,zoom);
+            FrameCamera(angle,zoom);
+            Plants.Mask(Board,models.Attackers);
+            Plants.Reserve(hover);
             models.Audio?.Flush(camera,Game.Step,Game.Paused || Coop is { Host:false, Connected:false } ? 0 : hud.EffectLevel*.01f);
             bool warning=Game.Construction.CrossingState==Crossing.Ice && Coop?.ThawStep==Game.Step+1;
             hud.Observe(Game,Coop,warning);
@@ -819,6 +831,7 @@ namespace Grimbel.Map
             models.Village(land,Game,elapsedTicks,warning);
             if (Coop is { ThawStep: > 0 })
             {
+                Plants.Show(zoom);
                 hud.DrawWeather(Game, Board, Coop, warning, WeatherAction, WeatherSteps.Last(),ToggleGrid,grid,SaveOrLoad);
                 return;
             }
@@ -830,7 +843,8 @@ namespace Grimbel.Map
             hud.Draw(this,jobs,selected,tool,grid,offer.Item1,offer.Item2,offer.Item3,Choose,Confirm,
                 id=>selected=id,ToggleGrid,Primary,parkedHome==null ? null : SwitchVillage);
             if (!visitor)
-                hud.Markers(Game,land.Map,tool,dragging ? stroke : proposal.ToList(),hover,Available,models,forecastRoute);
+                hud.Markers(Game,land.Map,tool,dragging ? stroke : proposal.ToList(),hover,Available,models,forecastRoute,Plants);
+            Plants.Show(zoom);
         }
 
         public void Dispose()
@@ -845,6 +859,7 @@ namespace Grimbel.Map
 #endif
             look?.Dispose();
             session?.Dispose();
+            Plants.Dispose();
             models.Dispose();
             hud.Dispose();
         }

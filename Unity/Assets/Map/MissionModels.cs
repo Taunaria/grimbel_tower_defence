@@ -18,6 +18,7 @@ namespace Grimbel.Map
         private readonly MaterialPropertyBlock tint = new();
         public GameObject Gate { get; }
         public GameObject Upgrade { get; }
+        internal Attacker[] Attackers { get; private set; }
         public int ShotTarget { get; private set; } = -1;
         public Vector3 Target => enemies[ShotTarget].Position;
         readonly MissionEffects effects;
@@ -238,6 +239,7 @@ namespace Grimbel.Map
             }
             var live=game.Construction;
             var units=game.Mission?.Capture().Attackers;
+            Attackers=units;
             bool blocked=!continuous || shot>=0 || SuppressGestures() || game.Mission?.Finished==true ||
                 game.Mission is { Phase:MissionPhase.Attack } wave && wave.PhaseStart==lastStep ||
                 board.Sections.Length!=prior.Sections.Length;
