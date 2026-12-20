@@ -266,6 +266,7 @@ namespace Grimbel.Map
         public void Frame()
         {
             hud.FrameCamera(Angle,zoom,true);
+            land.SetTerrainZoom(zoom);
             Ready=Surface.Pump(Session);
             if(!Ready) { hud.Building(); return; }
             if(Snapshot==null || Snapshot.Step!=Game.Step) Snapshot=Game.Capture();

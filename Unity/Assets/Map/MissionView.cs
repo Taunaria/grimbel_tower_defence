@@ -765,6 +765,7 @@ namespace Grimbel.Map
 
         internal void FrameLook(float degrees,float scale)
         {
+            land.SetTerrainZoom(scale);
 #if GTD_G7
             hud.FrameCamera(degrees,scale,Earth!=null);
 #else

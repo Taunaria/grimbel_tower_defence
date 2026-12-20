@@ -5,6 +5,7 @@ Shader "Grimbel/Highland"
         [HideInInspector] _Cull ("Cull", Float) = 2
         _Cells ("Cells", 2D) = "black" {}
         _Grid ("Grid", Float) = 0
+        [HideInInspector] _TerrainZoom ("Terrain zoom", Float) = 1
         _Scenery ("Scenery", Float) = 0
         [HideInInspector] _VillageTime ("Village seconds", Float) = 0
         _Frozen ("Crossing (0 water, 1 ice, 2 thaw warning)", Float) = 0
@@ -18,12 +19,14 @@ Shader "Grimbel/Highland"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local_fragment _ GTD_TERRAIN_LITE
             #include_with_pragmas "Assets/Map/BoardLight.hlsl"
 
             TEXTURE2D(_Cells);
             SAMPLER(sampler_Cells);
             float4 _Cells_TexelSize;
             float _Grid, _Scenery, _Pilot, _Frozen, _VillageTime;
+            float _TerrainZoom;
             float2 _Hover;
             float _SeparateInk;
             #include "Assets/Map/BoardInk.hlsl"
@@ -63,36 +66,101 @@ Shader "Grimbel/Highland"
                             lerp(noise(cell+float2(0,1)),noise(cell+1),t.x),t.y);
             }
 
-            float3 groundColor(Varyings i, half3 light)
+            // Project onto the sides as well as the top. Squared weights sum to
+            // one for unit normals, including on the lips of rebuilt cuts.
+            float stoneField(float3 p, float3 n)
+            {
+                float3 w = n*n;
+                return dot(w,float3(field(p.zy),field(p.xz),field(p.xy)));
+            }
+
+            half3 surfaceLight(Varyings i, half3 n, half roughness)
+            {
+                if (_Pilot <= .5)
+                    return .62 + .55 * saturate(dot(n,normalize(float3(-.5,.9,.28))));
+
+                BoardLight sun = GetBoardLight(i.world,i.position,n);
+                half3 light = BoardDiffuse(sun,n);
+                #if !defined(GTD_TERRAIN_LITE)
+                // A broad, muted highlight only on the less matte mineral faces.
+                half3 h = SafeNormalize(sun.direction + GetWorldSpaceNormalizeViewDir(i.world));
+                half sheen = saturate(dot(h,n));
+                sheen *= sheen;
+                sheen *= sheen;
+                light += sun.direct * saturate(dot(n,sun.direction)) * (.16 * (1-roughness) * sheen * sheen);
+                #endif
+                return light;
+            }
+
+            float3 groundColor(Varyings i, float3 normal)
             {
                 float2 p = i.world.xz;
                 float y = i.world.y;
-                float3 normal = normalize(i.normal);
                 float2 cell = floor(p);
                 float2 local = frac(p) - .5;
                 float4 data = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5)*_Cells_TexelSize.xy);
-                float meadow = field(p*.47);
-                float detail = field(p*2.7);
-                float meadowMix = smoothstep(.16,.88,.79*meadow+.21*detail);
-                float3 color = lerp(float3(.085,.245,.016),float3(.39,.57,.038),meadowMix);
-                float depth = y + .09*(meadow-.5) + .025*(detail-.5);
-                float3 soil = lerp(float3(.13,.045,.024),float3(.46,.17,.052),saturate(depth*.74));
-                soil *= .74 + .26*smoothstep(-.4,.4,sin(depth*13));
-                color = lerp(soil,color,smoothstep(.46,.74,normal.y)*smoothstep(1.13,1.43,y));
+                float2 brush = float2(.8*p.x+.6*p.y,.8*p.y-.6*p.x);
+                float patchTone = field(brush*.31 + 4.7);
+                float edge = field(p*2.7) - .5;
+                float slope = 1-smoothstep(.38,.84,normal.y);
+                float stone = patchTone;
+                float grain = 0;
+                #if !defined(GTD_TERRAIN_LITE)
+                float3 q = i.world * float3(1.6,3.8,1.6);
+                q.y += 1.3*patchTone + .35*edge;
+                stone = stoneField(q,normal);
+                // Fade the finest marks before they become subpixel at grazing angles.
+                float footprint = max(length(ddx(i.world)),length(ddy(i.world)));
+                float closeUp = (1-smoothstep(.66,.95,_TerrainZoom)) * (1-smoothstep(.04,.10,footprint));
+                UNITY_BRANCH if (closeUp > 0)
+                    grain = (stoneField(i.world*9.3 + 17.1,normal)-.5)*closeUp;
+                #endif
+
+                float meadow = smoothstep(.08,.92,patchTone*.72 + .28*field(p*.93) + edge*.14);
+                float3 grass = lerp(float3(.095,.255,.029),float3(.345,.535,.065),meadow);
+                float cut = y + .16*(patchTone-.5) + .05*edge;
+                float lip = normal.y + .19*edge;
+                float turf = smoothstep(.46,.64,lip) * smoothstep(1.18,1.38,cut);
+                // Distinct beds in the exposed base, broken stone on higher slopes.
+                float bed = .55*smoothstep(.28,.42,cut) + .45*smoothstep(.76,.87,cut);
+                float3 earth = lerp(float3(.14,.052,.025),float3(.39,.149,.046),bed);
+                float rock = slope * smoothstep(.56,.74,stone+.19*(patchTone-.5)) * smoothstep(.55,1.46,cut);
+                float3 soil = lerp(earth,float3(.245,.196,.158),rock);
+                soil *= .81 + .29*stone;
+                // Keep the grass lip light and the soil immediately below it dark.
+                soil *= .78 + .22*smoothstep(.07,.37,abs(lip-.4));
+                grass *= 1 + .19*(1-smoothstep(.58,.78,lip));
+                float3 color = lerp(soil,grass,turf);
+                float road = 0;
                 if (data.r > .5)
                 {
                     float2 offset = step(0,local)*2-1;
                     float east = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5+float2(offset.x,0))*_Cells_TexelSize.xy).r;
                     float north = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5+float2(0,offset.y))*_Cells_TexelSize.xy).r;
-                    float width = length(local*(1-float2(east,north)))+.08*(detail-.5);
-                    float3 path = lerp(float3(.86,.39,.135),float3(.58,.235,.064),smoothstep(.27,.44,width));
-                    color = lerp(color,path,(1-smoothstep(.37,.46,width))*smoothstep(.42,.72,normal.y));
+                    float width = length(local*(1-float2(east,north)))+.08*edge;
+                    float3 path = lerp(float3(.84,.425,.16),float3(.49,.209,.065),smoothstep(.24,.45,width));
+                    path *= .90 + .16*patchTone + .09*edge + .23*grain;
+                    road = (1-smoothstep(.37,.46,width))*smoothstep(.42,.72,normal.y);
+                    color = lerp(color,path,road);
                 }
-                if (data.g > .5) color = soil*.82;
+                if (data.g > .5)
+                {
+                    color = soil*.82;
+                    road = 0;
+                }
+                float roughness = saturate(.97 - .41*rock - .13*road + .07*edge);
+                float3 shadeNormal = normal;
+                #if !defined(GTD_TERRAIN_LITE)
+                float relief = lerp(.035,.14,rock) + road*.04;
+                shadeNormal = normalize(normal + relief*float3(edge,stone-.5,-edge) + grain*float3(.14,-.06,.12));
+                #endif
+                color *= 1 + .12*grain + .07*edge;
                 if (i.tint.b > .5 && i.tint.r < .1) color = lerp(color,float3(.82,.61,.32),.78);
                 if (i.tint.g > .5 && i.tint.r < .1) color = lerp(color,float3(.33,.47,.54),.78);
                 if (i.tint.r > .5)
                 {
+                    shadeNormal = normal;
+                    roughness = 1;
                     float course = y*4;
                     float2 tile = frac(float2((p.x+p.y)*1.8+.5*floor(course),course));
                     float mortar = step(.075,min(tile.x,tile.y));
@@ -106,7 +174,7 @@ Shader "Grimbel/Highland"
                     if (abs(radius-.37)<.029 || abs(local.x)+abs(local.y)<.13)
                         color = float3(1,.7,.18);
                 }
-                color *= light * (.95+.10*detail);
+                color *= surfaceLight(i,shadeNormal,roughness);
                 if (_SeparateInk > .5) return color;
                 float4 ink = boardInk(p,normal.y,data.a);
                 return color*(1-ink.a)+ink.rgb;
@@ -175,11 +243,11 @@ Shader "Grimbel/Highland"
             half4 frag(Varyings i) : SV_Target
             {
                 half3 normal = normalize(i.normal);
+                if (_Scenery <= .5)
+                    return half4(groundColor(i,normal),1);
                 half3 light = .62 + .55 * saturate(dot(normal,normalize(float3(-.5,.9,.28))));
                 if (_Pilot > .5)
                     light = BoardDiffuse(GetBoardLight(i.world,i.position,normal),normal);
-                if (_Scenery <= .5)
-                    return half4(groundColor(i,light),1);
                 if (i.tint.a < .1)
                 {
                     bool crossing = i.tint.a > .02;

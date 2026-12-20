@@ -102,6 +102,11 @@ namespace Grimbel.Map
             eye.clearFlags = CameraClearFlags.SolidColor;
             eye.backgroundColor = new Color32(0,27,32,255);
             terrain = new Material(highland);
+            if (Environment.GetCommandLineArgs().Contains("-terrainLite"))
+            {
+                terrain.EnableKeyword("GTD_TERRAIN_LITE");
+                Debug.Log("Highland: terrain lite");
+            }
             paint = new Material(highland);
             paint.SetFloat("_Scenery", 1);
             cells = new Texture2D(Width, Depth, TextureFormat.RGBA32, false, true)
@@ -122,8 +127,13 @@ namespace Grimbel.Map
             return layer.AddComponent<MeshFilter>();
         }
 
+        // The orthographic size also changes on rotation and with the HUD layout.
+        // Use the player's zoom factor so turning never switches the detail layer.
+        internal void SetTerrainZoom(float zoom) => terrain.SetFloat("_TerrainZoom", zoom);
+
         public void SetAngle(float degrees)
         {
+            SetTerrainZoom(1);
             angle = degrees;
             float sin = Mathf.Abs(Mathf.Sin(angle*Mathf.Deg2Rad));
             float cos = Mathf.Abs(Mathf.Cos(angle*Mathf.Deg2Rad));
