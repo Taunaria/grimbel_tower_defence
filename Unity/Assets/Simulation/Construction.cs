@@ -105,6 +105,9 @@ namespace Grimbel.Simulation
             switch (command.Action)
             {
                 case WorkAction.None: return;
+                case WorkAction.Dismantle:
+                    RemoveSupport(command.OrderId, false);
+                    return;
                 case WorkAction.Shares:
                     shares[0] = command.Resources;
                     shares[1] = command.Terrain;
@@ -148,7 +151,12 @@ namespace Grimbel.Simulation
             // Resolve conflicting placements in command order, before reserving anything.
             if (sections.Any(s => s.Order.OrderId == command.OrderId &&
                 (s.Order.Kind != command.Kind || (s.Closed && command.Kind != WorkKind.Terrain)))) return;
-            if (command.Kind == WorkKind.Repair)
+            if (command.Kind == WorkKind.Support)
+            {
+                if (sections.Any(s => s.Order.Kind == WorkKind.Support && !s.Removed && !s.Remnant &&
+                    s.State != WorkState.Cancelled && SameEdge(s.Order, command.Cell, command.Foot))) return;
+            }
+            else if (command.Kind == WorkKind.Repair)
             {
                 if (!TowerDamaged || RepairWood == 0 ||
                     sections.Any(s => !s.Closed && s.Order.Kind == WorkKind.Repair)) return;
@@ -222,12 +230,82 @@ namespace Grimbel.Simulation
         private bool Enabled(WorkSection s) =>
             !s.Closed && s.State != WorkState.Paused && shares[s.Order.Area] > 0;
 
+        private static bool SameEdge(WorkCommand order, int a, int b) =>
+            order.Cell == a && order.Foot == b || order.Cell == b && order.Foot == a;
+
+        private static readonly int[] Offsets = { -LastGap.Width, -1, 1, LastGap.Width };
+
+        // A completed section is the receipt for the stone even after demolition.
+        public bool Loaded(WorkSection support)
+        {
+            if (Earth is not ISlopeOrders ground || support.Order.Kind != WorkKind.Support ||
+                support.State != WorkState.Done || support.Removed) return false;
+            var high = ground.Current(support.Order.Cell);
+            int foot = ground.Current(support.Order.Foot).Height;
+            return high.Height - foot > high.LimitAbove(foot);
+        }
+
+        public bool DamageSupport(int id) => RemoveSupport(id, true);
+
+        private bool RemoveSupport(int id, bool damage)
+        {
+            var s = sections.Find(t => t.Order.Kind == WorkKind.Support && t.Order.OrderId == id &&
+                t.State == WorkState.Done && !t.Removed);
+            if (s == null) return false;
+            if (Loaded(s))
+            {
+                if (!damage) return false;
+                s.Remnant = true;
+            }
+            else s.Removed = true;
+            return true;
+        }
+
+        // Check both raising the crest and cutting at the foot. A remnant or
+        // natural cliff may retain its current load, but cannot take more.
+        public WorkState? SlopeBlock(int cell, SoilProfile target)
+        {
+            if (Earth is not ISlopeOrders ground) return null;
+            WorkState? block = null;
+            foreach (int d in Offsets)
+            {
+                int other = cell + d;
+                if (!Slopes.Neighbours(cell, other)) continue;
+                var neighbour = ground.Current(other);
+                bool raisingSide = target.Height >= neighbour.Height;
+                int high = raisingSide ? cell : other, foot = raisingSide ? other : cell;
+                var crest = raisingSide ? target : neighbour;
+                int bottom = raisingSide ? neighbour.Height : target.Height;
+                int rise = crest.Height - bottom;
+                int limit = crest.LimitAbove(bottom);
+                if (Slopes.Fits(rise, 4, limit)) continue;
+                var old = ground.Current(high);
+                int priorFoot = ground.Current(foot).Height;
+                if (rise <= old.Height - priorFoot && limit >= old.LimitAbove(priorFoot)) continue;
+                if (rise > limit + Slopes.Extra || !Slopes.Editable(high) || !Slopes.Editable(foot))
+                    return WorkState.TooSteep;
+                if (!sections.Any(s => s.Order.Kind == WorkKind.Support && s.Order.Cell == high &&
+                    s.Order.Foot == foot && s.State == WorkState.Done && !s.Removed && !s.Remnant))
+                    block = WorkState.NeedsSupport;
+            }
+            return block;
+        }
+
+        private WorkState? SlopeBlock(WorkSection s) =>
+            s.Order.Kind == WorkKind.Terrain && Earth is ISlopeOrders ground
+                ? SlopeBlock(s.Order.Cell, ground.Target(s.Order.OrderId, s.Order.Cell)) : null;
+
         private bool PreviousStagePending(int index)
         {
             var order = sections[index].Order;
             if (order.Kind != WorkKind.TowerUpgrade && order.Kind != WorkKind.Terrain) return false;
             for (int j = 0; j < index; j++)
-                if (sections[j].Order.OrderId == order.OrderId && !sections[j].Closed) return true;
+                if (sections[j].Order.OrderId == order.OrderId && !sections[j].Closed)
+                {
+                    if (order.Kind == WorkKind.Terrain && Earth is ISlopeOrders &&
+                        (SlopeBlock(sections[j]) != null || sections[j].State == WorkState.NoAccess)) continue;
+                    return true;
+                }
             return false;
         }
 
@@ -239,7 +317,7 @@ namespace Grimbel.Simulation
                 var w = workers[i];
                 if (w.Section < 0) continue;
                 var s = sections[w.Section];
-                if (!Enabled(s) || Routes(w.Section).Distance(w.Cell) == int.MaxValue)
+                if (!Enabled(s) || SlopeBlock(s) != null || Routes(w.Section).Distance(w.Cell) == int.MaxValue)
                     workers[i] = Idle(w.Cell);
             }
 
@@ -259,7 +337,7 @@ namespace Grimbel.Simulation
             for (int i = 0; i < sections.Count; i++)
             {
                 var s = sections[i];
-                if (s.Order.Village != VillageOf(worker) || !Enabled(s) || PreviousStagePending(i)) continue;
+                if (s.Order.Village != VillageOf(worker) || !Enabled(s) || SlopeBlock(s) != null || PreviousStagePending(i)) continue;
                 var order = s.Order;
                 // Normal assignments last a whole section. Urgent work can interrupt between ticks.
                 if (current != null && (!order.Urgent ||
@@ -289,6 +367,8 @@ namespace Grimbel.Simulation
             ref var w = ref workers[index];
             if (w.Section < 0) return;
             var s = sections[w.Section];
+            // The other worker can change a neighbouring height in this very tick.
+            if (SlopeBlock(s) != null) { w = Idle(w.Cell); return; }
             var route = Routes(w.Section);
             int distance = route.Distance(w.Cell);
             if (distance == int.MaxValue)
@@ -330,6 +410,8 @@ namespace Grimbel.Simulation
                         return;
                     }
                     map.Publish(order.Cell, height, trench);
+                    foreach (var support in sections)
+                        if (support.Remnant && !Loaded(support)) support.Removed = true;
                 }
                 if (order.Kind == WorkKind.Repair)
                 {
@@ -348,6 +430,10 @@ namespace Grimbel.Simulation
             if (order.Kind == WorkKind.Trench &&
                 (!map.Plan(order.Cell, Earthwork.Trench) || !map.Complete(order.Cell)))
                 throw new InvalidOperationException("Invalid trench section.");
+            if (order.Kind == WorkKind.Support)
+                foreach (var old in sections)
+                    if (old.Remnant && old.Order.Cell == order.Cell && old.Order.Foot == order.Foot)
+                        old.Removed = true;
             s.State = WorkState.Done;
             (completed ??= new List<int>()).Add(w.Section);
             if (order.Kind is WorkKind.Wall or WorkKind.Trench or WorkKind.Terrain) routes.Clear();
@@ -360,6 +446,7 @@ namespace Grimbel.Simulation
             var s = sections[index];
             if (s.Closed || s.State == WorkState.Paused) return;
             if (!Enabled(s)) { s.State = WorkState.Disabled; return; }
+            if (SlopeBlock(s) is WorkState reason) { s.State = reason; return; }
             if (PreviousStagePending(index)) { s.State = WorkState.Waiting; return; }
             var tree = Routes(index);
             bool accessible = false, walking = false;
@@ -416,7 +503,7 @@ namespace Grimbel.Simulation
             {
                 if (s == null || (uint)s.Order.Village >= board.stocks.Length ||
                     s.Order.Action != WorkAction.Add || !s.Order.IsValid(terrainCost != null || earth != null) ||
-                    (uint)s.State > (uint)WorkState.Done || s.Progress < 0 || s.Progress > s.Order.WorkSteps ||
+                    (uint)s.State > (uint)WorkState.TooSteep || s.Progress < 0 || s.Progress > s.Order.WorkSteps ||
                     (s.Progress == s.Order.WorkSteps) != (s.State == WorkState.Done) ||
                     !s.Reserved.Valid || !s.Missing.Valid || (s.Closed && !s.Reserved.Empty))
                     throw new InvalidDataException("Invalid section or material balance.");

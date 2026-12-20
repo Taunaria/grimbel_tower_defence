@@ -189,6 +189,46 @@ zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
   Die [frühere Vergleichsprobe](Tests/Ground/README.md) beschreibt den
   getrennten Test für Reparatur und Speichern.
 
+### Böschungen und Stützmauern im Einzelspiel (G8)
+
+**Weitere Erdarbeiten → Stützmauer** wählen. Vom künftigen hohen Feld
+auf das direkt benachbarte tiefe Feld ziehen und bestätigen. Die Reihenfolge
+bestimmt, welche Seite die Mauer stützt. Ein Stück belegt die gemeinsame
+Kante. Der Bau hat einen eigenen Auftrag im Bereich Gebäude. Einstecken,
+Anmarsch und Teilbau tragen noch keine Last. Bei „Stütze fehlt“ können die
+Goblins an anderen erreichbaren Abschnitten weiterarbeiten. Bei „Zu steil“
+zuerst abflachen oder die Planung ändern. Geschützte Felder bleiben gesperrt.
+
+**Veränderbare Spieltestwerte** in `Unity/Assets/Simulation/Slopes.cs`.
+Die reguläre Mission verwendet die mittlere, auf 25 cm gerundete Höhe
+der neun Säulen eines Meterfelds wie die Wegfindung. Geprüft werden die
+vier direkten Nachbarn, auch über Kachelgrenzen. Die Grenzen gelten für
+die Feldhöhen, nicht für einzelne Dreiecke oder die ⅓-m-Säulen der V5-Probe.
+
+| Material der hohen Seite | ohne Stütze | mit fertiger Stütze |
+| --- | ---: | ---: |
+| Erde oder gemischte Schichten | 75 cm (36,9°) | 150 cm |
+| durchgehend Füllung über dem Fußpunkt | 150 cm (56,3°) | 225 cm |
+
+Gleichheit ist zulässig. Natürlich steilere Kanten dürfen erhalten bleiben.
+Ein Mauerstück kostet 2 Stein und 30 Arbeitstakte zuzüglich Anmarsch.
+Es konkurriert um den Startvorrat mit Wehrmauer und Balliste.
+**Füllung** hebt ein Feld um 50 cm und verbraucht 18 der 36 separaten
+Startzellen (`MissionEarth.cs`). Beim Abtragen wird das gewonnene Material
+sortenrein gutgeschrieben. Ein dünner Deckbelag verstärkt die Erde darunter
+nicht. Bei Abbruch bleiben bereits verbaute Materialien verbraucht.
+
+**Stützenverlust.** Beim fertigen Auftrag ist „Stütze abreißen“ erst nach
+Entlastung möglich. Der Simulationsfall `DamageSupport` lässt unter Last
+einen Mauerrest stehen. Er hält die bestehende Böschung bis zur Abflachung
+oder bis zum fertigen Ersatz. Es gibt keinen automatischen Erdrutsch,
+keine Rückerstattung und derzeit keinen Angriff, der diesen Schaden auslöst.
+Die .NET-Tests `SlopeTests` prüfen diese Regel. `-checkLastGap` protokolliert
+den Vergleich beider Bauweisen bei Fertigstellung und zur ersten Welle
+mit `G8 narrow=` und prüft die Materialrückgabe.
+
+### Aufträge steuern
+
 Mit den Pfeilen durch die Aufträge blättern. Vorrang, Pause, Weiter und
 Abbruch gelten jeweils für den gewählten Auftrag einschließlich aller
 Grabenfelder. Ein dringender Auftrag kann reservierte, noch unverbaute

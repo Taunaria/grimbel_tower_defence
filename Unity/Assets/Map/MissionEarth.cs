@@ -15,11 +15,12 @@ namespace Grimbel.Map
     // One section covers exactly nine columns and never splits a storage tile.
     // Quotes hold no live handles to the editor. Re-capture at the worker's tick
     // so unrelated edits on the same tile do not invalidate each other.
-    internal sealed class MissionEarth : ITerrainOrders
+    internal sealed class MissionEarth : ISlopeOrders
     {
         internal sealed class Section
         {
-            public int Cell, Height, Taken, Returned;
+            public int Cell, Height, Taken, Returned, FillTaken, FillReturned;
+            public SoilProfile Profile;
             public bool Trench;
             public TerrainStep<byte> Step;
             public Task<SurfacePart[]> Prepared;
@@ -32,6 +33,8 @@ namespace Grimbel.Map
             public Brush Tool;
             public Section[] Parts;
             public int Cost => Parts.Sum(p=>p.Taken);
+            public int FillCost => Parts.Sum(p=>p.FillTaken);
+            public int FillYield => Parts.Sum(p=>p.FillReturned);
             public int Yield => Parts.Sum(p=>p.Returned);
         }
 
@@ -44,6 +47,11 @@ namespace Grimbel.Map
         byte[,] heights=new byte[Width*3,Depth*3], materials=new byte[Width*3,Depth*3];
         internal GroundSurface Surface { get; private set; }
         internal GameSimulation Game { get; }
+        readonly SoilProfile[] profiles = new SoilProfile[Count];
+        public SoilProfile Current(int cell) => profiles[cell];
+        public SoilProfile Target(int id,int cell) => held[(id,cell)].Profile;
+        internal int Fill { get; private set; } = 36;
+        internal int FreeFill => Fill-held.Values.Sum(p=>p.FillTaken);
         internal int Soil { get; private set; }
         internal int Reserved => held.Values.Sum(p=>p.Taken);
         internal int Free => Soil-Reserved;
@@ -72,7 +80,7 @@ namespace Grimbel.Map
         {
             volume=new GroundVolume(start??=Load(basis));
             Game=GameSimulation.CreateMission(758,new Materials(6,2),earth:this);
-            for(int i=0;i<Count;i++) Project(i,null,heights,materials);
+            for(int i=0;i<Count;i++) profiles[i]=new SoilProfile(Project(i,null,heights,materials));
         }
 
         internal void Show(GapView land)
@@ -119,6 +127,7 @@ namespace Grimbel.Map
 
         internal bool Available(int cell,Brush tool)
         {
+            if(tool==Brush.Stützmauer) return Slopes.Editable(cell);
             if(!GroundSession.Editable(cell) && !(cell==Gap && tool==Brush.Graben)) return false;
             if(Game.Construction.IsWall(cell) || held.Keys.Any(k=>k.cell==cell)) return false;
             if(tool==Brush.Graben && Game.Construction.IsTrench(cell)) return false;
@@ -135,23 +144,40 @@ namespace Grimbel.Map
                 Brush.Graben=>new TerrainOperation.Trench(new[]{min,(x+3,z)},3,3),
                 Brush.Abtragen=>new TerrainOperation.Trench(new[]{min,(x+3,z)},3,1),
                 Brush.Aufschütten=>new TerrainOperation.Raise(min,max,1),
-                Brush.Erdwall=>new TerrainOperation.Raise(min,max,2),
+                Brush.Erdwall or Brush.Füllung=>new TerrainOperation.Raise(min,max,2),
                 Brush.Rampe=>new TerrainOperation.Ramp(min,max,31,33,false),
                 Brush.Planieren=>new TerrainOperation.Plateau(min,max,32),
                 Brush.Glätten=>new TerrainOperation.Smooth(min,max,1),
                 _=>throw new InvalidDataException("Werkzeug unbekannt")
             };
-            var step=volume.Plan(op,1).Whole();
+            var step=volume.Plan(op,tool==Brush.Füllung ? (byte)2 : (byte)1).Whole();
             var part=new Section { Cell=cell, Step=step };
             foreach(var change in step.Changes)
             {
                 var p=change.Position;
-                if(GroundVolume.SiteOf(p.X,p.Z)!=cell || change.Before>1 || change.After>1)
+                if(GroundVolume.SiteOf(p.X,p.Z)!=cell || change.Before>2 || change.After>2)
                     throw new InvalidDataException("Geschütztes Material oder Feld");
                 if(change.After==1) part.Taken++;
                 if(change.Before==1) part.Returned++;
+                if(change.After==2) part.FillTaken++;
+                if(change.Before==2) part.FillReturned++;
             }
             part.Height=Project(cell,step,new byte[Width*3,Depth*3],new byte[Width*3,Depth*3]);
+            // A thin cap must not strengthen an exposed layer of ordinary soil.
+            var changed=step.Changes.ToDictionary(c=>(c.Position.X,c.Position.Y,c.Position.Z),c=>c.After);
+            int fill=0;
+            for(int y=2;y<part.Height;y++)
+            {
+                bool solidFill=true;
+                for(int a=x;a<x+3 && solidFill;a++)
+                for(int b=z;b<z+3;b++)
+                {
+                    byte value=changed.TryGetValue((a,Datum+y,b),out var after) ? after : volume.At(a,Datum+y,b);
+                    if(value!=2) { solidFill=false; break; }
+                }
+                if(solidFill) fill|=1<<y;
+            }
+            part.Profile=new SoilProfile(part.Height,fill);
             part.Trench=part.Height<=basis.Height(cell)-3;
             return part;
         }
@@ -161,6 +187,7 @@ namespace Grimbel.Map
             if(cells.Length==0 || cells.Distinct().Count()!=cells.Length || cells.Any(c=>!Available(c,tool)))
                 throw new InvalidDataException("Feld geschützt oder belegt");
             var quote=new Quote { Tool=tool, Parts=cells.Select(c=>Plan(tool,c)).ToArray() };
+            if(quote.FillCost>FreeFill) throw new InvalidDataException($"Es fehlen {quote.FillCost-FreeFill} Füllung");
             if(quote.Cost>Free) throw new InvalidDataException($"Es fehlen {quote.Cost-Free} Erde");
             return quote;
         }
@@ -202,6 +229,8 @@ namespace Grimbel.Map
                 heights=h;
                 materials=m;
                 Soil+=part.Returned-part.Taken;
+                Fill+=part.FillReturned-part.FillTaken;
+                profiles[cell]=part.Profile;
                 held.Remove((orderId,cell));
                 height=part.Height;
                 trench=part.Trench;
@@ -215,13 +244,17 @@ namespace Grimbel.Map
         }
 
         // Predictions may advance a private simulation. They never touch Unity or V5.
-        sealed class Forecast : ITerrainOrders
+        sealed class Forecast : ISlopeOrders
         {
             internal readonly Dictionary<(int,int),Section> Parts=new();
+            internal SoilProfile[] Profiles;
+            public SoilProfile Current(int cell) => Profiles[cell];
+            public SoilProfile Target(int id,int cell) => Parts[(id,cell)].Profile;
             public void Cancel(int id) { }
             public bool TryConfirm(int id,int cell,out int height,out bool trench)
             {
                 var part=Parts[(id,cell)];
+                Profiles[cell]=part.Profile;
                 height=part.Height;
                 trench=part.Trench;
                 return true;
@@ -230,7 +263,7 @@ namespace Grimbel.Map
 
         internal ITerrainOrders Prediction()
         {
-            var copy=new Forecast();
+            var copy=new Forecast { Profiles=(SoilProfile[])profiles.Clone() };
             foreach(var entry in held) copy.Parts.Add(entry.Key,entry.Value);
             return copy;
         }

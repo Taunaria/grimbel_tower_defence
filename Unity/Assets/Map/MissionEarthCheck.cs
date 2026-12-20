@@ -86,6 +86,10 @@ namespace Grimbel.Map
             yield return Until(4);
             Require(earth.Free==108 && strip.All(land.Map.IsTrench),"tile crossing");
             Require(view.PlaceEarth(Brush.Erdwall,Cell(16,7)) && earth.Reserved==18,"wall reserve");
+            view.Begin();
+            Tick();
+            Require(view.Board.Sections.Last().State==WorkState.NeedsSupport && revision==4,"unguarded wall");
+            Require(view.PlaceEarth(Brush.Stützmauer,Cell(16,7),Cell(15,7)),"support at trench");
             yield return Until(5);
             Require(earth.Free==90 && view.Game.Mission.NextCell(Cell(4,7),AttackerKind.Walker)==Cell(4,6),"detour");
             Require(view.PlaceEarth(Brush.Rampe,Cell(12,6)) && earth.Reserved==3,"ramp reserve");
@@ -161,7 +165,77 @@ namespace Grimbel.Map
             view.Advance(SimulationTime.StepDuration);
             Require(view.Board.Sections.Any(s=>s.State==WorkState.MissingMaterials),"competing buildings");
             Debug.Log("G7 PASS · seven tools, conflict, reservations, route and collision");
+            yield return CheckSlopes();
             view.Restart();
+        }
+
+        IEnumerator CheckSlopes()
+        {
+            int crest=Cell(14,6), foot=crest-1;
+            void Run(Brush tool,params int[] cells)
+            {
+                Require(view.PlaceEarth(tool,cells),"G8 plan "+tool);
+                for(int i=0;i<200;i++)
+                {
+                    view.Advance(SimulationTime.StepDuration);
+                    if(view.Board.Sections.All(s=>s.State==WorkState.Done)) return;
+                }
+                throw new InvalidOperationException($"G8 {tool} {view.Board.Sections.Last().State} {view.Earth.Error}");
+            }
+            int Length(AttackerKind kind)
+            {
+                int cell=Entrance;
+                for(int n=0;n<Count && cell>=0;n++)
+                {
+                    if(cell==Goal) return n;
+                    cell=view.Game.Mission.NextCell(cell,kind);
+                }
+                return -1;
+            }
+            foreach(bool narrow in new[]{false,true})
+            {
+                view.Restart();
+                view.Begin();
+                Run(Brush.Graben,Cell(8,5),Cell(9,5),Cell(10,5));
+                long begin=view.Game.Step;
+                Run(Brush.Aufschütten,crest-Width,crest+Width,crest+1);
+                if(narrow) Run(Brush.Stützmauer,crest,foot);
+                else Run(Brush.Aufschütten,foot);
+                Run(Brush.Erdwall,crest);
+                Run(Brush.Erdwall,crest);
+                long finish=view.Game.Step;
+                Require(finish<450,"G8 build before wave");
+                void Measure()
+                {
+                    var game=view.Game;
+                    var board=game.Construction;
+                    int[] corridor={crest,foot,crest+1,crest-Width,crest+Width};
+                    int free=corridor.Count(c=>view.Earth.Current(c).Height==6);
+                    int walker=Length(AttackerKind.Walker), climber=Length(AttackerKind.Climber);
+                    int workers=board.TravelCost(foot,crest);
+                    int spent=81-view.Earth.Soil, stone=6-board.Free.Stone;
+                    Require(view.Earth.Current(crest).Height==10 && free==(narrow ? 1 : 0) &&
+                        spent==(narrow ? 63 : 72) && stone==(narrow ? 2 : 0) && view.Earth.Reserved==0 &&
+                        view.Earth.Fill==36 && workers>=0 && walker>0 && climber>0,"G8 corridor");
+                    Debug.Log($"G8 narrow={narrow} tick={game.Step} begin={begin} finish={finish} free={free}/5 soil={spent} stone={stone} sections={view.Board.Sections.Count(s=>s.State==WorkState.Done)} workerCost={workers} walker={walker} climber={climber}");
+                }
+                Measure();
+                view.Frame();
+                yield return rendered;
+                Capture(narrow ? "G8-Stützmauer" : "G8-Erdwall");
+                view.Advance(SimulationTime.StepDuration*(450-finish));
+                Measure();
+            }
+
+            view.Restart();
+            view.Begin();
+            Run(Brush.Füllung,crest);
+            Run(Brush.Füllung,crest);
+            Require(view.Earth.FreeFill==0 && view.Earth.Current(crest).LimitAbove(6)==Slopes.Fill &&
+                !view.PlaceEarth(Brush.Füllung,foot),"G8 fill stock");
+            Run(Brush.Abtragen,crest);
+            Require(view.Earth.FreeFill==9 && view.Earth.Soil==0,"G8 fill recovery");
+            Debug.Log("G8 PASS · profiles, support, area, routes and stock");
         }
     }
 }

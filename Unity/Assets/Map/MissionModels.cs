@@ -176,6 +176,23 @@ namespace Grimbel.Map
             {
                 var job=board.Sections[i];
                 sites.TryGetValue(i,out var old);
+                if (job.Order.Kind==WorkKind.Support && job.State==WorkState.Done && !job.Removed)
+                {
+                    int high=job.Order.Cell, low=job.Order.Foot;
+                    if (!old || old.name!="Wall")
+                    {
+                        if (old) Release(old);
+                        sites[i]=old=Place("Wall",high,Math.Abs(high-low)==1 ? 90 : 0);
+                        old.transform.localScale=Vector3.Scale(old.transform.localScale,new Vector3(.5f,1,.4f));
+                    }
+                    var a=Point(high,map);
+                    var b=Point(low,map);
+                    old.transform.position=new Vector3((a.x+b.x)/2,b.y,(a.z+b.z)/2);
+                    var scale=old.transform.localScale;
+                    scale.y=Gate.transform.localScale.y*Mathf.Max(.28f,a.y-b.y+(job.Remnant ? 0 : .22f))/wallHeight;
+                    old.transform.localScale=scale;
+                    continue;
+                }
                 bool tower=job.Order.Kind is WorkKind.TowerUpgrade or WorkKind.Repair;
                 bool wall=job.State==WorkState.Done && job.Order.Kind==WorkKind.Wall && job.Order.Cell!=Gap;
                 string stage=wall ? "Wall" : job.State==WorkState.Cancelled || job.State==WorkState.Done ? null :

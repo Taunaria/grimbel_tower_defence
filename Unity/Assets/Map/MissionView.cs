@@ -38,6 +38,7 @@ namespace Grimbel.Map
         private bool previousBackground;
 #if GTD_G7
         MissionEarth terrain;
+        string earthLabel;
         internal MissionEarth Earth => terrain?.Game==Game ? terrain : null;
         internal Brush BrushTool { get; private set; }
         internal void ChooseEarth(Brush brush)
@@ -46,9 +47,35 @@ namespace Grimbel.Map
             BrushTool=brush;
         }
 
+        (string,string,bool) SupportOffer(int[] cells)
+        {
+            if(cells.Length!=2 || !Slopes.Neighbours(cells[0],cells[1]))
+                return ("Stützmauer","Vom hohen Feld zum tieferen ziehen",false);
+            int high=cells[0],foot=cells[1];
+            if(!Slopes.Editable(high) || !Slopes.Editable(foot)) return ("Stützmauer","Feld geschützt",false);
+            bool Here(WorkCommand c) => c.Kind==WorkKind.Support &&
+                (c.Cell==high && c.Foot==foot || c.Cell==foot && c.Foot==high);
+            if(Board.Sections.Any(s=>Here(s.Order) && !s.Removed && !s.Remnant && s.State!=WorkState.Cancelled) ||
+                Game.Capture().Pending.Any(p=>p.Work.Action==WorkAction.Add && Here(p.Work)))
+                return ("Stützmauer","Kante belegt",false);
+            return ($"Stütze ({high%Width},{high/Width}) → ({foot%Width},{foot/Width})",
+                $"{Slopes.Stone} Stein · {Slopes.Ticks*.1:0.#} s Arbeit",true);
+        }
+
         internal bool PlaceEarth(Brush brush,params int[] cells)
         {
             if(Earth==null || Game.Mission.Finished) return false;
+            if(brush==Brush.Stützmauer)
+            {
+                if(!SupportOffer(cells).Item3) return false;
+                int support=++nextId;
+                if(Game.Paused) selected=support;
+                else pendingSelection=support;
+                Send(Slopes.Support(support,cells[0],cells[1]));
+                Preview();
+                hud.Builder.Offer(BuilderEvent.Build);
+                return true;
+            }
             MissionEarth.Quote quote;
             try { quote=Earth.Preview(brush,cells); }
             catch(System.IO.InvalidDataException e) { notice=e.Message; return false; }
@@ -66,6 +93,7 @@ namespace Grimbel.Map
 
         (string,string,bool) EarthOffer()
         {
+            if(BrushTool==Brush.Stützmauer) return SupportOffer(proposal);
             string label=$"{BrushTool} · {proposal.Length} Feld(er)";
             if(proposal.Length==0) return (BrushTool.ToString(),Earth.Error ?? (notice!="" ? notice : "Nur fertiger Aushub ist verfügbar"),false);
             if(estimate==null || estimateStep!=Game.Step || estimateOrders!=nextId)
@@ -76,12 +104,19 @@ namespace Grimbel.Map
                 try
                 {
                     var quote=Earth.Preview(BrushTool,proposal);
-                    forecastRoute=Game.Mission.Forecast(quote.Parts.Select(p=>(p.Cell,p.Height,p.Trench)));
-                    estimate=$"−{quote.Cost} / +{quote.Yield} Erde · {quote.Parts.Sum(p=>p.Work)*.1:0.#} s Arbeit";
+                    var open=quote.Parts.Where(p=>Game.Construction.SlopeBlock(p.Cell,p.Profile)==null).ToArray();
+                    forecastRoute=Game.Mission.Forecast(open.Select(p=>(p.Cell,p.Height,p.Trench)));
+                    string bill=$"−{quote.Cost}/+{quote.Yield} Erde";
+                    if(quote.FillCost+quote.FillYield>0) bill+=$"  −{quote.FillCost}/+{quote.FillYield} Füllung";
+                    label=$"{BrushTool} · {bill}";
+                    estimate=open.Length==quote.Parts.Length ? $"{quote.Parts.Sum(p=>p.Work)*.1:0.#} s Arbeit" :
+                        quote.Parts.Any(p=>Game.Construction.SlopeBlock(p.Cell,p.Profile)==WorkState.TooSteep)
+                        ? "Zu steil · erst abflachen" : "Wartet auf Stützmauer";
+                    earthLabel=label;
                 }
                 catch(System.IO.InvalidDataException e) { estimate=e.Message; }
             }
-            return (label,estimate,forecastRoute!=null);
+            return (forecastRoute!=null ? earthLabel : label,estimate,forecastRoute!=null);
         }
 #endif
         ITerrainOrders Prediction()
@@ -787,7 +822,7 @@ namespace Grimbel.Map
                 hud.DrawWeather(Game, Board, Coop, warning, WeatherAction, WeatherSteps.Last(),ToggleGrid,grid,SaveOrLoad);
                 return;
             }
-            var jobs = Board.Sections.Where(s=>s.Order.Village==LocalVillage && s.State!=WorkState.Cancelled).GroupBy(s=>s.Order.OrderId).ToArray();
+            var jobs = Board.Sections.Where(s=>s.Order.Village==LocalVillage && !s.Removed && s.State!=WorkState.Cancelled).GroupBy(s=>s.Order.OrderId).ToArray();
             if (!jobs.Any(j=>j.Key==selected)) selected = jobs.LastOrDefault()?.Key ?? 0;
             hud.Keys.Refresh(Game,Board,Coop?.Role ?? "Solo");
             bool visitor=Game.IsHome && !Coop.Host;

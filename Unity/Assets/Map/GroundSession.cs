@@ -93,15 +93,7 @@ namespace Grimbel.Map
         };
 
         // Preserve the fixed bypass, scenery anchors and every building pad.
-        public static bool Editable(int cell)
-        {
-            if((uint)cell>=Count || Site(cell)!=Plot.None || Pond(cell) || Wall(cell) ||
-                cell==Gap || cell==Cell(20,12) || cell==Cell(19,13) ||
-                cell==Cell(2,12) || cell==Cell(3,3)) return false;
-            int x=cell%Width,z=cell/Width;
-            return x>1 && x<Width-2 && z>1 && z<Depth-2 &&
-                (!Road(cell) || (z==7 && x>4 && x<17));
-        }
+        public static bool Editable(int cell) => Slopes.Editable(cell);
 
         int Target(int cell,TerrainStep<byte> step)
         {

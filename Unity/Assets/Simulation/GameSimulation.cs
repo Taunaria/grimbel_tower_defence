@@ -118,6 +118,8 @@ namespace Grimbel.Simulation
             (command.Work.Action == WorkAction.None
                 ? !string.IsNullOrWhiteSpace(command.Focus)
                 : Construction != null && command.Work.IsValid(Construction.Earth != null) &&
+                  (command.Work.Kind != WorkKind.Support && command.Work.Action != WorkAction.Dismantle ||
+                   Construction.Earth is ISlopeOrders) &&
                   (Mission == null || LastGapMission.Allows(command.Work)));
 
         public void Schedule(PlanCommand command)

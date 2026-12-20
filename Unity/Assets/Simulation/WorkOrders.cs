@@ -20,9 +20,9 @@ namespace Grimbel.Simulation
             new(checked(a.Stone - b.Stone), checked(a.Wood - b.Wood));
     }
 
-    public enum WorkAction { None, Add, Prioritize, Pause, Resume, Cancel, Shares, Block, Open }
-    public enum WorkKind { Delivery, Trench, Wall, TowerUpgrade, Terrain, Repair }
-    public enum WorkState { Waiting, Walking, Working, Paused, Disabled, NoAccess, MissingMaterials, Cancelled, Done }
+    public enum WorkAction { None, Add, Prioritize, Pause, Resume, Cancel, Shares, Block, Open, Dismantle }
+    public enum WorkKind { Delivery, Trench, Wall, TowerUpgrade, Terrain, Repair, Support }
+    public enum WorkState { Waiting, Walking, Working, Paused, Disabled, NoAccess, MissingMaterials, Cancelled, Done, NeedsSupport, TooSteep }
 
     // The host owns the V5 grid. Only a completed section may consume its reservation.
     public interface ITerrainOrders
@@ -40,7 +40,7 @@ namespace Grimbel.Simulation
         public bool Urgent;
         public bool ReserveOnAdd;
         public WorkKind Kind;
-        public int Cell, WorkSteps;
+        public int Cell, WorkSteps, Foot;
         public Materials Cost;
         public int Resources, Terrain, Buildings;
 
@@ -62,11 +62,15 @@ namespace Grimbel.Simulation
                     WorkKind.Trench or WorkKind.Wall => LastGap.Site(Cell) == Plot.None &&
                         !LastGap.Wall(Cell) && !LastGap.Pond(Cell) && Cell != LastGap.Entrance,
                     WorkKind.Delivery => Cost.Empty,
+                    WorkKind.Support => terrainBoard && Slopes.Neighbours(Cell, Foot) &&
+                        Slopes.Editable(Cell) && Slopes.Editable(Foot) && WorkSteps == Slopes.Ticks &&
+                        Cost.Stone == Slopes.Stone && Cost.Wood == 0,
                     WorkKind.Repair => terrainBoard && Cost.Empty && Cell == LastGap.Tower,
                     WorkKind.Terrain => terrainBoard && Cost.Empty && LastGap.Site(Cell) == Plot.None &&
                         !LastGap.Wall(Cell) && !LastGap.Pond(Cell) && Cell != LastGap.Entrance,
                     _ => false
                 },
+            WorkAction.Dismantle => terrainBoard && OrderId > 0,
             WorkAction.Shares => Resources >= 0 && Terrain >= 0 && Buildings >= 0 &&
                 (long)Resources + Terrain + Buildings == 100,
             WorkAction.Block or WorkAction.Open => (uint)Cell < LastGap.Count && Cell != Construction.Home,
@@ -82,6 +86,7 @@ namespace Grimbel.Simulation
         public WorkState State;
         public int Progress;
         public long WaitSteps;
+        public bool Removed, Remnant;
         public Materials Reserved;
         public Materials Used => Order.Cost.Fraction(Progress, Order.WorkSteps);
         internal Materials Missing => Order.Cost - Used - Reserved;

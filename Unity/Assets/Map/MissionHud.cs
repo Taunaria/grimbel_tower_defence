@@ -316,7 +316,7 @@ namespace Grimbel.Map
             }
             float x=width/2-270,y=height/2-120;
             if (menu) Panel(x,y-48,540,288);
-            else Panel(x,y,540,240);
+            else Panel(x,y,540,more ? 285 : 240);
             if (menu || more)
             {
                 if (menu)
@@ -329,7 +329,7 @@ namespace Grimbel.Map
                 if (more) extraTools?.Invoke();
                 else menuItems?.Invoke();
                 if (menu) Option(6,Speech ? "Sprüche ausschalten" : "Sprüche einschalten",ToggleSpeech);
-                Button(menu ? x+275 : x+155,y+185,230,41,"Zurück   Esc",Dismiss);
+                Button(menu ? x+275 : x+155,y+(more ? 230 : 185),230,41,"Zurück   Esc",Dismiss);
             }
             else
             {
@@ -342,11 +342,12 @@ namespace Grimbel.Map
 
         private static string Title(WorkKind kind) => kind switch
         {
-            WorkKind.Wall=>"Mauer", WorkKind.Trench=>"Graben", WorkKind.Repair=>"Reparatur", WorkKind.Terrain=>"Gelände", _=>"Balliste"
+            WorkKind.Support=>"Stütze", WorkKind.Wall=>"Mauer", WorkKind.Trench=>"Graben", WorkKind.Repair=>"Reparatur", WorkKind.Terrain=>"Gelände", _=>"Balliste"
         };
 
         private static string State(WorkState state) => state switch
         {
+            WorkState.NeedsSupport=>"Stütze fehlt", WorkState.TooSteep=>"Zu steil",
             WorkState.MissingMaterials=>"Material fehlt", WorkState.NoAccess=>"Kein Zugang",
             WorkState.Paused=>"Pausiert", WorkState.Disabled=>"Anteil 0 %", WorkState.Done=>"Fertig",
             WorkState.Walking=>"Anmarsch", WorkState.Working=>"In Arbeit", _=>"Wartet"

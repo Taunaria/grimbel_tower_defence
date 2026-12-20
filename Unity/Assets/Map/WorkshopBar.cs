@@ -150,7 +150,7 @@ namespace Grimbel.Map
         }
 
         void Jobs(IGrouping<int,WorkSection>[] jobs,int selected,Action<int> select,Action<WorkAction> change,
-            Func<WorkCommand,string> name,CoopSession coop=null)
+            Func<WorkCommand,string> name,CoopSession coop=null,Construction live=null)
         {
             if (jobs.Length==0) return;
             int index=Array.FindIndex(jobs,j=>j.Key==selected);
@@ -163,6 +163,15 @@ namespace Grimbel.Map
             Panel(x,y,739,44);
             Button(x+6,y+4,39,36,"<",()=>select(jobs[(index+jobs.Length-1)%jobs.Length].Key));
             Button(x+694,y+4,39,36,">",()=>select(jobs[(index+1)%jobs.Length].Key));
+            if(part.Order.Kind==WorkKind.Support && part.State==WorkState.Done)
+            {
+                var c=part.Order;
+                string state=part.Remnant ? "Mauerrest" : "Stützmauer";
+                Label(x+49,y+10,393,$"{state} ({c.Cell%LastGap.Width},{c.Cell/LastGap.Width}) → ({c.Foot%LastGap.Width},{c.Foot/LastGap.Width})",16,Paper,true,true);
+                if(live.Loaded(part)) Label(x+445,y+10,244,"Trägt Hang · erst abflachen",16,Gold,true,true);
+                else Button(x+480,y+4,200,36,"Stütze abreißen",()=>change(WorkAction.Dismantle));
+                return;
+            }
             bool edit=part.State!=WorkState.Done && (coop==null || owner==coop.Role);
             string who=owner==null ? "" : owner+" · ";
             Label(x+49,y+10,edit ? 304 : 640,$"{index+1}/{jobs.Length}   {who}{name(part.Order)}   ·   {State(part.State)}   {pct} %",16,Paper,true,true);
@@ -270,9 +279,9 @@ namespace Grimbel.Map
                     shields.Add(new Rect(left+339,y,653,43));
                     Panel(left+339,y,653,43);
                     Button(left+344,y+3,238,37,"Weitere Erdarbeiten",()=>more=true);
-                    Label(left+588,y+10,398,$"Erde   {earth.Free} frei  ·  {earth.Reserved} reserviert",16,Paper,true,true);
+                    Label(left+588,y+10,398,$"Erde {earth.Free} frei · {earth.Reserved} reserviert · Füllung {earth.FreeFill}",16,Paper,true,true);
                     extraTools=()=>{
-                        var tools=new[] { Brush.Abtragen,Brush.Aufschütten,Brush.Erdwall,Brush.Rampe,Brush.Planieren,Brush.Glätten };
+                        var tools=new[] { Brush.Abtragen,Brush.Aufschütten,Brush.Erdwall,Brush.Rampe,Brush.Planieren,Brush.Glätten,Brush.Füllung,Brush.Stützmauer };
                         for(int i=0;i<tools.Length;i++)
                         {
                             var brush=tools[i];
@@ -299,7 +308,7 @@ namespace Grimbel.Map
                 }
                 else Label(x+10,dock+72,333,tool==WorkKind.Trench ? "Freie Felder ziehen" :
                     game.Construction.IsWall(Gap) ? "Lücke geschlossen" : "Lücke offen",15,Ink,false,true);
-                Jobs(jobs,selected,select,view.Change,jobName,coop);
+                Jobs(jobs,selected,select,view.Change,jobName,coop,game.Construction);
             }
             if (guest) Label(left+1010,dock+43,191,"Zeit beim Gastgeber",17,Soft,true,true);
             else Primary(end ? "Neustart" : game.Paused ? game.Step==0 ? "Start" : "Weiter" : "Pause",
