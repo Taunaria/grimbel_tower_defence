@@ -92,6 +92,28 @@ Shader "Grimbel/Highland"
                 return light;
             }
 
+            #if !defined(GTD_TERRAIN_LITE)
+            // Shape the light across the rim without moving the surface or
+            // changing the slope used by paths, material masks and board ink.
+            void shadeCut(float3 world, float up, float rock, float stone, float edge,
+                          float exposure, inout float3 color, inout float3 n)
+            {
+                float shoulder = smoothstep(.20,.70,up) * (1-smoothstep(.70,.98,up));
+                float recess = smoothstep(.02,.23,up) * (1-smoothstep(.23,.52,up));
+                float roll = shoulder - .65*recess;
+
+                // Two oblique sets of fractures, anchored in world space so
+                // neighbouring tiles agree even when rebuilt independently.
+                float2 planes = float2(dot(world,float3(.73,1.35,-.52)),
+                                       dot(world,float3(-.44,1.92,.81)));
+                float2 face = abs(frac(planes + float2(stone,edge)*.45)-.5);
+                float2 bevel = smoothstep(.18,.28,face)*2-1;
+                float facet = rock * (.65*bevel.x + .35*bevel.y);
+                n = normalize(n + exposure * float3(.28*rock*bevel.y, .35*roll+.43*facet, -.25*rock*bevel.x));
+                color *= 1 + exposure * (.16*shoulder - .19*recess + .16*facet);
+            }
+            #endif
+
             float3 groundColor(Varyings i, float3 normal)
             {
                 float2 p = i.world.xz;
@@ -152,7 +174,9 @@ Shader "Grimbel/Highland"
                 float3 shadeNormal = normal;
                 #if !defined(GTD_TERRAIN_LITE)
                 float relief = lerp(.035,.14,rock) + road*.04;
-                shadeNormal = normalize(normal + relief*float3(edge,stone-.5,-edge) + grain*float3(.14,-.06,.12));
+                shadeNormal += relief*float3(edge,stone-.5,-edge) + grain*float3(.14,-.06,.12);
+                float exposed = (1-road) * (1-step(.1,data.b)) * (1-step(.5,i.tint.r));
+                shadeCut(i.world,normal.y,rock,stone,edge,exposed,color,shadeNormal);
                 #endif
                 color *= 1 + .12*grain + .07*edge;
                 if (i.tint.b > .5 && i.tint.r < .1) color = lerp(color,float3(.82,.61,.32),.78);

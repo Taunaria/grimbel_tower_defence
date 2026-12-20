@@ -30,6 +30,24 @@ namespace Grimbel.Map
                 view.Game.Capture().Pending.Length==0 && earth.Reserved==0,"invalid plan changed state");
 
             int revision=0;
+            // A count alone would miss a stale tile exchanged for an unrelated one.
+            // A changed field touches its own four-field tile and a one-field halo.
+            var previous=surface.Tiles.ToDictionary(t=>t.Key,t=>t.Value.sharedMesh);
+            void CheckTiles(int cell)
+            {
+                int x=cell%Width,z=cell/Width,changed=0;
+                foreach(var tile in surface.Tiles)
+                {
+                    var key=tile.Key;
+                    var mesh=tile.Value.sharedMesh;
+                    bool affected=x>=4*key.x-1 && x<=4*key.x+4 && z>=4*key.z-1 && z<=4*key.z+4;
+                    Require((mesh!=previous[key])==affected,"wrong tile "+key+" for "+cell);
+                    Require(mesh && mesh==tile.Value.GetComponent<MeshCollider>().sharedMesh,"collider "+key);
+                    previous[key]=mesh;
+                    if(affected) changed++;
+                }
+                Require(surface.LastTiles==changed,"tile count "+cell);
+            }
             void Tick()
             {
                 var watch=System.Diagnostics.Stopwatch.StartNew();
@@ -41,6 +59,7 @@ namespace Grimbel.Map
                 Require(surface.Published==++revision && surface.LastTiles<=4,"nonlocal rebuild");
                 var part=view.Board.Sections.Last(s=>s.Order.Kind==WorkKind.Terrain && s.State==WorkState.Done);
                 int cell=part.Order.Cell;
+                CheckTiles(cell);
                 var ray=new Ray(new Vector3(cell%Width+.5f,10,cell/Width+.5f),Vector3.down);
                 Require(land.Pick(ray)==cell && Physics.Raycast(ray,out var hit,12) &&
                     Math.Abs(hit.point.y-land.Map.Height(cell)*.25f)<.14f,"collider height "+cell);
@@ -102,6 +121,8 @@ namespace Grimbel.Map
             view.Begin();
             for(int i=0;i<150 && view.Earth.Free!=63;i++) view.Advance(SimulationTime.StepDuration);
             Require(view.Earth.Free==63,"concurrent yield");
+            surface=view.Earth.Surface;
+            previous=surface.Tiles.ToDictionary(t=>t.Key,t=>t.Value.sharedMesh);
             foreach(var tool in new[]{Brush.Aufschütten,Brush.Planieren,Brush.Glätten})
             {
                 int cell=tool==Brush.Aufschütten ? first : tool==Brush.Planieren ? first+1 : first+2;
@@ -109,6 +130,7 @@ namespace Grimbel.Map
                 Require(view.PlaceEarth(tool,cell),"plan "+tool);
                 for(int i=0;i<180 && land.Map.Revision==before;i++) view.Advance(SimulationTime.StepDuration);
                 Require(land.Map.Revision==before+1 && view.Earth.Reserved==0,"complete "+tool);
+                CheckTiles(cell);
             }
             // The final smoothing quote depends on a neighbour. Change that
             // neighbour first while the smoothing order is paused.
