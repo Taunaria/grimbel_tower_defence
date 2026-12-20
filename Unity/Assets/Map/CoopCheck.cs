@@ -285,6 +285,24 @@ namespace Grimbel.Map
                         $"progress={job.Progress} workers={workers[0].Cell},{workers[1].Cell} enemy={unit.Cell} " +
                         $"paths={paths} sha256={digest}");
                     yield return Evidence(run + "-" + step, digest);
+                    if (step==thaw-1)
+                    {
+                        // Keep the normal capture above. Also check the warning
+                        // with both routes, the selection and grid over the ice.
+                        var land=GetComponent<GapView>();
+                        view.Hud.ToggleDiagnostic();
+                        land.ShowGrid(true);
+                        land.Aim(Gap);
+                        view.Frame();
+                        yield return rendered;
+                        Require(scenery.GetFloat("_Grid")==1 && scenery.GetFloat("_Frozen")==2,
+                            "warning with grid");
+                        yield return Evidence(run+"-routes-"+step,digest);
+                        land.Aim(-1);
+                        land.ShowGrid(false);
+                        view.Hud.ToggleDiagnostic();
+                        view.Frame();
+                    }
                 }
             }
         }

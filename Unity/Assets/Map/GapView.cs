@@ -39,16 +39,29 @@ namespace Grimbel.Map
 
 #endif
 #if GTD_V5 || GTD_G7
+        readonly ushort[] waterIndices = new ushort[6];
+        internal Mesh WaterMesh => scenery.sharedMesh;
+
         internal void Present(LastGap map)
         {
-#if GTD_G7
-            var prior=scenery.sharedMesh;
-            scenery.sharedMesh=new GapSurface(map,false).Landscape(true,true);
-            Release(prior);
-#endif
+            // A single breach can fill or drain a distant branch. Compare the
+            // confirmed masks, including on rollback, without remeshing trees.
+            bool changed=false;
+            for (int i=0; i<Count; i++)
+            {
+                bool wet=map.HasPondWater(i), wasWet=Map.HasPondWater(i);
+                if (wet!=wasWet)
+                {
+                    for (int k=0; k<6; k++) waterIndices[k]=(ushort)(6*i+(wet ? k : 0));
+                    WaterMesh.SetIndexBufferData(waterIndices,0,6*i,6);
+                }
+                if (wet==wasWet && map.IsTrench(i)==Map.IsTrench(i)) continue;
+                SetCell(map,i);
+                changed=true;
+            }
             Map=map;
             land.gameObject.SetActive(false);
-            UpdateOverlay();
+            if (changed) cells.Apply(false);
         }
 
 #endif
@@ -62,7 +75,9 @@ namespace Grimbel.Map
             terrain.SetFloat("_Pilot",1);
             paint.SetFloat("_Pilot",1);
             var prior=scenery.sharedMesh;
-            scenery.sharedMesh=new GapSurface(new LastGap(),false).Landscape(true,true);
+            Map=new LastGap();
+            scenery.sharedMesh=new GapSurface(Map,false).Landscape(true,true);
+            UpdateOverlay();
             Release(prior);
             Ground=new GroundView(this,eye,terrain,cells);
         }
@@ -102,12 +117,18 @@ namespace Grimbel.Map
             eye.clearFlags = CameraClearFlags.SolidColor;
             eye.backgroundColor = new Color32(0,27,32,255);
             terrain = new Material(highland);
+            terrain.SetFloat("_PondLevel",PondLevelCm*.01f);
             if (Environment.GetCommandLineArgs().Contains("-terrainLite"))
             {
                 terrain.EnableKeyword("GTD_TERRAIN_LITE");
                 Debug.Log("Highland: terrain lite");
             }
             paint = new Material(highland);
+            if (Environment.GetCommandLineArgs().Contains("-waterLite"))
+            {
+                paint.EnableKeyword("GTD_WATER_LITE");
+                Debug.Log("Highland: water lite");
+            }
             paint.SetFloat("_Scenery", 1);
             cells = new Texture2D(Width, Depth, TextureFormat.RGBA32, false, true)
                 { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
@@ -153,7 +174,11 @@ namespace Grimbel.Map
             land.gameObject.SetActive(true);
             var field = new GapSurface(map, Pilot == null && Mission == null);
             var mesh = field.Build();
-            var plants = field.Landscape(Mission != null, flooded: Mission?.Coop is { ThawStep: > 0 });
+            bool dynamicGround=false;
+#if GTD_G7
+            dynamicGround=Mission?.Earth!=null;
+#endif
+            var plants = field.Landscape(Mission != null, dynamicGround, Mission?.Coop is { ThawStep: > 0 });
             var previous=Map;
             var old = land.sharedMesh;
             var oldPlants = scenery.sharedMesh;
@@ -179,6 +204,7 @@ namespace Grimbel.Map
         {
             grid = value;
             terrain.SetFloat("_Grid", value ? 1 : 0);
+            paint.SetFloat("_Grid", value ? 1 : 0);
         }
 
         public int Pick(Ray ray)
@@ -190,16 +216,19 @@ namespace Grimbel.Map
             return Cell(Mathf.FloorToInt(hit.point.x), Mathf.FloorToInt(hit.point.z));
         }
 
+        void SetCell(LastGap map,int i)
+        {
+            var job = map.Planned(i);
+            float ground = i==Gap && Mission?.Coop is { ThawStep: > 0 } ? .5f :
+                map.IsTrench(i) ? (map.HasPondWater(i) ? .75f : 1) : Pond(i) ? .25f : 0;
+            cells.SetPixel(i % Width, i / Width, new Color(Road(i) ? 1 : 0,
+                ground, Wall(i) ? 1 : Site(i) != Plot.None ? .5f : 0,
+                job.HasValue ? (1+(int)job.Value)*.25f : 0));
+        }
+
         public void UpdateOverlay()
         {
-            for (int i = 0; i < Count; i++)
-            {
-                var job = Map.Planned(i);
-                float ground = Map.IsTrench(i) ? (Map.HasPondWater(i) ? .75f : 1) : Pond(i) ? .25f : 0;
-                cells.SetPixel(i % Width, i / Width, new Color(Road(i) ? 1 : 0,
-                    ground, Wall(i) ? 1 : Site(i) != Plot.None ? .5f : 0,
-                    job.HasValue ? (1+(int)job.Value)*.25f : 0));
-            }
+            for (int i = 0; i < Count; i++) SetCell(Map,i);
             cells.Apply(false);
             Highlight(-1);
         }
@@ -208,6 +237,7 @@ namespace Grimbel.Map
         {
             hover = i;
             terrain.SetVector("_Hover", new Vector4(i % Width, i / Width, 0, 0));
+            paint.SetVector("_Hover", new Vector4(i % Width, i / Width, 0, 0));
         }
 
         public void FinishSection()

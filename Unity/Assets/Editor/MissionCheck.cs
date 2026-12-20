@@ -135,17 +135,20 @@ public static class MissionCheck
             var mesh=GameObject.Find("Fichten und Tümpel").GetComponent<MeshFilter>().sharedMesh;
             var vertices=mesh.vertices;
             var colors=mesh.colors;
+            var indices=mesh.triangles;
             int[] faces=new int[Count];
-            for(int i=0;i<vertices.Length;i+=3)
+            for(int i=0;i<indices.Length;i+=3)
             {
-                if(colors[i].a!=0) continue;
-                var center=(vertices[i]+vertices[i+1]+vertices[i+2])/3;
+                int a=indices[i], b=indices[i+1], c=indices[i+2];
+                if(colors[a].a!=0 || (a==b && b==c)) continue; // inactive water slot
+                Require(a!=b && b!=c && a!=c,"Broken water triangle");
+                var center=(vertices[a]+vertices[b]+vertices[c])/3;
                 int cell=Cell((int)center.x,(int)center.z);
                 faces[cell]++;
                 for(int j=i;j<i+3;j++)
                 {
-                    var p=vertices[j];
-                    Require(Mathf.Abs(p.y-1.04f)<.0001f,"Water level");
+                    var p=vertices[indices[j]];
+                    Require(Mathf.Abs(p.y-PondLevelCm*.01f)<.0001f,"Water level");
                     if(!Pond(cell))
                         Require(p.x==Mathf.Round(p.x) && p.z==Mathf.Round(p.z),"Trench edge");
                 }

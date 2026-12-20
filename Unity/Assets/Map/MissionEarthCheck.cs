@@ -42,6 +42,21 @@ namespace Grimbel.Map
                 view.Game.Capture().Pending.Length==0 && earth.Reserved==0,"invalid plan changed state");
 
             int revision=0;
+            var water=land.WaterMesh;
+            var initialIndices=water.triangles;
+            void CheckWater(LastGap map)
+            {
+                Require(land.WaterMesh==water,"scenery replaced by earthwork");
+                var indices=water.triangles;
+                for(int i=0;i<Count;i++)
+                {
+                    bool wet=map.HasPondWater(i);
+                    for(int k=0;k<6;k++)
+                        Require(indices[6*i+k]==6*i+(wet ? k : 0),"shore mesh "+i);
+                }
+                Require(indices.Skip(6*Count).SequenceEqual(initialIndices.Skip(6*Count)),"tree indices changed");
+            }
+            CheckWater(land.Map);
             // A count alone would miss a stale tile exchanged for an unrelated one.
             // A changed field touches its own four-field tile and a one-field halo.
             var previous=surface.Tiles.ToDictionary(t=>t.Key,t=>t.Value.sharedMesh);
@@ -73,6 +88,7 @@ namespace Grimbel.Map
                 var part=view.Board.Sections.Last(s=>s.Order.Kind==WorkKind.Terrain && s.State==WorkState.Done);
                 int cell=part.Order.Cell;
                 CheckTiles(cell);
+                CheckWater(land.Map);
                 var ray=new Ray(new Vector3(cell%Width+.5f,10,cell/Width+.5f),Vector3.down);
                 Require(land.Pick(ray)==cell && Physics.Raycast(ray,out var hit,12) &&
                     Math.Abs(hit.point.y-land.Map.Height(cell)*.25f)<.14f,"collider height "+cell);
@@ -108,6 +124,7 @@ namespace Grimbel.Map
             Require(view.PlaceEarth(Brush.Rampe,Cell(12,6)) && earth.Reserved==3,"ramp reserve");
             yield return Until(6);
             Require(earth.Free==90 && earth.Reserved==0,"ramp balance");
+            var dry=land.Map;
             Require(view.PlaceEarth(Brush.Graben,shore,shore-1,shore-2,shore-2+Width),"shore bend");
             yield return Until(8);
             Require(land.Map.HasPondWater(shore) && land.Map.HasPondWater(shore-1) &&
@@ -121,6 +138,13 @@ namespace Grimbel.Map
             yield return Until(10);
             Require(earth.Free==198 && land.Map.IsTrench(shore),"shore completion");
             Require(land.Map.HasPondWater(shore-2+Width),"dry pond branch");
+            // Exercise the same presentation rollback as a rejected terrain commit.
+            var flooded=land.Map;
+            land.Present(dry);
+            CheckWater(dry);
+            land.Present(flooded);
+            CheckWater(flooded);
+            Debug.Log("T4 PASS · connected water, rollback and stable scenery");
             view.Frame();
             yield return rendered;
             Capture("Ufer");

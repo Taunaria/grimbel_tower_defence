@@ -5,6 +5,7 @@ Shader "Grimbel/Highland"
         [HideInInspector] _Cull ("Cull", Float) = 2
         _Cells ("Cells", 2D) = "black" {}
         _Grid ("Grid", Float) = 0
+        [HideInInspector] _PondLevel ("Pond level", Float) = 1.04
         [HideInInspector] _TerrainZoom ("Terrain zoom", Float) = 1
         _Scenery ("Scenery", Float) = 0
         [HideInInspector] _VillageTime ("Village seconds", Float) = 0
@@ -20,13 +21,14 @@ Shader "Grimbel/Highland"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_local_fragment _ GTD_TERRAIN_LITE
+            #pragma multi_compile_local_fragment _ GTD_WATER_LITE
             #include_with_pragmas "Assets/Map/BoardLight.hlsl"
 
             TEXTURE2D(_Cells);
             SAMPLER(sampler_Cells);
             float4 _Cells_TexelSize;
             float _Grid, _Scenery, _Pilot, _Frozen, _VillageTime;
-            float _TerrainZoom;
+            float _TerrainZoom, _PondLevel;
             float2 _Hover;
             float _SeparateInk;
             #include "Assets/Map/BoardInk.hlsl"
@@ -114,6 +116,30 @@ Shader "Grimbel/Highland"
             }
             #endif
 
+            // Green encodes land (0), pond (.25), weather crossing (.5),
+            // shallow trench (.75) and dry trench (1). Point sampled, no history.
+            float groundAt(float2 cell)
+            {
+                return SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5)*_Cells_TexelSize.xy).g;
+            }
+
+            float2 waterMask(float g)
+            {
+                return 1-step(.12,float2(min(abs(g-.25),abs(g-.75)),abs(g-.5)));
+            }
+
+            float bankMoisture(float2 cell, float2 local, float g, float height, float edge)
+            {
+                float2 side = step(0,local)*2-1;
+                float2 reach = smoothstep(.16,.53,abs(local)+edge*.055);
+                float2 wet = waterMask(g);
+                wet = max(wet,reach.x*waterMask(groundAt(cell+float2(side.x,0))));
+                wet = max(wet,reach.y*waterMask(groundAt(cell+float2(0,side.y))));
+                float2 above = height - float2(_PondLevel,1.49) + edge*.09;
+                wet *= 1-smoothstep(.03,float2(.45,.22),above);
+                return max(wet.x,wet.y);
+            }
+
             float3 groundColor(Varyings i, float3 normal)
             {
                 float2 p = i.world.xz;
@@ -181,6 +207,12 @@ Shader "Grimbel/Highland"
                 color *= 1 + .12*grain + .07*edge;
                 if (i.tint.b > .5 && i.tint.r < .1) color = lerp(color,float3(.82,.61,.32),.78);
                 if (i.tint.g > .5 && i.tint.r < .1) color = lerp(color,float3(.33,.47,.54),.78);
+                if (y < 1.78 && data.b < .1 && i.tint.r < .1)
+                {
+                    float wet = bankMoisture(cell,local,data.g,y,edge)*(1-road);
+                    color = lerp(color,color*float3(.48,.58,.68)+float3(.012,.009,.008),wet);
+                    roughness = lerp(roughness,.42,wet);
+                }
                 if (i.tint.r > .5)
                 {
                     shadeNormal = normal;
@@ -204,13 +236,6 @@ Shader "Grimbel/Highland"
                 return color*(1-ink.a)+ink.rgb;
             }
 
-            // The green channel encodes meadow (0), pond (.25), wet trench (.75) and dry trench (1).
-            float bank(float2 cell)
-            {
-                float g = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5)*_Cells_TexelSize.xy).g;
-                return step(.12,min(abs(g-.25),abs(g-.75)));
-            }
-
             float3 waterColor(float2 p, bool crossing)
             {
                 float2 local = frac(p)-.5;
@@ -218,11 +243,13 @@ Shader "Grimbel/Highland"
                 float2 edge = abs(local);
                 if (!crossing)
                 {
-                    edge *= float2(bank(floor(p)+float2(side.x,0)),bank(floor(p)+float2(0,side.y)));
-                    edge = max(edge,bank(floor(p))*.5);
+                    float2 cell = floor(p);
+                    edge *= 1-float2(waterMask(groundAt(cell+float2(side.x,0))).x,
+                                     waterMask(groundAt(cell+float2(0,side.y))).x);
+                    edge = max(edge,(1-waterMask(groundAt(cell)).x)*.5);
                 }
                 float rim = max(edge.x,edge.y);
-                float2 q = p - _VillageTime*float2(.18,.045);
+                float2 q = p - _VillageTime*float2(.13,.034);
                 float row = q.y*3.4 + .12*sin(q.x*4+q.y*2);
                 float lane = floor(row);
                 float along = q.x*.83 + lane*.37;
@@ -231,9 +258,21 @@ Shader "Grimbel/Highland"
                 float aa = max(.01,fwidth(row)*.55);
                 float shine = (1-smoothstep(.08-aa,.08+aa,lineDistance)) *
                     (1-smoothstep(.09+.26*lengthMix,.16+.26*lengthMix,abs(frac(along)-.5)));
-                float3 base = lerp(float3(.005,.20,.32),float3(.018,.40,.53),field(p*1.35));
-                float3 water = lerp(base,float3(.21,.76,.88),shine*.77*(1-smoothstep(.27,.44,rim)));
-                return lerp(water,float3(.065,.48,.56),smoothstep(.41,.5,rim));
+                float3 deep = float3(.006,.21,.32);
+                float foam = 0;
+                #if !defined(GTD_WATER_LITE)
+                float tone = field(p*1.25);
+                deep += float3(.008,.102,.127)*tone;
+                rim += (tone-.5)*.064;
+                // Broken highlights along the bank, well below ice brightness.
+                float width = max(.018,fwidth(rim));
+                foam = (1-smoothstep(.008,.008+width,abs(rim-.432))) *
+                       smoothstep(.53,.82,field(p*3.1+q*.5));
+                #endif
+                float shallow = smoothstep(.075,.49,rim);
+                float3 water = lerp(deep,float3(.047,.48,.46),shallow);
+                water *= 1-.22*smoothstep(.45,.51,rim);
+                return lerp(water,float3(.39,.84,.83),.46*shine*(1-shallow)+.44*foam);
             }
 
             float segment(float2 p, float2 a, float2 b)
@@ -275,8 +314,11 @@ Shader "Grimbel/Highland"
                 if (i.tint.a < .1)
                 {
                     bool crossing = i.tint.a > .02;
-                    if (crossing && _Frozen > .5) return half4(iceColor(frac(i.world.xz))*light,1);
-                    return half4(waterColor(i.world.xz,crossing)*light,1);
+                    float2 p = i.world.xz;
+                    half3 color = crossing && _Frozen > .5 ? iceColor(frac(p)) : waterColor(p,crossing);
+                    float planned = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,p*_Cells_TexelSize.xy).a;
+                    float4 ink = boardInk(p,1,planned);
+                    return half4(color*light*(1-ink.a)+ink.rgb,1);
                 }
                 return half4(i.tint.rgb * light,1);
             }

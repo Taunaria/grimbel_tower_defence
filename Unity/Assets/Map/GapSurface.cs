@@ -92,6 +92,22 @@ namespace Grimbel.Map
                     Face(Point(k), top, Point(k+1), tint * (.82f + .3f * Roll()));
             }
 
+            // In the earthworks view reserve two triangles per cell at the start
+            // of the mesh. Keep their upward normals even while a slot is dry.
+            void Water(int i)
+            {
+                float margin = Pond(i) ? .16f : 0;
+                float span = 1 + 2 * margin;
+                Vector3 a = new(i%Width-margin, PondLevelCm*.01f, i/Width-margin);
+                Vector3 b = a + Vector3.forward * span;
+                Vector3 c = b + Vector3.right * span, d = a + Vector3.right * span;
+                Color water = new(.04f, .52f, .64f, 0);
+                Face(a,b,c,water);
+                Face(a,c,d,water);
+            }
+            if (dynamicGround)
+                for (int i = 0; i < Count; i++) Water(i);
+
             for (int i = 0; i < Count; i++)
             {
                 int x = i % Width, z = i / Width;
@@ -106,14 +122,7 @@ namespace Grimbel.Map
                 }
                 if (map.HasPondWater(i))
                 {
-                    // Only the sloping pond banks need overlap. Keep the sharp trench edges exact.
-                    float margin = Pond(i) ? .16f : 0;
-                    float span = 1 + 2 * margin;
-                    Vector3 a = new(x-margin, PondLevelCm*.01f, z-margin), b = a + Vector3.forward * span;
-                    Vector3 c = b + Vector3.right * span, d = a + Vector3.right * span;
-                    Color water = new(.04f, .52f, .64f, 0);
-                    Face(a,b,c,water);
-                    Face(a,c,d,water);
+                    if (!dynamicGround) Water(i);
                     continue;
                 }
 #if GTD_V5 || GTD_G7
@@ -154,11 +163,19 @@ namespace Grimbel.Map
                 }
             }
             var mesh = new Mesh { name = "Ufer und Tannen" };
+            if (dynamicGround) mesh.MarkDynamic();
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetUVs(0,wind);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
+            if (dynamicGround)
+            {
+                for (int i = 0; i < Count; i++)
+                    if (!map.HasPondWater(i))
+                        for (int k = 0; k < 6; k++) triangles[6*i+k] = 6*i;
+                mesh.SetTriangles(triangles, 0, false);
+            }
             return mesh;
         }
     }
