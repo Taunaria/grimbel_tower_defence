@@ -160,6 +160,10 @@ Raster und Wege. Bei aktiven Wegen sieht man Fußweg und Kletterroute. Weiß
 zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
 
 - 1 wählt den Graben. Mit gedrückter linker Maustaste über freie Felder ziehen.
+  Sobald ein fertiger Graben seitlich an den See anschließt, füllen sich alle
+  verbundenen Abschnitte unterhalb des Wasserspiegels. Diagonaler Kontakt
+  reicht nicht. Das flache Wasser bleibt mit der üblichen Grabenverzögerung
+  durchquerbar.
 - 2 wählt die Mauer für die Lücke, 3 die Balliste für den Wachturm.
   Beide benötigen jeweils den ganzen Startvorrat von 6 Stein und 2 Holz.
 - Ziel und Kosten prüfen und den Bau unten bestätigen. Rechtsklick oder

@@ -204,11 +204,11 @@ Shader "Grimbel/Highland"
                 return color*(1-ink.a)+ink.rgb;
             }
 
-            // The green channel encodes meadow (0), pond (.25) and trench (1).
+            // The green channel encodes meadow (0), pond (.25), wet trench (.75) and dry trench (1).
             float bank(float2 cell)
             {
                 float g = SAMPLE_TEXTURE2D(_Cells,sampler_Cells,(cell+.5)*_Cells_TexelSize.xy).g;
-                return step(.12,abs(g-.25));
+                return step(.12,min(abs(g-.25),abs(g-.75)));
             }
 
             float3 waterColor(float2 p, bool crossing)

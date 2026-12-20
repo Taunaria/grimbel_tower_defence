@@ -104,10 +104,13 @@ namespace Grimbel.Map
                     Face(a,c,d,crossing);
                     continue;
                 }
-                if (Pond(i))
+                if (map.HasPondWater(i))
                 {
-                    Vector3 a = new(x-.16f, 1.04f, z-.16f), b = a + Vector3.forward * 1.32f;
-                    Vector3 c = b + Vector3.right * 1.32f, d = a + Vector3.right * 1.32f;
+                    // Only the sloping pond banks need overlap. Keep the sharp trench edges exact.
+                    float margin = Pond(i) ? .16f : 0;
+                    float span = 1 + 2 * margin;
+                    Vector3 a = new(x-margin, PondLevelCm*.01f, z-margin), b = a + Vector3.forward * span;
+                    Vector3 c = b + Vector3.right * span, d = a + Vector3.right * span;
                     Color water = new(.04f, .52f, .64f, 0);
                     Face(a,b,c,water);
                     Face(a,c,d,water);

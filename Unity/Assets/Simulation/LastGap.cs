@@ -14,8 +14,10 @@ namespace Grimbel.Simulation
         public const int Entrance = 7 * Width + 1, Goal = 7 * Width + 20, Gap = 7 * Width + 11;
         public const int Tower = 4 * Width + 12;
         public const string Id = "die-letzte-luecke";
+        public const int PondLevelCm = 104;
         private const int MinHeight = 2, MaxHeight = 20;
         private readonly int[] heights = new int[Count];
+        private bool[] pondWater;
         private readonly bool[] trenches = new bool[Count];
         private readonly List<(int cell, Earthwork work)> pending = new();
 
@@ -50,6 +52,44 @@ namespace Grimbel.Simulation
         {
             int dx = cell % Width - 15, dz = cell / Width - 11;
             return 4 * dx * dx + 7 * dz * dz <= 28;
+        }
+
+        // Shallow water changes the surface, not the bed or the travel cost.
+        // Derive it from finished terrain so loading and completion order agree.
+        public bool HasPondWater(int cell)
+        {
+            pondWater ??= TracePondWater();
+            return pondWater[cell];
+        }
+
+        private bool[] TracePondWater()
+        {
+            var wet = new bool[Count];
+            var queue = new Queue<int>();
+            for (int i = 0; i < Count; i++)
+            {
+                if (!Pond(i)) continue;
+                wet[i] = true;
+                queue.Enqueue(i);
+            }
+
+            void Spread(int next)
+            {
+                if (next < 0 || wet[next] || !trenches[next] || heights[next] * 25 >= PondLevelCm) return;
+                wet[next] = true;
+                queue.Enqueue(next);
+            }
+
+            while (queue.Count > 0)
+            {
+                int i = queue.Dequeue();
+                int x = i % Width, z = i / Width;
+                Spread(Cell(x - 1, z));
+                Spread(Cell(x + 1, z));
+                Spread(Cell(x, z - 1));
+                Spread(Cell(x, z + 1));
+            }
+            return wet;
         }
 
         public LastGap()
@@ -102,6 +142,7 @@ namespace Grimbel.Simulation
         {
             heights[cell] = height;
             trenches[cell] = trench;
+            pondWater = null;
             Revision++;
         }
 
@@ -113,10 +154,8 @@ namespace Grimbel.Simulation
         {
             if (Remaining == 0 || Next != cell) return false;
             var work = pending[0].work;
-            heights[cell] = Target(cell, work);
-            trenches[cell] = work == Earthwork.Trench;
+            Publish(cell, Target(cell, work), work == Earthwork.Trench);
             pending.RemoveAt(0);
-            Revision++;
             return true;
         }
 

@@ -93,6 +93,8 @@ namespace Grimbel.Map
             Require(earth.Free==90 && earth.Reserved==0,"ramp balance");
             Require(view.PlaceEarth(Brush.Graben,shore,shore-1,shore-2,shore-2+Width),"shore bend");
             yield return Until(8);
+            Require(land.Map.HasPondWater(shore) && land.Map.HasPondWater(shore-1) &&
+                strip.All(land.Map.HasPondWater),"pond did not reach the existing trench across the tile boundary");
             view.Change(WorkAction.Pause);
             view.Begin();
             for(int i=0;i<10;i++) Tick();
@@ -101,6 +103,7 @@ namespace Grimbel.Map
             view.Change(WorkAction.Resume);
             yield return Until(10);
             Require(earth.Free==198 && land.Map.IsTrench(shore),"shore completion");
+            Require(land.Map.HasPondWater(shore-2+Width),"dry pond branch");
             view.Frame();
             yield return rendered;
             Capture("Ufer");
@@ -117,6 +120,7 @@ namespace Grimbel.Map
                 land.Map.Height(site-1)==6,"partial cancellation");
 
             view.Restart();
+            Require(!land.Map.HasPondWater(shore) && !strip.Any(land.Map.HasPondWater),"water after restart");
             Require(view.PlaceEarth(Brush.Abtragen,first) && view.PlaceEarth(Brush.Graben,first+1,first+2),"same tile");
             view.Begin();
             for(int i=0;i<150 && view.Earth.Free!=63;i++) view.Advance(SimulationTime.StepDuration);

@@ -188,8 +188,9 @@ namespace Grimbel.Map
             for (int i = 0; i < Count; i++)
             {
                 var job = Map.Planned(i);
+                float ground = Map.IsTrench(i) ? (Map.HasPondWater(i) ? .75f : 1) : Pond(i) ? .25f : 0;
                 cells.SetPixel(i % Width, i / Width, new Color(Road(i) ? 1 : 0,
-                    Map.IsTrench(i) ? 1 : Pond(i) ? .25f : 0, Wall(i) ? 1 : Site(i) != Plot.None ? .5f : 0,
+                    ground, Wall(i) ? 1 : Site(i) != Plot.None ? .5f : 0,
                     job.HasValue ? (1+(int)job.Value)*.25f : 0));
             }
             cells.Apply(false);

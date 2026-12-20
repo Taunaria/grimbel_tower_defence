@@ -73,6 +73,80 @@ public class LastGapTests
     }
 
     [Fact]
+    public void PondFillsConnectedTrenchesOnlyWhenTheShoreIsOpen()
+    {
+        var map = new LastGap();
+        int shore = Cell(15,8), bend = Cell(14,8), end = Cell(14,7);
+        Assert.True(map.HasPondWater(Cell(15,9)));
+        foreach (int i in new[] { end, bend, shore })
+            Assert.True(map.Plan(i, Earthwork.Trench));
+        Assert.True(map.Complete(end));
+        Assert.True(map.Complete(bend));
+        Assert.False(map.HasPondWater(shore));
+        Assert.False(map.HasPondWater(bend)); // Only diagonal contact with the pond.
+        Assert.False(map.HasPondWater(end));
+        int cost = map.TravelCost(bend, end);
+        Assert.Equal(10 + 18, cost); // Road plus the existing shallow trench penalty.
+
+        var cancelled = Load(map.Save());
+        Assert.Equal(shore, cancelled.Next);
+        Assert.False(cancelled.HasPondWater(bend));
+        cancelled.Cancel();
+        Assert.False(cancelled.Complete(shore));
+        Assert.True(cancelled.IsTrench(bend));
+        Assert.False(Load(cancelled.Save()).HasPondWater(end));
+
+        Assert.True(map.Complete(shore));
+        Assert.True(map.HasPondWater(shore));
+        Assert.True(map.HasPondWater(bend));
+        Assert.True(map.HasPondWater(end));
+        Assert.Equal(cost, map.TravelCost(bend, end));
+        var loaded = Load(map.Save());
+        Assert.True(loaded.HasPondWater(end));
+        Assert.True(loaded.Plan(bend, Earthwork.Fill));
+        Assert.True(loaded.Complete(bend));
+        Assert.False(loaded.HasPondWater(end));
+        Assert.True(loaded.HasPondWater(shore));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EitherBuildOrderFillsBothBranchesButNotAnIsolatedTrench(bool shoreFirst)
+    {
+        int shore = Cell(15,8), bend = Cell(14,8), west = Cell(13,8), south = Cell(14,7);
+        int isolated = Cell(12,7);
+        var map = new LastGap();
+        var order = shoreFirst ? new[] { shore, bend, west, south } : new[] { south, west, bend, shore };
+        Assert.True(map.Plan(isolated, Earthwork.Trench));
+        Assert.True(map.Complete(isolated));
+        foreach (int i in order) Assert.True(map.Plan(i, Earthwork.Trench));
+        foreach (int i in order)
+        {
+            Assert.True(map.Complete(i));
+            foreach (int cell in order)
+                Assert.Equal(map.IsTrench(shore) && map.IsTrench(cell), map.HasPondWater(cell));
+            Assert.False(map.HasPondWater(isolated));
+        }
+        var loaded = Load(map.Save());
+        Assert.All(order, cell => Assert.True(loaded.HasPondWater(cell)));
+        Assert.False(loaded.HasPondWater(isolated));
+    }
+
+    [Fact]
+    public void PondWaterStopsAtRaisedTrenchBed()
+    {
+        var map = new LastGap();
+        foreach (int x in new[] { 12, 11, 10, 9 })
+        {
+            int cell = Cell(x,11);
+            Assert.True(map.Plan(cell, Earthwork.Trench));
+            Assert.True(map.Complete(cell));
+            Assert.Equal(x != 9, map.HasPondWater(cell));
+        }
+    }
+
+    [Fact]
     public void SaveOnSlopeAndContinueFromSameSurface()
     {
         var map = new LastGap();

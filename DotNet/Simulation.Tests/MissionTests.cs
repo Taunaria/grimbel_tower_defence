@@ -153,6 +153,35 @@ public class MissionTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void PondConnectionSurvivesMissionReloadAndClearsOnRestart()
+    {
+        int end = Cell(14,7), bend = Cell(14,8), shore = Cell(15,8);
+        var game = New();
+        void Dig(int id, int cell) => game.Schedule(new PlanCommand
+        {
+            Step = game.Step + 1, Order = id, Author = "Ada", Settlement = "Dorf",
+            Work = WorkCommand.Build(id, WorkKind.Trench, cell)
+        });
+        LastGap Terrain() => Load(game.Construction.Capture().Map);
+
+        Dig(1, end);
+        Dig(2, bend);
+        Run(game, 200);
+        Assert.True(Terrain().IsTrench(end) && Terrain().IsTrench(bend));
+        Dig(3, shore);
+        Run(game, 1);
+        game = Reload(game);
+        Assert.False(Terrain().HasPondWater(end));
+        Run(game, 120);
+        game = Reload(game);
+        Assert.True(Terrain().HasPondWater(end));
+        Assert.Equal(28, game.Construction.TravelCost(bend, end));
+        game = game.RestartMission();
+        Assert.False(Terrain().HasPondWater(end));
+        Assert.False(Terrain().IsTrench(shore));
+    }
+
+    [Fact]
     public void OnlyCompletedTrenchSlowsTravel()
     {
         long Arrival(long? start)

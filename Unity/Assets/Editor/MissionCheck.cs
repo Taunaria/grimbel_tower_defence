@@ -112,6 +112,76 @@ public static class MissionCheck
         }
     }
 
+    private static void CheckPond(Camera camera,GapView land)
+    {
+        var view=land.Mission;
+        int shore=Cell(15,8), bend=Cell(14,8), end=Cell(14,7);
+        int[] channel={ end,bend,shore };
+        void Dig(params int[] cells)
+        {
+            Require(view.Place(WorkKind.Trench,cells),"Plan pond trench");
+            view.Begin();
+            for(int i=0;i<200 && !cells.All(land.Map.IsTrench);i++)
+                view.Advance(SimulationTime.StepDuration);
+            Require(cells.All(land.Map.IsTrench),"Incomplete pond trench");
+        }
+
+        void Check(bool wet)
+        {
+            var loaded=LastGap.Load(view.Board.Map);
+            Require(channel.All(i=>land.Map.HasPondWater(i)==wet && loaded.HasPondWater(i)==wet),
+                "Pond mismatch between view and saved terrain");
+            // Check the published geometry, independently of the simulation flags.
+            var mesh=GameObject.Find("Fichten und Tümpel").GetComponent<MeshFilter>().sharedMesh;
+            var vertices=mesh.vertices;
+            var colors=mesh.colors;
+            int[] faces=new int[Count];
+            for(int i=0;i<vertices.Length;i+=3)
+            {
+                if(colors[i].a!=0) continue;
+                var center=(vertices[i]+vertices[i+1]+vertices[i+2])/3;
+                int cell=Cell((int)center.x,(int)center.z);
+                faces[cell]++;
+                for(int j=i;j<i+3;j++)
+                {
+                    var p=vertices[j];
+                    Require(Mathf.Abs(p.y-1.04f)<.0001f,"Water level");
+                    if(!Pond(cell))
+                        Require(p.x==Mathf.Round(p.x) && p.z==Mathf.Round(p.z),"Trench edge");
+                }
+            }
+            Require(channel.All(i=>faces[i]==(wet ? 2 : 0)) && faces[Cell(15,9)]==2,"Water mesh");
+        }
+
+        view.Restart();
+        Dig(end,bend);
+        Check(false);
+        Require(view.Place(WorkKind.Trench,shore),"Plan shore");
+        view.Advance(SimulationTime.StepDuration);
+        Check(false);
+        view.Change(WorkAction.Cancel);
+        view.Advance(SimulationTime.StepDuration);
+        Require(view.Board.Sections.Last().State==WorkState.Cancelled && !land.Map.IsTrench(shore),
+            "Shore cancellation");
+        Check(false);
+        Capture(camera,view,"Seegraben-vorher");
+        var pose=(camera.transform.position,camera.transform.rotation,camera.orthographicSize);
+        Dig(shore);
+        Check(true);
+        Capture(camera,view,"Seegraben-nachher");
+        Require(pose==(camera.transform.position,camera.transform.rotation,camera.orthographicSize),
+            "Pond camera changed");
+        view.Restart();
+        Check(false);
+        Require(!channel.Any(land.Map.IsTrench),"Trench survived restart");
+        Dig(shore);
+        Require(land.Map.HasPondWater(shore) && !land.Map.HasPondWater(bend),"Shore first");
+        Dig(bend,end,Cell(13,8));
+        Check(true);
+        Require(land.Map.HasPondWater(Cell(13,8)),"Dry branch");
+        Debug.Log("MissionCheck pond passed: both orders, cancel, restart, branch, reload, mesh and camera");
+    }
+
     public static void Run()
     {
         ProjectCheck.Run();
@@ -149,6 +219,7 @@ public static class MissionCheck
             view.Begin();
             view.Advance(TimeSpan.FromSeconds(30));
             Require(land.Map.IsTrench(Gap-1) && land.Map.IsTrench(Gap),"Trench mesh");
+            CheckPond(camera,land);
             view.Restart();
             view.Begin();
             view.Advance(TimeSpan.FromSeconds(120));
