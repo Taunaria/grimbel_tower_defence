@@ -26,7 +26,14 @@ namespace Grimbel.Simulation
         public Materials Free => stocks[0];
         public bool Separate => stocks.Length == 2;
         private int VillageOf(int worker) => Separate ? worker : 0;
-        internal ITerrainOrders Earth { get; set; }
+        internal ITerrainOrders Earth { get; private set; }
+        public SurfaceWater Water => map.Water;
+
+        internal void AttachTerrain(ITerrainOrders orders)
+        {
+            Earth = orders;
+            if (orders is IWaterGround) map.Water = new SurfaceWater(map);
+        }
         public bool TowerDamaged { get; internal set; }
         public int RepairWood { get; internal set; }
         internal Materials Initial => initial;
@@ -409,7 +416,7 @@ namespace Grimbel.Simulation
                                 workers[j] = Idle(workers[j].Cell);
                         return;
                     }
-                    map.Publish(order.Cell, height, trench);
+                    map.Publish(order.Cell, height, trench, Earth as IWaterGround);
                     foreach (var support in sections)
                         if (support.Remnant && !Loaded(support)) support.Removed = true;
                 }

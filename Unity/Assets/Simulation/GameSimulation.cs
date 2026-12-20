@@ -60,7 +60,7 @@ namespace Grimbel.Simulation
         {
             var game = new GameSimulation(LastGap.Id, LastGapMission.Version, seed)
                 { Construction = new Construction(stock, separate: separate), Allies = ResolveAllies(separate, allies) };
-            game.Construction.Earth = earth;
+            game.Construction.AttachTerrain(earth);
             game.Mission = new LastGapMission(game.Construction, rules ?? new MissionRules());
             game.Mission.UpdateWeather(0);
             return game;
@@ -84,7 +84,7 @@ namespace Grimbel.Simulation
         public static GameSimulation CreateGroundMission(ITerrainOrders orders)
         {
             var game = CreateLastGap("last-gap-ground-1", 758, new Materials(6, 2));
-            game.Construction.Earth = orders ?? throw new ArgumentNullException(nameof(orders));
+            game.Construction.AttachTerrain(orders ?? throw new ArgumentNullException(nameof(orders)));
             game.Construction.RepairWood = 1;
             game.Mission = new LastGapMission(game.Construction, new MissionRules());
             return game;
@@ -173,6 +173,7 @@ namespace Grimbel.Simulation
             }
             Mission?.UpdateWeather(Step);
             var completed = Construction?.Tick() ?? Array.Empty<int>();
+            Construction?.Water?.Tick();
             return new StepCompleted(Step, randomState,
                 changes == null ? Array.Empty<PlanCommand>() : changes.AsReadOnly(), completed,
                 Mission?.Tick(Step, changes, completed.Count > 0));

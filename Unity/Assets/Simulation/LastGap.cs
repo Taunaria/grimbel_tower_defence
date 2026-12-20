@@ -18,6 +18,7 @@ namespace Grimbel.Simulation
         private const int MinHeight = 2, MaxHeight = 20;
         private readonly int[] heights = new int[Count];
         private bool[] pondWater;
+        public SurfaceWater Water { get; internal set; }
         private readonly bool[] trenches = new bool[Count];
         private readonly List<(int cell, Earthwork work)> pending = new();
 
@@ -55,9 +56,10 @@ namespace Grimbel.Simulation
         }
 
         // Shallow water changes the surface, not the bed or the travel cost.
-        // Derive it from finished terrain so loading and completion order agree.
+        // Classic maps derive connectivity. The solo mission retains water between ticks.
         public bool HasPondWater(int cell)
         {
+            if (Water != null) return Water.Wet(cell);
             pondWater ??= TracePondWater();
             return pondWater[cell];
         }
@@ -138,11 +140,12 @@ namespace Grimbel.Simulation
             return true;
         }
 
-        internal void Publish(int cell, int height, bool trench)
+        internal void Publish(int cell, int height, bool trench, IWaterGround ground = null)
         {
             heights[cell] = height;
             trenches[cell] = trench;
             pondWater = null;
+            Water?.SetBed(cell, height, ground);
             Revision++;
         }
 
@@ -171,7 +174,7 @@ namespace Grimbel.Simulation
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
             writer.Write(Id);
-            writer.Write(1);
+            writer.Write(Water == null ? 1 : 2);
             writer.Write(Revision);
             for (int i = 0; i < Count; i++)
             {
@@ -184,13 +187,16 @@ namespace Grimbel.Simulation
                 writer.Write(item.cell);
                 writer.Write((byte)item.work);
             }
+            Water?.Write(writer, this);
             return stream.ToArray();
         }
 
         public static LastGap Load(byte[] data)
         {
             using var reader = new BinaryReader(new MemoryStream(data));
-            if (reader.ReadString() != Id || reader.ReadInt32() != 1)
+            string id = reader.ReadString();
+            int format = reader.ReadInt32();
+            if (id != Id || (format != 1 && format != 2))
                 throw new InvalidDataException("Unknown map or terrain format.");
             var map = new LastGap { Revision = reader.ReadInt32() };
             for (int i = 0; i < Count; i++)
@@ -211,6 +217,11 @@ namespace Grimbel.Simulation
                 int cell = reader.ReadInt32(), work = reader.ReadByte();
                 if (work > (int)Earthwork.Trench || !map.Plan(cell, (Earthwork)work))
                     throw new InvalidDataException("Invalid earthwork.");
+            }
+            if (format == 2)
+            {
+                map.Water = new SurfaceWater(map);
+                map.Water.Read(reader);
             }
             if (reader.BaseStream.Position != data.Length) throw new InvalidDataException("Trailing data.");
             return map;

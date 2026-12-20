@@ -13,7 +13,8 @@ namespace Grimbel.Map
         [SerializeField] private Shader highland;
         public LastGap Map { get; private set; }
         private Camera eye;
-        private MeshFilter land, scenery;
+        private MeshFilter land, scenery, waterLayer;
+        private readonly WaterSurface waterSurface = new();
         private MeshCollider surface;
         private Material terrain, paint;
         private Texture2D cells;
@@ -40,7 +41,7 @@ namespace Grimbel.Map
 #endif
 #if GTD_V5 || GTD_G7
         readonly ushort[] waterIndices = new ushort[6];
-        internal Mesh WaterMesh => scenery.sharedMesh;
+        internal Mesh WaterMesh => waterLayer.sharedMesh;
 
         internal void Present(LastGap map)
         {
@@ -50,15 +51,16 @@ namespace Grimbel.Map
             for (int i=0; i<Count; i++)
             {
                 bool wet=map.HasPondWater(i), wasWet=Map.HasPondWater(i);
-                if (wet!=wasWet)
+                if (map.Water == null && wet!=wasWet)
                 {
                     for (int k=0; k<6; k++) waterIndices[k]=(ushort)(6*i+(wet ? k : 0));
-                    WaterMesh.SetIndexBufferData(waterIndices,0,6*i,6);
+                    scenery.sharedMesh.SetIndexBufferData(waterIndices,0,6*i,6);
                 }
                 if (wet==wasWet && map.IsTrench(i)==Map.IsTrench(i)) continue;
                 SetCell(map,i);
                 changed=true;
             }
+            if (map.Water != null) waterSurface.Update(WaterMesh,map.Water);
             Map=map;
             land.gameObject.SetActive(false);
             if (changed) cells.Apply(false);
@@ -179,6 +181,17 @@ namespace Grimbel.Map
             dynamicGround=Mission?.Earth!=null;
 #endif
             var plants = field.Landscape(Mission != null, dynamicGround, Mission?.Coop is { ThawStep: > 0 });
+            if (dynamicGround && map.Water != null)
+            {
+                if (!waterLayer)
+                {
+                    waterLayer = MakeLayer("Wasserstand",paint);
+                    waterLayer.sharedMesh = new Mesh { name="See und Gräben" };
+                    waterLayer.sharedMesh.MarkDynamic();
+                }
+                waterSurface.Update(waterLayer.sharedMesh,map.Water);
+            }
+            if (waterLayer) waterLayer.gameObject.SetActive(dynamicGround && map.Water != null);
             var previous=Map;
             var old = land.sharedMesh;
             var oldPlants = scenery.sharedMesh;
@@ -220,7 +233,7 @@ namespace Grimbel.Map
         {
             var job = map.Planned(i);
             float ground = i==Gap && Mission?.Coop is { ThawStep: > 0 } ? .5f :
-                map.IsTrench(i) ? (map.HasPondWater(i) ? .75f : 1) : Pond(i) ? .25f : 0;
+                Pond(i) ? .25f : map.HasPondWater(i) ? .75f : map.IsTrench(i) ? 1 : 0;
             cells.SetPixel(i % Width, i / Width, new Color(Road(i) ? 1 : 0,
                 ground, Wall(i) ? 1 : Site(i) != Plot.None ? .5f : 0,
                 job.HasValue ? (1+(int)job.Value)*.25f : 0));
@@ -411,7 +424,7 @@ namespace Grimbel.Map
             Mission?.Dispose();
             kit?.Dispose();
             Pilot?.Dispose();
-            foreach (var layer in new[] { land, scenery })
+            foreach (var layer in new[] { land, scenery, waterLayer })
             {
                 if (!layer) continue;
                 Release(layer.sharedMesh);

@@ -43,18 +43,26 @@ namespace Grimbel.Map
 
             int revision=0;
             var water=land.WaterMesh;
-            var initialIndices=water.triangles;
+            var scenery=GameObject.Find("Fichten und Tümpel").GetComponent<MeshFilter>().sharedMesh;
+            var initialIndices=scenery.triangles;
             void CheckWater(LastGap map)
             {
-                Require(land.WaterMesh==water,"scenery replaced by earthwork");
-                var indices=water.triangles;
-                for(int i=0;i<Count;i++)
+                Require(land.WaterMesh==water,"water mesh replaced");
+                Require(initialIndices.SequenceEqual(scenery.triangles),"tree indices changed");
+                var vertices=water.vertices;
+                var state=map.Water;
+                int top=0;
+                for(int i=0;i<vertices.Length;i+=4)
                 {
-                    bool wet=map.HasPondWater(i);
-                    for(int k=0;k<6;k++)
-                        Require(indices[6*i+k]==6*i+(wet ? k : 0),"shore mesh "+i);
+                    if(vertices[i].y!=vertices[i+1].y) continue;
+                    var centre=(vertices[i]+vertices[i+2])*.5f;
+                    int sample=(int)(centre.z*3)*SurfaceWater.Columns+(int)(centre.x*3);
+                    Require(state.Visible(sample) &&
+                        Mathf.Abs(centre.y-state.Level(sample)*.000001f)<.00001f,"water height "+sample);
+                    top++;
                 }
-                Require(indices.Skip(6*Count).SequenceEqual(initialIndices.Skip(6*Count)),"tree indices changed");
+                Require(top==Enumerable.Range(0,SurfaceWater.Size).Count(state.Visible),
+                    "water coverage");
             }
             CheckWater(land.Map);
             // A count alone would miss a stale tile exchanged for an unrelated one.
@@ -127,12 +135,13 @@ namespace Grimbel.Map
             var dry=land.Map;
             Require(view.PlaceEarth(Brush.Graben,shore,shore-1,shore-2,shore-2+Width),"shore bend");
             yield return Until(8);
-            Require(land.Map.HasPondWater(shore) && land.Map.HasPondWater(shore-1) &&
-                strip.All(land.Map.HasPondWater),"pond did not reach the existing trench across the tile boundary");
             view.Change(WorkAction.Pause);
             view.Begin();
             for(int i=0;i<10;i++) Tick();
             Require(revision==8 && earth.Free==144,"pause");
+            Require(land.Map.HasPondWater(shore) && land.Map.HasPondWater(shore-1) &&
+                strip.All(land.Map.HasPondWater),"cross-tile flow while order paused");
+            CheckWater(land.Map);
             view.Change(WorkAction.Prioritize);
             view.Change(WorkAction.Resume);
             yield return Until(10);
@@ -203,8 +212,57 @@ namespace Grimbel.Map
             view.Advance(SimulationTime.StepDuration);
             Require(view.Board.Sections.Any(s=>s.State==WorkState.MissingMaterials),"competing buildings");
             Debug.Log("G7 PASS · seven tools, conflict, reservations, route and collision");
+            yield return CheckFlow();
             yield return CheckSlopes();
             view.Restart();
+        }
+
+        IEnumerator CheckFlow()
+        {
+            view.Restart();
+            var land=GetComponent<GapView>();
+            int shore=Cell(15,8), bend=Cell(14,8), end=Cell(14,7), fork=Cell(13,8);
+            var w=view.Game.Construction.Water;
+            void Build(Brush brush,params int[] cells)
+            {
+                Require(view.PlaceEarth(brush,cells),"G9 plan "+brush);
+                int revision=land.Map.Revision;
+                view.Begin();
+                for(int t=0;t<200 && land.Map.Revision<revision+cells.Length;t++)
+                    view.Advance(SimulationTime.StepDuration);
+                Require(land.Map.Revision==revision+cells.Length,"G9 "+brush+" "+view.Earth.Error);
+                view.Game.Paused=true;
+            }
+            void Wait(int ticks)
+            {
+                view.Begin();
+                view.Advance(SimulationTime.StepDuration*ticks);
+                view.Game.Paused=true;
+                Require(land.Map.Save().SequenceEqual(view.Board.Map),"G9 stale water");
+                view.Frame();
+                Debug.Log($"G9 tick={view.Game.Step} volume={w.Volume} in={w.Inflow} back={w.Return} out={w.Outflow}");
+            }
+            Build(Brush.Graben,end,bend,fork);
+            Require(w.Volume==0,"G9 diagonal leak");
+            yield return rendered;
+            Capture("G9-trocken");
+            Build(Brush.Graben,shore);
+            Wait(65);
+            Require(w.Wet(end) && w.Wet(fork),"G9 dry fork");
+            yield return rendered;
+            Capture("G9-Zulauf");
+            Build(Brush.Erdwall,shore);
+            Wait(45);
+            Require(!w.Wet(shore) && w.Return>0 && w.Wet(end),"G9 dam");
+            long trapped=w.Volume, back=w.Return, supplied=w.Inflow;
+            yield return rendered;
+            Capture("G9-Damm");
+            Build(Brush.Graben,SurfaceWater.Outlet);
+            Wait(75);
+            Require(w.Inflow==supplied && w.Outflow>0 && w.Volume<trapped && w.Volume+w.Outflow+w.Return-back==trapped,"G9 outlet balance");
+            yield return rendered;
+            Capture("G9-Ablauf");
+            Debug.Log("G9 PASS · branch, dam, retained water and outlet");
         }
 
         IEnumerator CheckSlopes()

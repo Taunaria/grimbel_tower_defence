@@ -105,7 +105,7 @@ namespace Grimbel.Map
                 Face(a,b,c,water);
                 Face(a,c,d,water);
             }
-            if (dynamicGround)
+            if (dynamicGround && map.Water == null)
                 for (int i = 0; i < Count; i++) Water(i);
 
             for (int i = 0; i < Count; i++)
@@ -169,7 +169,7 @@ namespace Grimbel.Map
             mesh.SetUVs(0,wind);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
-            if (dynamicGround)
+            if (dynamicGround && map.Water == null)
             {
                 for (int i = 0; i < Count; i++)
                     if (!map.HasPondWater(i))

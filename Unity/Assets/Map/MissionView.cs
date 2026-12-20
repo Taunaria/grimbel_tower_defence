@@ -112,6 +112,7 @@ namespace Grimbel.Map
                     estimate=open.Length==quote.Parts.Length ? $"{quote.Parts.Sum(p=>p.Work)*.1:0.#} s Arbeit" :
                         quote.Parts.Any(p=>Game.Construction.SlopeBlock(p.Cell,p.Profile)==WorkState.TooSteep)
                         ? "Zu steil · erst abflachen" : "Wartet auf Stützmauer";
+                    if (proposal.Contains(SurfaceWater.Outlet)) label+=" · Ablauf";
                     earthLabel=label;
                 }
                 catch(System.IO.InvalidDataException e) { estimate=e.Message; }
@@ -422,6 +423,8 @@ namespace Grimbel.Map
                 if (pendingSelection!=0) { selected=pendingSelection; pendingSelection=0; }
                 Board = Game.Construction.Capture();
 #if GTD_G7
+                if (Earth != null && (Game.Construction.Water.Changed || change.CompletedSections.Count > 0))
+                    land.Present(LastGap.Load(Board.Map));
                 Earth?.Prepare(Board);
 #endif
                 if (change.CompletedSections.Count>0) hud.CheckCompletion(Board,change.CompletedSections);
@@ -823,6 +826,9 @@ namespace Grimbel.Map
         {
             FrameCamera(angle,zoom);
             Plants.Mask(Board,models.Attackers);
+            if (land.Map.Water != null)
+                for (int i=0;i<Count;i++)
+                    if (land.Map.HasPondWater(i)) Plants.Reserve(i);
             Plants.Reserve(hover);
             models.Audio?.Flush(camera,Game.Step,Game.Paused || Coop is { Host:false, Connected:false } ? 0 : hud.EffectLevel*.01f);
             bool warning=Game.Construction.CrossingState==Crossing.Ice && Coop?.ThawStep==Game.Step+1;

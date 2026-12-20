@@ -132,11 +132,12 @@ public static class MissionCheck
             Require(channel.All(i=>land.Map.HasPondWater(i)==wet && loaded.HasPondWater(i)==wet),
                 "Pond mismatch between view and saved terrain");
             // Check the published geometry, independently of the simulation flags.
-            var mesh=GameObject.Find("Fichten und Tümpel").GetComponent<MeshFilter>().sharedMesh;
+            var mesh=GameObject.Find(loaded.Water==null ? "Fichten und Tümpel" : "Wasserstand").GetComponent<MeshFilter>().sharedMesh;
             var vertices=mesh.vertices;
             var colors=mesh.colors;
             var indices=mesh.triangles;
             int[] faces=new int[Count];
+            int[] coverage=new int[SurfaceWater.Size];
             for(int i=0;i<indices.Length;i+=3)
             {
                 int a=indices[i], b=indices[i+1], c=indices[i+2];
@@ -144,6 +145,26 @@ public static class MissionCheck
                 Require(a!=b && b!=c && a!=c,"Broken water triangle");
                 var center=(vertices[a]+vertices[b]+vertices[c])/3;
                 int cell=Cell((int)center.x,(int)center.z);
+                if(loaded.Water!=null)
+                {
+                    if(vertices[a].y!=vertices[b].y || vertices[b].y!=vertices[c].y) continue;
+                    int x=(int)(center.x*3), z=(int)(center.z*3);
+                    int sample=z*SurfaceWater.Columns+x;
+                    int level=loaded.Water.Level(sample);
+                    Require(loaded.Water.Visible(sample),"Dry sample covered");
+                    for(int j=i;j<i+3;j++)
+                    {
+                        var p=vertices[indices[j]];
+                        const float tolerance=.00001f;
+                        bool Corner(float value,int index) => Mathf.Min(Mathf.Abs(value-index/3f),
+                            Mathf.Abs(value-(index+1)/3f))<=tolerance;
+                        if(Mathf.Abs(p.y-level*.000001f)>tolerance || !Corner(p.x,x) || !Corner(p.z,z))
+                            throw new InvalidOperationException($"Water bounds {x},{z} level={level} vertex={p:F7}");
+                    }
+                    coverage[sample]++;
+                    faces[cell]++;
+                    continue;
+                }
                 faces[cell]++;
                 for(int j=i;j<i+3;j++)
                 {
@@ -153,7 +174,11 @@ public static class MissionCheck
                         Require(p.x==Mathf.Round(p.x) && p.z==Mathf.Round(p.z),"Trench edge");
                 }
             }
-            Require(channel.All(i=>faces[i]==(wet ? 2 : 0)) && faces[Cell(15,9)]==2,"Water mesh");
+            if(loaded.Water!=null)
+                for(int i=0;i<coverage.Length;i++)
+                    Require(coverage[i]==(loaded.Water.Visible(i) ? 2 : 0),"Water coverage "+i);
+            int total=loaded.Water==null ? 2 : 18;
+            Require(channel.All(i=>faces[i]==(wet ? total : 0)) && faces[Cell(15,9)]==total,"Water mesh");
         }
 
         view.Restart();
@@ -170,6 +195,7 @@ public static class MissionCheck
         Capture(camera,view,"Seegraben-vorher");
         var pose=(camera.transform.position,camera.transform.rotation,camera.orthographicSize);
         Dig(shore);
+        view.Advance(SimulationTime.StepDuration*15);
         Check(true);
         Capture(camera,view,"Seegraben-nachher");
         Require(pose==(camera.transform.position,camera.transform.rotation,camera.orthographicSize),
@@ -180,6 +206,7 @@ public static class MissionCheck
         Dig(shore);
         Require(land.Map.HasPondWater(shore) && !land.Map.HasPondWater(bend),"Shore first");
         Dig(bend,end,Cell(13,8));
+        view.Advance(SimulationTime.StepDuration*15);
         Check(true);
         Require(land.Map.HasPondWater(Cell(13,8)),"Dry branch");
         Debug.Log("MissionCheck pond passed: both orders, cancel, restart, branch, reload, mesh and camera");

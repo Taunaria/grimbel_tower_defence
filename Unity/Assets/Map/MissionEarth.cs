@@ -15,7 +15,7 @@ namespace Grimbel.Map
     // One section covers exactly nine columns and never splits a storage tile.
     // Quotes hold no live handles to the editor. Re-capture at the worker's tick
     // so unrelated edits on the same tile do not invalidate each other.
-    internal sealed class MissionEarth : ISlopeOrders
+    internal sealed class MissionEarth : ISlopeOrders, IWaterGround
     {
         internal sealed class Section
         {
@@ -48,6 +48,7 @@ namespace Grimbel.Map
         internal GroundSurface Surface { get; private set; }
         internal GameSimulation Game { get; }
         readonly SoilProfile[] profiles = new SoilProfile[Count];
+        public int HeightAt(int x,int z) => heights[x,z];
         public SoilProfile Current(int cell) => profiles[cell];
         public SoilProfile Target(int id,int cell) => held[(id,cell)].Profile;
         internal int Fill { get; private set; } = 36;

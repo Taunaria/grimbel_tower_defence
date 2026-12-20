@@ -160,8 +160,8 @@ Raster und Wege. Bei aktiven Wegen sieht man Fußweg und Kletterroute. Weiß
 zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
 
 - 1 wählt den Graben. Mit gedrückter linker Maustaste über freie Felder ziehen.
-  Sobald ein fertiger Graben seitlich an den See anschließt, füllen sich alle
-  verbundenen Abschnitte unterhalb des Wasserspiegels. Diagonaler Kontakt
+  Am fertigen seitlichen Seeanschluss fließt im Einzelspiel Wasser
+  schrittweise in tiefer liegende Abschnitte und Senken. Diagonaler Kontakt
   reicht nicht. Das flache Wasser bleibt mit der üblichen Grabenverzögerung
   durchquerbar.
 - 2 wählt die Mauer für die Lücke, 3 die Balliste für den Wachturm.
@@ -188,6 +188,47 @@ zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
   über die Kachelgrenze bei (14,7), das Ufer und Abbrüche (`G7 PASS`).
   Die [frühere Vergleichsprobe](Tests/Ground/README.md) beschreibt den
   getrennten Test für Reparatur und Speichern.
+
+### Wasser im Einzelspiel (G9)
+
+1. Auf „Die letzte Lücke“ den Graben von (14,7) über (14,8) nach
+   (13,8) ausheben. Der Knick neben dem See bleibt trocken.
+2. (15,8) ausheben. Erst der fertige Durchstich speist beide Arme.
+   Leertaste hält auch die Pegel an. Mit Q/E die Kachelgrenze bei z=8
+   prüfen. Zwischen den Wasserflächen darf keine Lücke zu sehen sein.
+3. Auf (15,8) einen Erdwall errichten. Die Krone soll nach dem Abfließen
+   trocken sein, in der abgetrennten Senke steht weiter Wasser.
+4. Den Graben bis (14,6) erweitern. Unter der Feldmitte liegt ein
+   Testablauf, der ab einer Bodenhöhe von 75 cm offen ist. Der Pegel
+   sinkt. Eine andere, geschlossene Vertiefung verteilt Wasser nur um.
+
+Der See hält für den Vergleich mit G6 einen konstanten Spiegel von
+1,04 m. Es gibt keine Annahme über sein Gesamtvolumen. Auf der Ebene
+(1,50 m) ergibt ein drei Schichten tiefer Graben bei Ruhe etwa 29 cm
+Wassertiefe. Die bestätigten 3 × 3 Bodenproben je Feld tragen jeweils
+eine Wassersäule. Aufschütten hebt sie zunächst an. Ohne Gefälle zum
+Auslass oder zum See bleibt ihre Menge auf der Karte. Wetter, Koop
+und tiefenabhängige Wegkosten gehören nicht zu diesem Versuch.
+
+Pro 100 ms rechnet `SurfaceWater` viermal mit jeweils demselben
+Ausgangsstand für alle Seiten eines Teilschritts. Je gemeinsamer Seite
+fließt höchstens ein Viertel der über der Schwelle verfügbaren
+Pegeldifferenz und maximal 10 mm je Teilschritt. Der Ablauf entnimmt
+höchstens 10 mm pro Teilschritt. Die Einheit ist 1 µm über 1/9 m².
+Filme unter 0,5 mm bleiben in der Bilanz, sind aber unsichtbar.
+Der Spielkern speichert Mengen und Bodenprofile im Kartenformat 2.
+Die bisherige Vergleichskarte verwendet weiter Format 1.
+
+```sh
+dotnet test DotNet/Grimbel.slnx -c Release --filter FullyQualifiedName~SurfaceWaterTests --logger "console;verbosity=detailed"
+```
+
+Die Ausgabe zeigt an Bauabschlüssen und alle 25 Takte die Summen für
+Zufluss, Rücklauf und Ablauf sowie die Pegel der mittleren Bodenproben.
+Die beiden Zahlen in Klammern geben den Durchfluss über die Kanten
+in Richtung +X und +Z an. Negative Werte bedeuten Gegenrichtung.
+Der Mac-Prüflauf `-checkLastGap` schreibt vier Bilder mit Präfix
+`G9-` und bei Erfolg `G9 PASS` ins Protokoll.
 
 ### Böschungen und Stützmauern im Einzelspiel (G8)
 
