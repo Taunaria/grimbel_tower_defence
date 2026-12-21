@@ -47,7 +47,7 @@ namespace Grimbel.Map
         readonly Dictionary<int,Brush> names=new();
         byte[,] heights=new byte[Width*3,Depth*3], materials=new byte[Width*3,Depth*3];
         internal GroundSurface Surface { get; private set; }
-        internal GameSimulation Game { get; }
+        internal GameSimulation Game { get; private set; }
         readonly SoilProfile[] profiles = new SoilProfile[Count];
         public int HeightAt(int x,int z) => heights[x,z];
         public SoilProfile Current(int cell) => profiles[cell];
@@ -84,6 +84,65 @@ namespace Grimbel.Map
             volume=new GroundVolume(start??=Load(basis));
             Game=GameSimulation.CreateMission(758,new Materials(6,2),earth:this);
             for(int i=0;i<Count;i++) profiles[i]=new SoilProfile(Project(i,null,heights,materials));
+        }
+
+        // Checking archive rows only needs the terrain capabilities. Never advance that board.
+        internal static ITerrainOrders ValidationGround() => new Forecast();
+
+        // Stable, language-independent identifiers in the existing command focus field.
+        internal static string ToolId(Brush tool) => tool switch
+        {
+            Brush.Graben=>"dig", Brush.Erdwall=>"bank", Brush.Rampe=>"ramp",
+            Brush.Planieren=>"level", Brush.Glätten=>"smooth", Brush.Abtragen=>"cut",
+            Brush.Aufschütten=>"raise", Brush.Füllung=>"fill", _=>throw new InvalidDataException()
+        };
+
+        // The simulation owns the authoritative board and water. Rebuild only the external
+        // voxel volume, soil ledger and outstanding reservations before touching the live view.
+        internal static MissionEarth Restore(SimulationSnapshot saved)
+        {
+            var earth=new MissionEarth();
+            var restored=GameSimulation.Restore(saved,LastGapMission.Version,earth);
+            var commands=saved.Mission.Commands.Concat(saved.Pending).ToArray();
+            if (restored.Construction.Water==null) throw new InvalidDataException();
+            if (commands.Any(c=>c.Work.Kind==WorkKind.Terrain))
+            {
+                earth.Game.Paused=false;
+                foreach (var command in commands)
+                {
+                    if (command.Step>saved.Step+1) throw new InvalidDataException();
+                    earth.AdvanceTo(command.Step-1);
+                    var work=command.Work;
+                    if (work.Kind==WorkKind.Terrain && work.Action==WorkAction.Add)
+                    {
+                        var tool=command.Focus switch
+                        {
+                            "dig"=>Brush.Graben, "bank"=>Brush.Erdwall, "ramp"=>Brush.Rampe,
+                            "level"=>Brush.Planieren, "smooth"=>Brush.Glätten, "cut"=>Brush.Abtragen,
+                            "raise"=>Brush.Aufschütten, "fill"=>Brush.Füllung, _=>throw new InvalidDataException()
+                        };
+                        var part=earth.Preview(tool,new[]{work.Cell}).Parts[0];
+                        if (part.Work!=work.WorkSteps) throw new InvalidDataException();
+                        earth.names[work.OrderId]=tool;
+                        earth.held.Add((work.OrderId,work.Cell),part);
+                    }
+                    earth.Game.Schedule(command);
+                }
+                earth.AdvanceTo(saved.Step);
+                if (!earth.Game.Construction.Capture().Map.SequenceEqual(saved.Construction.Map))
+                    throw new InvalidDataException();
+            }
+            earth.Game=restored;
+            return earth;
+        }
+
+        void AdvanceTo(long step)
+        {
+            while (Game.Step<step)
+            {
+                if (Game.Mission.Finished) throw new InvalidDataException();
+                Game.Advance(SimulationTime.StepDuration);
+            }
         }
 
         internal void Show(GapView land)
@@ -225,9 +284,10 @@ namespace Grimbel.Map
                 var h=(byte[,])heights.Clone();
                 var m=(byte[,])materials.Clone();
                 Project(cell,current.Step,h,m);
-                if(!Surface.Apply(new GroundSurface.Samples(h,m),next,cell,
-                    ()=>volume.Commit(current.Step).Status==TerrainStatus.Applied,
-                    part.Revision==Surface.Published ? part.Prepared : null))
+                bool Commit() => volume.Commit(current.Step).Status==TerrainStatus.Applied;
+                bool applied=Surface==null ? Commit() : Surface.Apply(new GroundSurface.Samples(h,m),next,cell,
+                    Commit,part.Revision==Surface.Published ? part.Prepared : null);
+                if(!applied)
                     throw Problem("missionEarth.tile.changed.replan");
                 heights=h;
                 materials=m;

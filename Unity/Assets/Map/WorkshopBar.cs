@@ -222,6 +222,7 @@ namespace Grimbel.Map
             if (coop==null && returnHome==null)
             {
                 menuItems+=()=>Option(2,T("workshopBar.network.game.n"),view.OpenNetwork);
+                if (view.CanUseSolo) menuItems+=()=>Option(3,T("solo.title"),()=>OpenSolo(view,MenuFlow.Page.Solo));
                 if (jobs.Length==0 && keys.Cell<0)
                     Button(left+1020,63,190,43,T("workshopBar.network.game.n"),view.OpenNetwork);
             }

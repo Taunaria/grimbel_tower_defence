@@ -54,6 +54,38 @@ Der Lauf prüft beide Sprachen, Rückwege, Dialogsperre, Fokus und Textgrenzen
 mit 100 % und 125 % sowie künstlich verlängerten Texten. Er schreibt
 `Menu-*.jpg` und `Workshop-*.jpg` in den Unterordner `LastGap`.
 
+### Lokale Profile und Spielstände
+
+In der klassischen Solomission „Die letzte Lücke“ öffnet **O → Einzelspieler**
+die Profil- und Spielstandverwaltung. **P** öffnet die Profilwahl, **F5**
+das Einzelspielermenü und **F9** die Spielstandauswahl. Beim ersten Mal
+zuerst einen Namen eintippen und eine Figur anklicken. **Übernehmen** speichert
+Profil und Figur. **Esc** verwirft die Vorschau. Die Nummer unterscheidet
+gleichnamige Profile. Die Figur ist rein kosmetisch.
+
+**Spiel speichern** legt einen neuen Stand an. Die Liste zeigt je Partie
+den neuesten Stand. Unter **Sicherungen** stehen ältere Stände derselben
+Partie. Eine Auswahl ändert nur die Vorschau. **Spiel laden** ersetzt
+die laufende Partie einschließlich ungesicherter Änderungen. Bei einem
+defekten Stand eine gültige Sicherung wählen. **Esc** kehrt jeweils eine
+Ebene zurück. Während der Solo-Auswahl bleibt die Missionszeit stehen.
+
+Nach einem Profilwechsel gehört die laufende Partie weiter dem bisherigen
+Profil. Zum Speichern zurückwechseln oder für das neue Profil eine eigene
+Partie laden bzw. neu starten. Die Daten liegen unter
+`Application.persistentDataPath/Solo`. Jede Sicherung behält den bisherigen
+Simulationszustand als JSON und legt Bild und Prüfsummen separat ab.
+Die lokale Profilwahl ändert keine LAN-Identität. Ältere Dateien ohne
+Profilbindung, Kampagnen und die separaten Geländeversuche sind ausgenommen.
+
+Für den automatisierten Mac-Prüflauf die unten dokumentierte App mit
+`-checkLastGap -soloOnly` und jeweils einem frischen Protokollordner
+starten. Der Lauf nutzt nur Testdaten neben dem Protokoll. Er prüft
+Profilwechsel und Rückwege, öffnet das Archiv erneut, beschädigt den
+neuesten Teststand und vergleicht den Baufortschritt nach Laden der
+Sicherung. Die Bilder liegen unter `LastGap/Profile-*.jpg` und
+`LastGap/Saves-*.jpg`. Im Protokoll muss „Solo check passed“ stehen.
+
 ### Texte ergänzen
 
 1. Im Ordner `Unity/Assets/Resources/Language/` die UTF-8-Tabellen

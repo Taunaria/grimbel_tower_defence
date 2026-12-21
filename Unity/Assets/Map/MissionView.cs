@@ -9,7 +9,7 @@ using static Grimbel.Simulation.LastGap;
 namespace Grimbel.Map
 {
     // Commands are ordered even when several are queued while the clock is stopped.
-    public sealed class MissionView : IDisposable
+    public sealed partial class MissionView : IDisposable
     {
         private readonly GapView land;
         private readonly Camera camera;
@@ -86,7 +86,7 @@ namespace Grimbel.Map
             else pendingSelection=id;
             foreach(var part in quote.Parts)
                 Send(new WorkCommand { OrderId=id, Action=WorkAction.Add, Kind=WorkKind.Terrain,
-                    Cell=part.Cell, WorkSteps=part.Work, Priority=1 });
+                    Cell=part.Cell, WorkSteps=part.Work, Priority=1 },MissionEarth.ToolId(brush));
             Preview();
             hud.Builder.Offer(BuilderEvent.Build);
             return true;
@@ -163,6 +163,7 @@ namespace Grimbel.Map
                 if (Game == null) DisplayGame(Coop.OpenHome());
                 return;
             }
+            if (session==null) StartSoloParty();
 #if GTD_G7
             if (session==null)
             {
@@ -224,11 +225,11 @@ namespace Grimbel.Map
             Frame();
         }
 
-        private void Send(WorkCommand command)
+        private void Send(WorkCommand command,string focus=null)
         {
             models.Interrupt();
             Game.Schedule(new PlanCommand { Step = Game.Step+1, Order = sequence++,
-                Author = "Spieler", Settlement = "Dorf", Work = command });
+                Author = "Spieler", Settlement = "Dorf", Focus = focus, Work = command });
         }
 
         private bool Available(WorkKind kind, int cell)
@@ -741,7 +742,14 @@ namespace Grimbel.Map
         public void Update()
         {
             if (NetworkScreen()) { models.Audio?.Reset(); return; }
+            bool inSolo=hud.SoloOpen;
             bool modal=hud.ReadOverlay();
+            if (!modal && CanUseSolo && (Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.F5) || Input.GetKeyDown(KeyCode.F9)))
+            {
+                hud.OpenSolo(this,Input.GetKeyDown(KeyCode.P) ? MenuFlow.Page.Profiles :
+                    Input.GetKeyDown(KeyCode.F9) ? MenuFlow.Page.Saves : MenuFlow.Page.Solo);
+                modal=true;
+            }
             if (!modal) ReadViewKeys();
             if (session == null && !modal && Input.GetKeyDown(KeyCode.N))
             {
@@ -840,7 +848,8 @@ namespace Grimbel.Map
                 }
             }
             else { dragging=false; stroke.Clear(); }
-            Advance(TimeSpan.FromTicks((long)Math.Round(Time.deltaTime*TimeSpan.TicksPerSecond)));
+            if (!inSolo && !hud.SoloOpen)
+                Advance(TimeSpan.FromTicks((long)Math.Round(Time.deltaTime*TimeSpan.TicksPerSecond)));
             Frame();
         }
 

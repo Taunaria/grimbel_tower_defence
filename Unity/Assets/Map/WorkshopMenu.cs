@@ -14,7 +14,7 @@ namespace Grimbel.Map
         readonly List<(int slot,string label,Action run)> options=new();
         int menuSize=100, draftSize;
         bool gearFocus;
-        float MenuScale => (flow.Top==MenuPage.Workshop || accepted!=null ? menuSize : draftSize)/100f;
+        float MenuScale => (SoloOpen || flow.Top==MenuPage.Workshop || accepted!=null ? menuSize : draftSize)/100f;
 
         void OpenWorkshop()
         {
@@ -32,6 +32,7 @@ namespace Grimbel.Map
 
         void BackMenu()
         {
+            if (SoloOpen) LeaveSoloPage();
             if (flow.Top==MenuPage.Dialog) accepted=null;
             if (flow.Top==MenuPage.Workshop)
             {
@@ -45,6 +46,7 @@ namespace Grimbel.Map
 
         void ReadMenu(Func<KeyCode,bool> down,Func<KeyCode,bool> modifier)
         {
+            if (SoloOpen && ReadSolo(down)) return;
             if (down(KeyCode.Escape)) BackMenu();
             else if (down(KeyCode.Tab))
                 flow.Move(modifier(KeyCode.LeftShift) || modifier(KeyCode.RightShift));
@@ -98,6 +100,7 @@ namespace Grimbel.Map
             menuTargets.Clear();
             flow.BeginLayout();
             if (flow.Top==MenuPage.Dialog) DrawConfirmation();
+            else if (SoloOpen) DrawSolo();
             else
             {
                 float x=(width-1140)/2, y=(height-600)/2;

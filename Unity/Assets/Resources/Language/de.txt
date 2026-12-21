@@ -601,3 +601,31 @@ resume.reserved	LAN · Fortsetzen	Reserviert
 resume.denied	LAN · Fortsetzen	Dieser Platz ist für ein anderes Profil reserviert.
 resume.absent	LAN · Fortsetzen	Abwesend, reserviert
 resume.wave	LAN · Fortsetzen	Koop · {team} · Welle {wave}
+
+solo.title	Lokale Profile und Spielstände	Einzelspieler
+solo.profiles	Lokale Profile und Spielstände	Spielerprofil
+solo.saves	Lokale Profile und Spielstände	Spielstände
+solo.backups	Lokale Profile und Spielstände	Sicherungen
+solo.new	Lokale Profile und Spielstände	Neues Profil
+solo.name	Lokale Profile und Spielstände	Name   {name}
+solo.number	Lokale Profile und Spielstände	{name} · Nr. {number}
+solo.figure	Lokale Profile und Spielstände	Figur wählen
+solo.editHint	Lokale Profile und Spielstände	Name eingeben (bis 16 Zeichen). Dann Figur wählen und übernehmen.
+solo.hint	Lokale Profile und Spielstände	Nur „Übernehmen“ speichert die Auswahl.
+solo.invalid	Lokale Profile und Spielstände	Bitte einen Namen mit Buchstaben oder Zahlen eingeben.
+solo.choose	Lokale Profile und Spielstände	Erstelle zuerst ein Profil.
+solo.load	Lokale Profile und Spielstände	Spiel laden
+solo.restart	Lokale Profile und Spielstände	Neu starten
+solo.save	Lokale Profile und Spielstände	Spiel speichern
+solo.saved	Lokale Profile und Spielstände	Gespeichert. Frühere Stände findest du unter „Sicherungen“.
+solo.other	Lokale Profile und Spielstände	Diese Partie gehört einem anderen Profil. Zum Speichern zurückwechseln, laden oder neu starten.
+solo.writeError	Lokale Profile und Spielstände	Speichern fehlgeschlagen. Prüfe den Speicherplatz und versuche es erneut.
+solo.unreadable	Lokale Profile und Spielstände	Lokale Daten nicht lesbar. Bitte Speicherort prüfen.
+solo.empty	Lokale Profile und Spielstände	Für dieses Profil gibt es noch keine Spielstände.
+solo.previous	Lokale Profile und Spielstände	Zurück
+solo.next	Lokale Profile und Spielstände	Weiter
+solo.time	Lokale Profile und Spielstände	{time:G}
+solo.details	Lokale Profile und Spielstände	Einzelspieler · {profile}
+solo.replace	Lokale Profile und Spielstände	Welle {wave} · Laden ersetzt die laufende Partie.
+solo.broken	Lokale Profile und Spielstände	Dieser Stand ist beschädigt oder nicht mehr verfügbar.
+solo.noImage	Lokale Profile und Spielstände	Kein Vorschaubild

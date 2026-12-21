@@ -246,6 +246,7 @@ namespace Grimbel.Map
 
         public void Dismiss()
         {
+            CloseSolo();
             saveSession=null;
             loadEntry=null;
             accepted=null;
@@ -460,6 +461,7 @@ namespace Grimbel.Map
 
         public void Dispose()
         {
+            CloseSolo();
             if (!canvas) return;
             canvas.gameObject.SetActive(false);
             Application.focusChanged-=FocusChanged;

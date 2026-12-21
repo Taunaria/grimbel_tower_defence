@@ -601,3 +601,31 @@ resume.reserved	LAN · Resume	Reserved
 resume.denied	LAN · Resume	This seat is reserved for another profile.
 resume.absent	LAN · Resume	Away, reserved
 resume.wave	LAN · Resume	Co-op · {team} · Wave {wave}
+
+solo.title	Lokale Profile und Spielstände	Single player
+solo.profiles	Lokale Profile und Spielstände	Player profile
+solo.saves	Lokale Profile und Spielstände	Saved games
+solo.backups	Lokale Profile und Spielstände	Backups
+solo.new	Lokale Profile und Spielstände	New profile
+solo.name	Lokale Profile und Spielstände	Name   {name}
+solo.number	Lokale Profile und Spielstände	{name} · No. {number}
+solo.figure	Lokale Profile und Spielstände	Choose a character
+solo.editHint	Lokale Profile und Spielstände	Type a name (up to 16 characters). Choose a character and apply.
+solo.hint	Lokale Profile und Spielstände	Only “Apply” saves your choice.
+solo.invalid	Lokale Profile und Spielstände	Please enter a name with letters or numbers.
+solo.choose	Lokale Profile und Spielstände	Create a profile first.
+solo.load	Lokale Profile und Spielstände	Load game
+solo.restart	Lokale Profile und Spielstände	Restart
+solo.save	Lokale Profile und Spielstände	Save game
+solo.saved	Lokale Profile und Spielstände	Saved. Earlier saves are available under “Backups”.
+solo.other	Lokale Profile und Spielstände	This game belongs to another profile. Switch back, load a game or restart before saving.
+solo.writeError	Lokale Profile und Spielstände	Save failed. Check free space and try again.
+solo.unreadable	Lokale Profile und Spielstände	Cannot read local data. Check the save location.
+solo.empty	Lokale Profile und Spielstände	This profile has no saves yet.
+solo.previous	Lokale Profile und Spielstände	Previous
+solo.next	Lokale Profile und Spielstände	Next
+solo.time	Lokale Profile und Spielstände	{time:G}
+solo.details	Lokale Profile und Spielstände	Single player · {profile}
+solo.replace	Lokale Profile und Spielstände	Wave {wave} · Loading replaces the current game.
+solo.broken	Lokale Profile und Spielstände	This save is damaged or no longer available.
+solo.noImage	Lokale Profile und Spielstände	Preview unavailable
