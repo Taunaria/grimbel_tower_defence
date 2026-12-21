@@ -8,7 +8,7 @@ using static Grimbel.Map.LanTeam;
 
 namespace Grimbel.Tests;
 
-public sealed class LanRoomTests
+public sealed partial class LanRoomTests
 {
     private const string Local = "127.0.0.1";
     private double now;

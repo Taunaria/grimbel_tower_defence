@@ -50,7 +50,7 @@ namespace Grimbel.Map
         Action accepted;
         string question;
         float left, dock;
-        public bool Modal => accepted!=null || book || menu || more;
+        public bool Modal => saveSession!=null || accepted!=null || book || menu || more;
         public WorkshopKeys Keys => keys;
         private readonly Camera camera;
         private readonly Canvas canvas;
@@ -224,7 +224,7 @@ namespace Grimbel.Map
         }
 
         public void Ask(string title,Action action) { question=title; accepted=action; book=menu=more=false; }
-        public void Dismiss() { accepted=null; book=menu=more=false; }
+        public void Dismiss() { saveSession=null; loadEntry=null; accepted=null; book=menu=more=false; }
         public void Reset()
         {
             Dismiss();
@@ -246,6 +246,7 @@ namespace Grimbel.Map
         public bool ReadOverlay(Func<KeyCode,bool> down=null)
         {
             down ??= UnityEngine.Input.GetKeyDown;
+            if (saveSession!=null) { SaveInput(down,UnityEngine.Input.inputString); return true; }
             if (down(KeyCode.F3)) ToggleDiagnostic();
             if (book)
             {
@@ -309,6 +310,7 @@ namespace Grimbel.Map
             // Hide underlying type as the canvas pools all text above the pictures.
             for (int i=0;i<texts;i++) labels[i].enabled=false;
             Box(0,0,width,height,new Color(0,0,0,.62f));
+            if (saveSession!=null) { DrawSaves(); return; }
             if (book)
             {
                 DrawBook();

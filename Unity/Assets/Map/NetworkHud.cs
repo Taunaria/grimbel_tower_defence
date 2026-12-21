@@ -119,9 +119,22 @@ namespace Grimbel.Map
 
         void Activate() => controls.Find(c=>c.key==active).run?.Invoke();
 
+        internal Action SaveWhileWaiting;
+
         internal void NetworkInput(LanRoom room,Action close)
         {
             if (lastPage!=room.Page) return;
+            if (saveSession!=null)
+            {
+                SaveInput(LanInput.GetKeyDown,LanInput.inputString);
+                if (saveSession!=null) Input(LanInput.mousePosition,LanInput.GetMouseButtonDown(0));
+                return;
+            }
+            if (room.Page==LanPage.Lost && room.Host && LanInput.GetKeyDown(KeyCode.F5))
+            {
+                SaveWhileWaiting?.Invoke();
+                return;
+            }
             if (LanInput.GetKeyDown(KeyCode.Escape)) { Back(room,close); return; }
             if (LanInput.GetKeyDown(KeyCode.Tab) || LanInput.GetKeyDown(KeyCode.RightArrow) || LanInput.GetKeyDown(KeyCode.DownArrow))
                 Cycle(LanInput.GetKey(KeyCode.LeftShift) ? -1 : 1);
@@ -262,11 +275,21 @@ namespace Grimbel.Map
                     else
                     {
                         TypeAt(133,211,698,room.Host ? "Verbindung zum Gast verloren" : "Keine Verbindung",27,Paper,true);
-                        TypeAt(125,275,715,room.Host ? "Partie angehalten. Der Gast kann sich erneut verbinden." : room.Error,20,Gold);
+                        TypeAt(125,275,715,room.LeaveFailed ? "Sichern fehlgeschlagen. Speicherplatz prüfen." :
+                            room.Host ? "Partie angehalten. Der Gast kann sich erneut verbinden." : room.Error,20,Gold);
+                        if (room.Host) Command("save","Sichern   F5",310,310,340,60,SaveWhileWaiting);
                         if (!room.Host) Command("retry","Erneut verbinden",502,375,326,65,()=>room.Reconnect(Now),Art.Aktion);
                         Command("back",room.Host ? "Partie verlassen" : "Zurück zur Spielsuche",room.Host ? 310 : 137,375,340,65,Return);
                     }
                     break;
+            }
+            if (saveSession!=null)
+            {
+                controls.Clear();
+                buttons.Clear();
+                for (int i=0;i<texts;i++) labels[i].enabled=false;
+                Box(0,0,width,height,new Color(0,0,0,.62f));
+                DrawSaves();
             }
             if (controls.Count>0 && controls.All(c=>c.key!=active)) active=controls[0].key;
             foreach (var item in controls)

@@ -6,14 +6,31 @@ player="$app/Contents/MacOS/$exe"
 output=$(mktemp -d "$(dirname "$app")/lan.XXXXXX")
 echo "LAN-Nachweise in $output"
 options=(-checkLan -screen-fullscreen 0 -screen-width 1280 -screen-height 720)
-"$player" "${options[@]}" -lanHost -logFile "$output/host.log" &
-host=$!
-"$player" "${options[@]}" -logFile "$output/guest.log" &
-guest=$!
-result=0
-wait "$host" || result=1
-wait "$guest" || result=1
-for role in host guest; do
-    grep "LanCheck passed $role" "$output/$role.log" || result=1
-done
-exit "$result"
+run_pair() {
+    local prefix=$1
+    shift
+    "$player" "${options[@]}" "$@" -lanHost -logFile "$output/${prefix}host.log" &
+    local host=$!
+    "$player" "${options[@]}" "$@" -logFile "$output/${prefix}guest.log" &
+    local guest=$!
+    local result=0
+    wait "$host" || result=1
+    wait "$guest" || result=1
+    for role in host guest; do
+        grep "LanCheck passed $role" "$output/${prefix}$role.log" || result=1
+    done
+    return "$result"
+}
+
+if [[ ${2:-} == --saves ]]; then
+    run_pair reference- -checkLanSave
+    run_pair resume- -checkLanSave -resumeSave
+    for role in host guest; do
+        for mode in reference resume; do
+            cmp "$output/host-reference.txt" "$output/$role-$mode.txt"
+        done
+    done
+    echo "LAN restart passed"
+else
+    run_pair ""
+fi

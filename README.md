@@ -445,6 +445,42 @@ um. Der Kletterer kommt durch. Mit Balliste bleibt der kurze Weg offen.
 Am Ende bleiben 2/3 bzw. 3/3 Kesselpunkte, ohne Auftrag 0/3.
 Nach jedem Ergebnis prüft die App den Neustart gegen den ersten Spielstand.
 
+### LAN-Partie speichern und laden
+
+Im Netzwerkspiel speichert der Gastgeber mit **F5**, einem Namen (bis zu
+24 Zeichen) und **Enter**. Auch bei gleichem Namen entsteht ein eigener
+Stand. Mit **F9** und den Pfeiltasten einen Stand wählen, mit **Enter** für
+beide laden. **Esc** bricht ab. Die Befehle stehen auch am Zahnrad.
+Beim Laden geht der ungesicherte Fortschritt der laufenden Partie verloren.
+
+Nach einem Neustart zuerst wieder eine LAN-Partie mit derselben Karte,
+Aufbauzeit, Team- und Dorfaufteilung sowie denselben KI-Einstellungen
+starten. Der Gastgeber lädt dann mit F9. Die Liste zeigt passende Stände
+mit Welle, Datum, kurzer Partiekennung und laufender Nummer. Stände der
+aktuellen Partie kommen zuerst. Die Konten der Mitspieler werden hier
+noch nicht geprüft. Nur mit vertrauten Teilnehmern spielen.
+
+Unter `Application.persistentDataPath/Lan` hat jede Partie einen eigenen
+Ordner. Fünf automatische Stände rotieren getrennt von den benannten.
+Die Uhr zählt nur laufende Spielzeit. Gesichert wird alle fünf Minuten,
+am Wellenende und beim geordneten Verlassen. Bleibt ein Schreibversuch
+erfolglos, Speicherplatz und Schreibzugriff prüfen und erneut sichern.
+F9 überspringt beschädigte oder unpassende Dateien. Die alten Einzeldateien
+`last-gap-lan*.json` bleiben unberührt und werden nicht importiert.
+
+Der automatische Vergleich verwendet einen eigenen Speicherort neben
+den Prüflogs. Alle anderen LAN-Testfenster vorher schließen.
+
+```sh
+bash Tools/check-lan.sh "$PWD/Unity/Builds/Grimbel.app" --saves
+```
+
+Der erste Durchgang speichert bei laufender Welle und unfertiger Mauer
+und spielt weiter. Nach Ende beider Prozesse lädt der zweite Durchgang
+genau den benannten Stand. `LAN restart passed` erfordert identische
+Protokolle von Gastgeber und Gast für die Schritte 460 bis 520 in beiden
+Durchgängen. Ohne `--saves` läuft die bisherige LAN-Prüfung.
+
 ### Lokaler Koop-Test mit zwei Fenstern
 
 Nach dem Mac-Build im Repository-Stamm ausführen. Für einen abweichenden

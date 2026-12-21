@@ -66,16 +66,67 @@ namespace Grimbel.Map
         {
             Room = room;
             Host = room.Host;
-            var partner = room.Lineup.Partner;
-            string slot = room.Lineup.Separate ? "last-gap-lan-separate" : "last-gap-lan";
-            if (room.WithPartner) slot += $"-{partner.Strength}-{partner.Style}";
-            if (room.WithPartner && room.GuestName != null) slot += "-guest";
-            if (room.Lineup.Custom) slot += "-v" + (int)room.Lineup.Allies;
-            savePath = Path.Combine(Application.persistentDataPath, slot + ".json");
+            if (!Host) return;
+            string root = Application.persistentDataPath;
+#if GRIMBEL_PLAYTEST
+            if (Environment.GetCommandLineArgs().Contains("-checkLan"))
+                root = Path.GetDirectoryName(Application.consoleLogPath);
+#endif
+            Archive = new LanArchive(Path.Combine(root,"Lan"), Application.version, room,
+                save => JsonUtility.ToJson(save), JsonUtility.FromJson<LanSave>);
+            room.BeforeLeave = SaveOnExit;
+            Application.wantsToQuit += SaveOnExit;
+        }
+
+        internal readonly LanArchive Archive;
+        internal string SaveError { get; private set; }
+
+        internal bool Store(SaveReason reason, string name = null)
+        {
+            if (Archive == null) return false;
+            try
+            {
+                Archive.Save(Current.Snapshot, Current.Walking, Current.Shot, reason, name);
+                SaveError = null;
+                Current.Event = reason == SaveReason.Manual ? "Gespeichert" : "Automatisch gesichert";
+                dirty = true;
+                return true;
+            }
+            catch (Exception ex) when (LanArchive.FileError(ex))
+            {
+                SaveError = "Sichern fehlgeschlagen · F9 für ältere Stände";
+                Debug.LogWarning(SaveError+" · "+ex.Message);
+                return false;
+            }
+        }
+
+        internal bool BeforeControlChange() => Store(SaveReason.Control);
+        bool SaveOnExit() => Current.Snapshot == null || Store(SaveReason.Exit);
+
+        internal bool Load(LanArchive.Entry entry, Action<State,GameSimulation> replace)
+        {
+            if (Archive == null) return false;
+            LanSave save;
+            GameSimulation game;
+            try { save = Archive.Load(entry, out game); }
+            catch (Exception ex) when (LanArchive.FileError(ex))
+            {
+                SaveError = "Laden fehlgeschlagen · F9 für ältere Stände";
+                Debug.LogWarning(SaveError+" · "+ex.Message);
+                return false;
+            }
+            Current = new State { Epoch=Guid.NewGuid().ToString("N"), Snapshot=save.Snapshot,
+                Walking=save.Walking, Shot=save.Shot, Event="Geladen" };
+            dirty = true;
+            SaveError = Error = null;
+            replace(Current, game);
+            return true;
         }
 
         public void Reset(GameSimulation game)
         {
+            if (Current.Snapshot != null) Archive?.NewParty();
+            SaveError = null;
             Current = new State { Epoch = Host ? Guid.NewGuid().ToString("N") : null, Snapshot = game.Capture() };
             dirty = Host;
         }
@@ -270,7 +321,7 @@ namespace Grimbel.Map
 
         public void SaveOrLoad(bool load, Action<State, GameSimulation> replace)
         {
-            if (!Host) return;
+            if (!Host || Room != null) return;
             try
             {
                 Error = null;
@@ -302,7 +353,15 @@ namespace Grimbel.Map
 
         public void Dispose()
         {
-            if (Room != null) return;
+            if (Room != null)
+            {
+                if (Archive != null)
+                {
+                    Room.BeforeLeave = null;
+                    Application.wantsToQuit -= SaveOnExit;
+                }
+                return;
+            }
             link.Dispose();
             Application.runInBackground = previousBackground;
         }

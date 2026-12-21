@@ -135,8 +135,16 @@ namespace Grimbel.Map
         public static bool Valid(string s) => !string.IsNullOrWhiteSpace(s) && s.Length <= 24 &&
             s.All(c => char.IsLetterOrDigit(c) || " ._'-".Contains(c));
 
+        public Func<bool> BeforeLeave;
+        public bool LeaveFailed { get; private set; }
         public void Menu()
         {
+            if (Started && BeforeLeave?.Invoke() == false)
+            {
+                LeaveFailed = true;
+                return;
+            }
+            LeaveFailed = false;
             Dispose();
             Host = Ready = Started = admitted = rejecting = false;
             ticket = id = control = Error = HostName = GuestName = peerMap = null;

@@ -192,12 +192,12 @@ namespace Grimbel.Map
                 Option(3,"Laden   F9",()=>saveOrLoad(true));
             };
             else menuItems+=()=>Option(2,"Neu verbinden   F8",coop.Disconnect);
-            if (keys.Cell<0)
+            if (keys.Cell<0 || coop.SaveError!=null)
             {
                 Panel(left+5,61,469,43);
                 string result=coop.Host ? state.HostResult : state.GuestResult;
                 // Unity serializes unset snapshot strings as empty strings on guests.
-                string status=coop.Error ?? (!coop.Connected ? "wartet" :
+                string status=coop.SaveError ?? coop.Error ?? (!coop.Connected ? "wartet" :
                     !string.IsNullOrEmpty(state.Event) ? state.Event :
                     !string.IsNullOrEmpty(result) ? result : "verbunden");
                 Label(left+17,70,445,role+" · "+status,16,Paper,true,true);

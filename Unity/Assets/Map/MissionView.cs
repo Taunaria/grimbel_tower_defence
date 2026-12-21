@@ -348,7 +348,8 @@ namespace Grimbel.Map
 
         internal void SaveOrLoad(bool load)
         {
-            if (!load && Game.IsHome) Coop.SaveHome(Game);
+            if (Coop.Archive != null) hud.OpenSaves(Coop,load,entry=>Coop.Load(entry,Adopt));
+            else if (!load && Game.IsHome) Coop.SaveHome(Game);
             else Coop.SaveOrLoad(load, Adopt);
         }
 
@@ -419,6 +420,7 @@ namespace Grimbel.Map
                 var previous = Board.Workers;
                 if (Coop?.Room is { WithPartner: true } room)
                     room.Lineup.Partner.Plan(Game, Coop.Current.Epoch);
+                var before = Game.Mission?.Phase;
                 var change = Game.Advance(step)[0];
                 if (pendingSelection!=0) { selected=pendingSelection; pendingSelection=0; }
                 Board = Game.Construction.Capture();
@@ -434,6 +436,11 @@ namespace Grimbel.Map
                     walkingSteps++;
                 Refresh(change.Mission?.ShotTarget ?? -1);
                 Coop?.Publish(Game, walkingSteps, change.Mission?.ShotTarget ?? -1);
+                if (Coop?.Archive != null && before.HasValue)
+                {
+                    var reason = LanArchive.Due(Game.Step,before.Value,Game.Mission.Phase);
+                    if (reason != 0) Coop.Store(reason);
+                }
             }
             models.Render(Game.Mission?.Finished==true ? 1 : elapsedTicks/(float)step.Ticks);
         }
@@ -628,6 +635,7 @@ namespace Grimbel.Map
                     PlayerPrefs.Save();
                 });
             hud.Reset();
+            hud.SaveWhileWaiting=()=>SaveOrLoad(false);
             models.Interrupt();
             hud.DrawNetwork(Network, CloseNetwork);
         }
@@ -646,6 +654,7 @@ namespace Grimbel.Map
         internal void LeaveNetwork()
         {
             Network.Menu();
+            if (Network.Started) return;
             EndParty();
             hud.DrawNetwork(Network, CloseNetwork);
         }
@@ -712,8 +721,11 @@ namespace Grimbel.Map
             bool modal=hud.ReadOverlay();
             if (Coop != null)
             {
-                if (!modal && Coop.Host && Input.GetKeyDown(KeyCode.F5)) SaveOrLoad(false);
-                if (!modal && Coop.Host && Input.GetKeyDown(KeyCode.F9)) SaveOrLoad(true);
+                if (!modal && Coop.Host && (Input.GetKeyDown(KeyCode.F5) || Input.GetKeyDown(KeyCode.F9)))
+                {
+                    SaveOrLoad(Input.GetKeyDown(KeyCode.F9));
+                    modal = hud.Modal;
+                }
                 if (!modal && !Coop.Host && Input.GetKeyDown(KeyCode.F8)) Coop.Disconnect();
                 string result=Coop.Current.GuestResult;
                 var previous = Coop.Current.Snapshot;

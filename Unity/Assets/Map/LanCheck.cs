@@ -585,6 +585,85 @@ namespace Grimbel.Map
             yield return rendered;
         }
 
+        IEnumerator CheckRestart(bool host,bool resume)
+        {
+            string tag=resume ? "resume" : "reference";
+            if (host) room.Open();
+            yield return Barrier(tag+"open");
+            if (!host)
+            {
+                room.Search(Time.unscaledTimeAsDouble);
+                room.Join("127.0.0.1",Time.unscaledTimeAsDouble);
+            }
+            yield return Until(()=>room.Page==LanPage.Lobby && room.GuestName!=null,"lobby");
+            if (!host) room.Toggle(room.Revision);
+            yield return Until(()=>room.Ready,"ready");
+            if (host) room.Start();
+            yield return Until(()=>view.Coop?.Connected==true,"connected");
+            yield return Barrier(tag+"start");
+            Require((view.Coop.Archive!=null)==host,"guest archive");
+            if (host)
+            {
+                if (!resume)
+                {
+                    view.Begin();
+                    view.Advance(TimeSpan.FromSeconds(35));
+                    view.Place(WorkKind.Wall,LastGap.Gap);
+                    view.Advance(TimeSpan.FromSeconds(11));
+                    view.SaveOrLoad(false);
+                    Hud.SaveInput(_=>false,"Mauer am Kessel");
+                    yield return Shot("save");
+                    Hud.CheckLabels();
+                    Require(Hud.VisibleResult("Mauer am Kessel"),"save name");
+                }
+                else
+                {
+                    view.SaveOrLoad(true);
+                    yield return Shot("list");
+                    Hud.CheckLabels();
+                    Require(Hud.VisibleResult("Automatisch"),"exit save");
+                    for (int i=0;i<6 && !Hud.VisibleResult("Mauer am Kessel");i++)
+                    {
+                        Hud.SaveInput(k=>k==KeyCode.DownArrow,"");
+                        yield return null;
+                        yield return rendered;
+                    }
+                    Require(Hud.VisibleResult("Mauer am Kessel"),"named save");
+                    yield return Shot("load");
+                    Hud.CheckLabels();
+                }
+                Hud.SaveInput(k=>k==KeyCode.Return,"");
+                Require(!Hud.Modal && view.Coop.SaveError==null,"save or load failed");
+            }
+            yield return Until(()=>view.Game.Step==460,"wave checkpoint");
+            var wall=view.Board.Sections.Single();
+            Require(view.Game.Mission.Phase==MissionPhase.Attack && wall.Progress>0 &&
+                wall.Progress<wall.Order.WorkSteps && wall.Reserved.Stone>0,"partial wall");
+            yield return Shot(tag+"-wave");
+            yield return Barrier(tag+"wave");
+            string log=Path.Combine(folder,role+"-"+tag+".txt");
+            using (var output=new StreamWriter(log))
+            using (var sha=System.Security.Cryptography.SHA256.Create())
+            {
+                for (int i=0;i<=60;i++)
+                {
+                    if (i>0 && host) view.Advance(SimulationTime.StepDuration);
+                    if (i>0) yield return Until(()=>view.Game.Step==460+i,"step "+i);
+                    var snap=view.Game.Capture();
+                    var section=view.Board.Sections.Single();
+                    var bytes=System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(snap));
+                    string digest=Convert.ToBase64String(sha.ComputeHash(bytes));
+                    string line=$"step={snap.Step} wave={snap.Mission.Wave} rng={snap.RandomState} progress={section.Progress} reserved={section.Reserved.Stone}/{section.Reserved.Wood} sha256={digest}";
+                    output.WriteLine(line);
+                    if (i==0 || i==60) Debug.Log("LanCheck N1 "+tag+" "+role+" "+line);
+                    yield return Barrier(tag+i);
+                }
+            }
+            yield return Barrier(tag+"done");
+            Debug.Log($"LanCheck passed {role} {tag} {Screen.width}x{Screen.height} {Application.buildGUID}");
+            Application.Quit(0);
+        }
+
         IEnumerator Start()
         {
             bool host=Environment.GetCommandLineArgs().Contains("-lanHost");
@@ -601,6 +680,11 @@ namespace Grimbel.Map
             Require(view.HandleHud(new Vector3(Screen.width/2f+505*scale,Screen.height-84*scale),true)
                 && view.Network!=null,"workshop network button");
             room=view.Network;
+            if (Environment.GetCommandLineArgs().Contains("-checkLanSave"))
+            {
+                yield return CheckRestart(host,Environment.GetCommandLineArgs().Contains("-resumeSave"));
+                yield break;
+            }
             yield return Shot("menu");
             Require(Hud.NetworkFocus=="host","initial focus");
             Hud.NetworkTab();
