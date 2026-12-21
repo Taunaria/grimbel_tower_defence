@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Grimbel.Terrain" />
+    <InternalsVisibleTo Include="Grimbel.Simulation.Tests" />
     <Compile Include="../../Unity/Assets/Simulation/**/*.cs" />
   </ItemGroup>
 </Project>

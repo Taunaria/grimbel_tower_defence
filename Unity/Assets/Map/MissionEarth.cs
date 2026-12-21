@@ -276,7 +276,8 @@ namespace Grimbel.Map
                 var current=Plan(names[orderId],cell);
                 if(!current.Step.Changes.SequenceEqual(part.Step.Changes) || current.Height!=part.Height)
                     throw Problem("missionEarth.ground.changed.replan");
-                var route=Game.Mission.Forecast(new[]{(cell,part.Height,part.Trench)});
+                // A temporary flood must not cancel the very work that can drain it.
+                var route=Game.Mission.Forecast(new[]{(cell,part.Height,part.Trench)},dry:true);
                 if(route.NextCell(Entrance,AttackerKind.Walker)<0 ||
                     Game.Mission.Capture().Attackers.Any(a=>a.Active && a.Cell!=Goal && route.NextCell(a.Cell,a.Kind)<0))
                     throw Problem("missionEarth.last.route.blocked");

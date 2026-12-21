@@ -64,11 +64,81 @@ namespace Grimbel.Simulation
         // The isolated terrain board owns its surface and publishes only confirmed heights.
         private readonly Func<int, int, int> terrainCost;
         private int Cost(int from, int to) => terrainCost?.Invoke(from, to) ?? map.TravelCost(from, to, false, CrossingState != Crossing.Dry);
-        public int TravelCost(int from, int to) => Closed(from) || Closed(to) ? -1 : Cost(from, to);
+        // Reach from the bank is independent of permission to step into the water.
+        internal bool CanWorkFrom(int from, int to) =>
+            !Closed(from) && !Closed(to) && !Flooded(from) && Cost(from, to) >= 0;
+        internal bool Flooded(int cell) => Water?.Submerged(cell) == true;
+        private int WetCost(int from, int to, int cost, bool exit) =>
+            Water?.Travel(from, to, cost, exit) ?? cost;
+        public int TravelCost(int from, int to) => Closed(from) || Closed(to) ? -1 :
+            WetCost(from, to, Cost(from, to), false);
         // A goblin on a newly closed cell may leave it, but no one can enter it.
-        public int ExitCost(int from, int to) => Closed(to) ? -1 : Cost(from, to);
+        public int ExitCost(int from, int to) => Closed(to) ? -1 : WetCost(from, to, Cost(from, to), true);
         internal int ClimbCost(int from, int to) => Submerged(to) ? -1 :
-            map.TravelCost(from, to, true, CrossingState != Crossing.Dry);
+            WetCost(from, to, map.TravelCost(from, to, true, CrossingState != Crossing.Dry), true);
+
+        // For a cut or dam at the water's edge keep the escape corridor
+        // above the connected basin, even before the first water arrives.
+        internal bool[] AtRisk(WorkCommand order)
+        {
+            if (Water == null || order.Kind != WorkKind.Terrain) return null;
+            int site = order.Cell;
+            bool wet = Water.Wet(site);
+            if (!wet && Earth is ISlopeOrders ground &&
+                ground.Target(order.OrderId, site).Height * SurfaceWater.Layer >= SurfaceWater.Lake)
+                return null;
+            var basin = new bool[LastGap.Count];
+            var queue = new Queue<int>();
+            basin[site] = true;
+            queue.Enqueue(site);
+            while (queue.Count > 0)
+            {
+                int cell = queue.Dequeue();
+                foreach (int d in Offsets)
+                {
+                    int to = cell + d;
+                    if (!Slopes.Neighbours(cell, to) || basin[to] ||
+                        map.Height(to) * SurfaceWater.Layer >= SurfaceWater.Lake) continue;
+                    basin[to] = true;
+                    wet |= Water.Wet(to);
+                    queue.Enqueue(to);
+                }
+            }
+            return wet ? basin : null;
+        }
+
+        internal int Bank(int cell, bool climbing)
+        {
+            foreach (int d in Offsets)
+                if ((climbing ? ClimbCost(cell, cell + d) : ExitCost(cell, cell + d)) >= 0)
+                    return cell + d;
+            return -1;
+        }
+
+        internal bool Flow()
+        {
+            if (Water == null) return false;
+            Water.Tick();
+            if (!Water.RoutesChanged) return false;
+            routes.Clear();
+            // The water step follows work. Cancel invalid entries before the
+            // snapshot is published, even if nobody completed a section.
+            for (int i = 0; i < workers.Length; i++)
+            {
+                ref var w = ref workers[i];
+                if (w.Section >= 0 && Routes(w.Section).Distance(w.Cell) == int.MaxValue)
+                {
+                    int lost = w.Section;
+                    w = Idle(w.Cell);
+                    if (!workers.Any(other => other.Section == lost) &&
+                        workers.All(other => Routes(lost).Distance(other.Cell) == int.MaxValue))
+                        sections[lost].State = WorkState.NoAccess;
+                }
+                else if (w.NextCell >= 0 && (ExitCost(w.Cell, w.NextCell) < 0 || w.Section < 0 && !Flooded(w.Cell)))
+                    w = new Goblin { Cell = w.Cell, Section = w.Section, NextCell = -1 };
+            }
+            return true;
+        }
 
         public int NextWorkCell(int worker, int cell)
         {
@@ -96,9 +166,10 @@ namespace Grimbel.Simulation
 
         // A path forecast is a separate board with no workers or pending changes.
         // Never consume the live movement cache while drawing a preview.
-        internal Construction Forecast(IEnumerable<(int cell, int height, bool trench)> changes)
+        internal Construction Forecast(IEnumerable<(int cell, int height, bool trench)> changes, bool dry)
         {
             var copy = new Construction(default) { map = LastGap.Load(map.Save()) };
+            if (dry) copy.map.Water = null;
             walls.CopyTo(copy.walls, 0);
             foreach (var (cell, height, trench) in changes)
                 copy.map.Publish(cell, height, trench);
@@ -369,10 +440,32 @@ namespace Grimbel.Simulation
             workers[worker].Section = best;
         }
 
+        private void Walk(ref Goblin w, int next)
+        {
+            int cost = ExitCost(w.Cell, next);
+            if (next != w.NextCell)
+                w.TravelLeft = cost;
+            else if (w.EdgeCost > 0 && cost != w.EdgeCost)
+                w.TravelLeft = (w.TravelLeft * cost + w.EdgeCost - 1) / w.EdgeCost;
+            w.NextCell = next;
+            w.EdgeCost = cost;
+            w.TravelLeft -= Speed;
+            if (w.TravelLeft > 0) return;
+            w.Cell = next;
+            w.NextCell = -1;
+            w.TravelLeft = w.EdgeCost = 0;
+        }
+
         private void Advance(int index, ref List<int> completed)
         {
             ref var w = ref workers[index];
-            if (w.Section < 0) return;
+            if (w.Section < 0)
+            {
+                int bank = Flooded(w.Cell) ? Bank(w.Cell, false) : -1;
+                if (bank >= 0) Walk(ref w, bank);
+                else w = Idle(w.Cell);
+                return;
+            }
             var s = sections[w.Section];
             // The other worker can change a neighbouring height in this very tick.
             if (SlopeBlock(s) != null) { w = Idle(w.Cell); return; }
@@ -385,19 +478,7 @@ namespace Grimbel.Simulation
             }
             if (distance > 0)
             {
-                int next = route.Next(w.Cell);
-                if (w.NextCell != next)
-                {
-                    w.NextCell = next;
-                    w.TravelLeft = ExitCost(w.Cell, next);
-                }
-                w.TravelLeft -= Speed;
-                if (w.TravelLeft <= 0)
-                {
-                    w.Cell = next;
-                    w.NextCell = -1;
-                    w.TravelLeft = 0;
-                }
+                Walk(ref w, route.Next(w.Cell, w.NextCell, ExitCost));
                 return;
             }
 
@@ -530,7 +611,7 @@ namespace Grimbel.Simulation
                     (w.Section >= 0 && (board.sections[w.Section].Order.Village != board.VillageOf(i) ||
                         !board.Enabled(board.sections[w.Section]) ||
                         !board.sections[w.Section].Missing.Empty)) ||
-                    (w.NextCell == -1 ? w.TravelLeft != 0 : w.Section < 0 || w.TravelLeft <= 0 ||
+                    (w.NextCell == -1 ? w.TravelLeft != 0 : (w.Section < 0 && !board.Flooded(w.Cell)) || w.TravelLeft <= 0 ||
                         (uint)w.NextCell >= LastGap.Count))
                     throw new InvalidDataException("Invalid goblin assignment.");
             }

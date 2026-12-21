@@ -26,6 +26,8 @@ namespace Grimbel.Map
                 string phase=m.Phase switch {
                     MissionPhase.Attack=>T("workshopBar.attack"), MissionPhase.Victory=>T("workshopBar.victory"), MissionPhase.Defeat=>T("workshopBar.defeat"),
                     _=>T("workshopBar.s.until.attack", ("seconds", Math.Max(0,Deadline(game)-game.Step)*.1)) };
+                if (m.ReturnBlocked) phase=T("workshopBar.return.blocked");
+                else if (m.WaitingForPath) phase=T("workshopBar.wait.path");
                 Sign(x+520,0,223,59);
                 Paint(Art.Sanduhr,x+536,11,30,37);
                 Label(x+569,16,158,phase,18,Gold,true,true);

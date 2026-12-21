@@ -113,6 +113,33 @@ public class SurfaceWaterTests(ITestOutputHelper log)
                 if (fps==30 && (game.Step%25==0 || steps[0].CompletedSections.Count>0))
                     log.WriteLine($"{game.Step} | {w.Inflow} {w.Return} {w.Outflow} | "+
                         string.Join(" ",cells.Select(Centre).Select(i=>$"{w.Level(i)}({w.East(i)}/{w.North(i)})")));
+                if (steps[0].CompletedSections.Contains(3))
+                {
+                    Assert.True(w.Wet(Shore));
+                    var workers = game.Construction.Capture().Workers;
+                    log.WriteLine($"G10 opening tick={game.Step} banks={workers[0].Cell},{workers[1].Cell}");
+                    Assert.All(workers, worker => Assert.True(worker.Cell == Shore-Width || worker.Cell == Shore+1));
+                }
+                if (game.Step >= 164)
+                {
+                    int from = End-1;
+                    int cost = game.Construction.TravelCost(from, End);
+                    int walker = game.Mission.NextCell(from, AttackerKind.Walker);
+                    int climber = game.Mission.NextCell(from, AttackerKind.Climber);
+                    Assert.True(walker >= 0 && climber >= 0);
+                    if (cost < 0)
+                    {
+                        Assert.NotEqual(End, walker);
+                        Assert.NotEqual(End, climber);
+                    }
+                    if (game.Step is 164 or 475 or 625 or 1000)
+                    {
+                        log.WriteLine($"G10 fps={fps} tick={game.Step} depth={w.Level(Centre(End))-w.Bed(Centre(End))} cost={cost} walker={walker} climber={climber}");
+                        Assert.Equal(game.Step switch { 164 => 31, 475 => 61, 625 => -1, _ => 41 }, cost);
+                        Assert.Equal(game.Step is 164 or 1000, walker == End);
+                        Assert.Equal(game.Step is 164 or 1000, climber == End);
+                    }
+                }
                 if (game.Step==164) Assert.Equal(0,w.Volume);
                 if (game.Step==225)
                 {

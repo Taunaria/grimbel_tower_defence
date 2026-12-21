@@ -549,6 +549,8 @@ workshopBar.victory.the.cauldron.survived.both	Werkbank · Partie	Victory   ·  
 workshopBar.waiting	Werkbank · Partie	waiting
 workshopBar.wall	Werkbank · Partie	Wall
 workshopBar.water.closed	Werkbank · Partie	Water · closed
+workshopBar.return.blocked	Werkbank · Partie	Return blocked
+workshopBar.wait.path	Werkbank · Partie	Path blocked
 workshopBar.wave	Werkbank · Partie	Wave {wave}/2
 workshopBar.weather.trial	Werkbank · Partie	Weather trial
 workshopBar.weather.waiting	Werkbank · Partie	Waiting

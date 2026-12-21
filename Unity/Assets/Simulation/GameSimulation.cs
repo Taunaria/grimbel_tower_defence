@@ -173,10 +173,10 @@ namespace Grimbel.Simulation
             }
             Mission?.UpdateWeather(Step);
             var completed = Construction?.Tick() ?? Array.Empty<int>();
-            Construction?.Water?.Tick();
+            bool routesChanged = Construction?.Flow() == true;
             return new StepCompleted(Step, randomState,
                 changes == null ? Array.Empty<PlanCommand>() : changes.AsReadOnly(), completed,
-                Mission?.Tick(Step, changes, completed.Count > 0));
+                Mission?.Tick(Step, changes, completed.Count > 0 || routesChanged));
         }
 
         public SimulationSnapshot Capture() => new()

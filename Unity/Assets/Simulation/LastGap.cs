@@ -55,7 +55,7 @@ namespace Grimbel.Simulation
             return 4 * dx * dx + 7 * dz * dz <= 28;
         }
 
-        // Shallow water changes the surface, not the bed or the travel cost.
+        // Legacy pond connectivity is visual only. Live water costs belong to Construction.
         // Classic maps derive connectivity. The solo mission retains water between ticks.
         public bool HasPondWater(int cell)
         {

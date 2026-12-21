@@ -13,15 +13,25 @@ namespace Grimbel.Simulation
         public int Distance(int cell) => distance[cell];
         public int Next(int cell) => next[cell];
 
-        public WorkRoutes(Construction board, bool climbing)
+        public int Next(int cell, int prior, Func<int,int,int> price)
         {
-            Build(new SortedSet<(int, int)> { (0, Goal) }, climbing ? board.ClimbCost : board.ExitCost);
+            if (prior >= 0 && prior < Count && distance[prior] != int.MaxValue)
+            {
+                int cost = price(cell, prior);
+                if (cost >= 0 && distance[prior] + cost == distance[cell]) return prior;
+            }
+            return next[cell];
+        }
+
+        public WorkRoutes(Construction board, bool climbing, int destination = Goal)
+        {
+            Build(new SortedSet<(int, int)> { (0, destination) }, climbing ? board.ClimbCost : board.ExitCost);
         }
 
         public WorkRoutes(Construction board, WorkCommand order)
         {
             int site = order.Cell;
-            if (board.Closed(site))
+            if (board.Closed(site) || order.Kind == WorkKind.Delivery && board.Flooded(site))
             {
                 Array.Fill(distance, int.MaxValue);
                 return;
@@ -33,11 +43,11 @@ namespace Grimbel.Simulation
                 queue.Add((0, site));
             else
             {
-                var safe = ReachableFromHome(board, site);
+                var safe = ReachableFromHome(board, site, board.AtRisk(order));
                 foreach (int d in Directions)
                 {
                     int spot = site + d;
-                    if (board.TravelCost(spot, site) >= 0 && safe[spot])
+                    if (board.CanWorkFrom(spot, site) && safe[spot])
                         queue.Add((0, spot));
                 }
             }
@@ -67,7 +77,7 @@ namespace Grimbel.Simulation
             }
         }
 
-        private static bool[] ReachableFromHome(Construction board, int site)
+        private static bool[] ReachableFromHome(Construction board, int site, bool[] basin)
         {
             var reached = new bool[Count];
             var queue = new Queue<int>();
@@ -79,7 +89,7 @@ namespace Grimbel.Simulation
                 foreach (int d in Directions)
                 {
                     int to = cell + d;
-                    if (to == site || board.TravelCost(cell, to) < 0 || reached[to]) continue;
+                    if (to == site || board.TravelCost(cell, to) < 0 || reached[to] || basin?[to] == true) continue;
                     reached[to] = true;
                     queue.Enqueue(to);
                 }

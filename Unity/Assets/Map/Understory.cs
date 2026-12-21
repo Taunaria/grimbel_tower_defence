@@ -101,7 +101,7 @@ namespace Grimbel.Map
             foreach(var w in board.Workers) { Reserve(w.Cell); Reserve(w.NextCell); }
             if(enemies!=null)
                 foreach(var e in enemies)
-                    if(e.Active) { Reserve(e.Cell); Reserve(e.NextCell); }
+                    if(e.OnMap) { Reserve(e.Cell); Reserve(e.NextCell); }
             foreach(var job in board.Sections)
             {
                 if(job.Removed || job.State==WorkState.Cancelled ||

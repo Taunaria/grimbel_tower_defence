@@ -4,6 +4,22 @@ using static Grimbel.Simulation.LastGap;
 
 namespace Grimbel.Simulation
 {
+    // Depths in micrometres, surcharges in the same units as LastGap.TravelCost.
+    [Serializable]
+    public struct WadingRules
+    {
+        public int Shallow, Limit, ShallowCost, DeepCost, RetreatTicks;
+        public static WadingRules Standard => new()
+        {
+            Shallow = 150000, Limit = 300000, ShallowCost = 10, DeepCost = 30, RetreatTicks = 100
+        };
+
+        internal bool Valid => Shallow >= 500 && Limit >= Shallow && ShallowCost >= 0 &&
+            DeepCost >= ShallowCost && DeepCost <= 10000 && RetreatTicks > 0;
+        public int Surcharge(int depth) => depth < 500 ? 0 : depth <= Shallow ? ShallowCost :
+            depth <= Limit ? DeepCost : -1;
+    }
+
     // Only the regular earthworks mission supplies confirmed sub-cell heights.
     public interface IWaterGround : ITerrainOrders
     {
@@ -46,6 +62,25 @@ namespace Grimbel.Simulation
             for (int x = 0; x < 3; x++)
                 if (Visible(start + z * Columns + x)) return true;
             return false;
+        }
+
+        internal WadingRules Rules = WadingRules.Standard;
+        internal bool RoutesChanged { get; private set; }
+        private int DepthAt(int i) => Level(i) - bed[i];
+        private static int Centre(int cell) => First(cell) + Columns + 1;
+        internal bool Submerged(int cell) => DepthAt(Centre(cell)) > Rules.Limit;
+
+        // Only called for valid orthogonal land edges. A stranded occupant may
+        // leave its own half of the edge, never enter a submerged neighbour.
+        internal int Travel(int from, int to, int cost, bool exit)
+        {
+            if (cost < 0) return -1;
+            int a = Centre(from), b = Centre(to), d = (b - a) / 3;
+            int depth = Math.Max(DepthAt(b), DepthAt(b - d));
+            if (!exit || !Submerged(from))
+                depth = Math.Max(depth, Math.Max(DepthAt(a), DepthAt(a + d)));
+            int extra = Rules.Surcharge(depth);
+            return extra < 0 ? -1 : cost + extra;
         }
 
         internal SurfaceWater(LastGap map)
@@ -92,7 +127,7 @@ namespace Grimbel.Simulation
 
         internal void Tick()
         {
-            Changed = false;
+            Changed = RoutesChanged = false;
             if (!moving) return;
             Array.Clear(east, 0, Size);
             Array.Clear(north, 0, Size);
@@ -117,6 +152,7 @@ namespace Grimbel.Simulation
             for (int i = 0; i < Size; i++)
             {
                 if (delta[i] == 0) continue;
+                RoutesChanged |= Rules.Surcharge(depth[i]) != Rules.Surcharge(depth[i] + delta[i]);
                 depth[i] += delta[i];
                 delta[i] = 0;
                 Changed = true;

@@ -287,26 +287,43 @@ namespace Grimbel.Map
                 view.Frame();
                 Debug.Log($"G9 tick={view.Game.Step} volume={w.Volume} in={w.Inflow} back={w.Return} out={w.Outflow}");
             }
+            void Crossing(string stage, int extra, bool direct)
+            {
+                int from=end-1;
+                int centre=SurfaceWater.First(end)+SurfaceWater.Columns+1;
+                int depth=w.Level(centre)-w.Bed(centre);
+                int price=view.Game.Construction.TravelCost(from,end);
+                int walker=view.Game.Mission.NextCell(from,AttackerKind.Walker);
+                int climber=view.Game.Mission.NextCell(from,AttackerKind.Climber);
+                Debug.Log($"G10 {stage} tick={view.Game.Step} depth={depth} workerCost={price} walker={walker} climber={climber}");
+                Require(price==(extra<0 ? -1 : 31+extra) && walker>=0 && climber>=0 &&
+                    (walker==end)==direct && (climber==end)==direct,"G10 path "+stage);
+            }
             Build(Brush.Graben,end,bend,fork);
+            Crossing("dry",0,true);
             Require(w.Volume==0,"G9 diagonal leak");
             yield return rendered;
             Capture("G9-trocken");
             Build(Brush.Graben,shore);
-            Wait(65);
+            Wait(210);
+            Crossing("wading",30,false);
             Require(w.Wet(end) && w.Wet(fork),"G9 dry fork");
             yield return rendered;
             Capture("G9-Zulauf");
             Build(Brush.Erdwall,shore);
             Wait(45);
             Require(!w.Wet(shore) && w.Return>0 && w.Wet(end),"G9 dam");
+            Crossing("blocked",-1,false);
             long trapped=w.Volume, back=w.Return, supplied=w.Inflow;
             yield return rendered;
             Capture("G9-Damm");
             Build(Brush.Graben,SurfaceWater.Outlet);
-            Wait(75);
+            Wait(140);
+            Crossing("drained",10,true);
             Require(w.Inflow==supplied && w.Outflow>0 && w.Volume<trapped && w.Volume+w.Outflow+w.Return-back==trapped,"G9 outlet balance");
             yield return rendered;
             Capture("G9-Ablauf");
+            Debug.Log("G10 PASS · water costs and rerouting");
             Debug.Log("G9 PASS · branch, dam, retained water and outlet");
         }
 

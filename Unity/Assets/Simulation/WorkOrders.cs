@@ -97,7 +97,7 @@ namespace Grimbel.Simulation
     [Serializable]
     public struct Goblin
     {
-        public int Cell, Section, NextCell, TravelLeft;
+        public int Cell, Section, NextCell, TravelLeft, EdgeCost;
     }
 
     [Serializable]

@@ -14,7 +14,7 @@ namespace Grimbel.Map
         // Register each placed model once, before effects and upgrades are attached.
         internal readonly Dictionary<GameObject,Renderer[]> Silhouettes = new();
         private readonly Dictionary<int,GameObject> sites = new();
-        private readonly MissionActor[] workers = new MissionActor[2], enemies = new MissionActor[2];
+        private readonly MissionActor[] workers = new MissionActor[2], enemies = new MissionActor[3];
         private readonly MaterialPropertyBlock tint = new();
         public GameObject Gate { get; }
         public GameObject Upgrade { get; }
@@ -74,6 +74,7 @@ namespace Grimbel.Map
                 workers[i]=new MissionActor(Place("Worker",Construction.Home,0,1.3f),i);
                 enemies[i]=new MissionActor(Place(i==0 ? "Walker" : "Climber",Entrance,0,1.22f),i);
             }
+            enemies[2]=new MissionActor(Place("Walker",Entrance,0,1.22f),0);
             tint.SetFloat("_Blue",1);
             workers[1].Actor.GetComponentInChildren<SkinnedMeshRenderer>().SetPropertyBlock(tint);
         }
@@ -239,6 +240,8 @@ namespace Grimbel.Map
             }
             var live=game.Construction;
             var units=game.Mission?.Capture().Attackers;
+            if (continuous && Attackers?.Length==1 && units?.Length==3)
+                (enemies[0],enemies[2])=(enemies[2],enemies[0]);
             Attackers=units;
             bool blocked=!continuous || shot>=0 || SuppressGestures() || game.Mission?.Finished==true ||
                 game.Mission is { Phase:MissionPhase.Attack } wave && wave.PhaseStart==lastStep ||
@@ -259,16 +262,16 @@ namespace Grimbel.Map
                 var facing=Vector3.zero;
                 var action=Motion.Idle;
                 float progress=0;
-                if (w.Section>=0)
+                if (w.Section>=0 || w.NextCell>=0)
                 {
-                    var job=board.Sections[w.Section];
+                    var job=w.Section>=0 ? board.Sections[w.Section] : null;
                     // NextCell is cleared on arrival. The visible last part of the
                     // edge still needs a running stride, including at a corner.
                     action=Motion.Run;
                     if (w.NextCell>=0)
                     {
                         facing=Surface(w.NextCell)-pos;
-                        int cost=Math.Max(1,live.ExitCost(w.Cell,w.NextCell));
+                        int cost=w.EdgeCost>0 ? w.EdgeCost : Math.Max(1,live.ExitCost(w.Cell,w.NextCell));
                         progress=Mathf.Clamp01(1-w.TravelLeft/(float)cost);
                         pos+=facing*progress;
                     }
@@ -315,7 +318,7 @@ namespace Grimbel.Map
             for (int i=0;i<enemies.Length;i++)
             {
                 var actor=enemies[i];
-                if (units==null || i>=units.Length || !(units[i].Active || i==ShotTarget || units[i].Struck && actor.Approaching))
+                if (units==null || i>=units.Length || !(units[i].OnMap || i==ShotTarget || units[i].Struck && actor.Approaching))
                 {
                     if (Gestures.Owner==actor) Gestures.Cancel();
                     if (i==1) approach=-1;
@@ -331,7 +334,7 @@ namespace Grimbel.Map
                 if (a.NextCell>=0)
                 {
                     facing=Surface(a.NextCell)-pos;
-                    int cost=i==0 ? live.ExitCost(a.Cell,a.NextCell) : map.TravelCost(a.Cell,a.NextCell);
+                    int cost=a.EdgeCost>0 ? a.EdgeCost : live.ExitCost(a.Cell,a.NextCell);
                     // The ordinary map excludes permanent walls. Climbers can cross them.
                     if (cost<0) cost=(Road(a.NextCell) ? 10 : 24)+Math.Abs(map.Height(a.Cell)-map.Height(a.NextCell));
                     progress=Mathf.Clamp01(a.TravelSpent/(float)cost);

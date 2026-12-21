@@ -13,6 +13,7 @@ namespace Grimbel.Simulation
     public sealed class MissionRules
     {
         public int BuildSeconds = 45;
+        public WadingRules Wading = WadingRules.Standard;
         // Zero keeps ordinary missions dry. The trial starts filled and freezes once.
         public const int FrostStep = 26;
         public int ThawStep;
@@ -23,7 +24,7 @@ namespace Grimbel.Simulation
         public int ShotDamage = 1;
         public int UpgradedDamage = 3;
 
-        internal bool Valid => (ThawStep == 0 || ThawStep > FrostStep) && BuildSeconds > 0 && RecoverySeconds > 0 && CauldronHealth > 0 &&
+        internal bool Valid => Wading.Valid && (ThawStep == 0 || ThawStep > FrostStep) && BuildSeconds > 0 && RecoverySeconds > 0 && CauldronHealth > 0 &&
             AttackerHealth > 0 && ShotInterval > 0 && ShotDamage > 0 && UpgradedDamage > ShotDamage;
         internal MissionRules Copy() => (MissionRules)MemberwiseClone();
     }
@@ -33,8 +34,10 @@ namespace Grimbel.Simulation
     {
         public AttackerKind Kind;
         public int Cell, NextCell, TravelSpent, Health;
-        public bool Struck;
-        public bool Active => Health > 0 && !Struck;
+        public int EdgeCost, BlockedTicks;
+        public bool Struck, Returning, Returned, ReturnBlocked;
+        public bool Active => Health > 0 && !Struck && !Returning;
+        public bool OnMap => Active || Returning && !Returned;
     }
 
     [Serializable]
@@ -75,7 +78,9 @@ namespace Grimbel.Simulation
         private readonly MissionRules rules;
         private readonly List<PlanCommand> commands = new();
         private Attacker[] attackers = Array.Empty<Attacker>();
-        private WorkRoutes walking, climbing;
+        private WorkRoutes walking, climbing, walkHome, climbHome;
+        public bool ReturnBlocked => attackers.Any(a => a.ReturnBlocked);
+        public bool WaitingForPath => attackers.Any(a => a.Active && a.BlockedTicks > 0);
         private int cooldown;
 
         public MissionRules Rules => rules.Copy();
@@ -90,6 +95,7 @@ namespace Grimbel.Simulation
             if (!rules.Valid) throw new ArgumentOutOfRangeException(nameof(rules));
             this.board = board;
             this.rules = rules.Copy();
+            if (board.Water != null) board.Water.Rules = rules.Wading;
             Cauldron = rules.CauldronHealth;
         }
 
@@ -102,10 +108,10 @@ namespace Grimbel.Simulation
             ? climbing ??= new WorkRoutes(board, true)
             : walking ??= new WorkRoutes(board, false);
 
-        public LastGapMission Forecast(IEnumerable<(int cell, int height, bool trench)> changes)
+        public LastGapMission Forecast(IEnumerable<(int cell, int height, bool trench)> changes, bool dry = false)
         {
             if (board.Earth == null) throw new InvalidOperationException("Ground mission required.");
-            return new LastGapMission(board.Forecast(changes), rules);
+            return new LastGapMission(board.Forecast(changes, dry), rules);
         }
 
         public int NextCell(int cell, AttackerKind kind)
@@ -125,10 +131,12 @@ namespace Grimbel.Simulation
             walking = climbing = null;
         }
 
-        internal MissionStep Tick(long step, List<PlanCommand> changes, bool completed)
+        internal MissionStep Tick(long step, List<PlanCommand> changes, bool routesChanged)
         {
             if (changes != null) commands.AddRange(changes);
-            if (completed) walking = climbing = null;
+            if (routesChanged) walking = climbing = walkHome = climbHome = null;
+            for (int i = 0; i < attackers.Length; i++)
+                if (attackers[i].Returning && !attackers[i].Returned) Return(ref attackers[i]);
             if (cooldown > 0) cooldown--;
             int target = -1;
             if (Phase == MissionPhase.Planning) Phase = MissionPhase.Building;
@@ -139,9 +147,15 @@ namespace Grimbel.Simulation
                 Wave++;
                 Phase = MissionPhase.Attack;
                 PhaseStart = step;
-                attackers = Wave == 1
-                    ? new[] { Spawn(AttackerKind.Walker) }
-                    : new[] { Spawn(AttackerKind.Walker), Spawn(AttackerKind.Climber) };
+                // Keep the first walker outside the two attack slots on retreat.
+                if (Wave == 1) attackers = new[] { Spawn(AttackerKind.Walker) };
+                else
+                {
+                    var previous = attackers[0];
+                    attackers = previous.Returning && !previous.Returned
+                        ? new[] { Spawn(AttackerKind.Walker), Spawn(AttackerKind.Climber), previous }
+                        : new[] { Spawn(AttackerKind.Walker), Spawn(AttackerKind.Climber) };
+                }
             }
             else if (Phase == MissionPhase.Attack)
             {
@@ -176,20 +190,76 @@ namespace Grimbel.Simulation
                 return;
             }
 
-            int next = NextCell(unit.Cell, unit.Kind);
-            if (unit.NextCell != next)
-            {
-                unit.NextCell = next;
-                unit.TravelSpent = 0;
-            }
-            if (next < 0) return;
             var tree = Routes(unit.Kind);
-            int cost = tree.Distance(unit.Cell) - tree.Distance(next);
+            if (tree.Distance(unit.Cell) == int.MaxValue)
+            {
+                if (++unit.BlockedTicks >= rules.Wading.RetreatTicks)
+                {
+                    unit.Returning = true;
+                    Return(ref unit);
+                }
+                else EscapeOrWait(ref unit);
+                return;
+            }
+            unit.BlockedTicks = 0;
+            Follow(ref unit, tree);
+        }
+
+        private void Return(ref Attacker unit)
+        {
+            if (unit.Cell != Entrance)
+            {
+                var tree = unit.Kind == AttackerKind.Climber
+                    ? climbHome ??= new WorkRoutes(board, true, Entrance)
+                    : walkHome ??= new WorkRoutes(board, false, Entrance);
+                unit.ReturnBlocked = tree.Distance(unit.Cell) == int.MaxValue;
+                if (unit.ReturnBlocked) EscapeOrWait(ref unit);
+                else Follow(ref unit, tree);
+            }
+            unit.Returned = unit.Cell == Entrance;
+            if (unit.Returned)
+            {
+                unit.ReturnBlocked = false;
+                unit.NextCell = -1;
+                unit.TravelSpent = unit.EdgeCost = 0;
+            }
+        }
+
+        private void EscapeOrWait(ref Attacker unit)
+        {
+            if (board.Flooded(unit.Cell))
+            {
+                int bank = board.Bank(unit.Cell, unit.Kind == AttackerKind.Climber);
+                if (bank >= 0)
+                {
+                    Move(ref unit, bank, unit.Kind == AttackerKind.Climber ?
+                        board.ClimbCost(unit.Cell, bank) : board.ExitCost(unit.Cell, bank));
+                    return;
+                }
+            }
+            unit.NextCell = -1;
+            unit.TravelSpent = unit.EdgeCost = 0;
+        }
+
+        private void Follow(ref Attacker unit, WorkRoutes tree)
+        {
+            int next = tree.Next(unit.Cell, unit.NextCell,
+                unit.Kind == AttackerKind.Climber ? board.ClimbCost : board.ExitCost);
+            Move(ref unit, next, tree.Distance(unit.Cell) - tree.Distance(next));
+        }
+
+        private static void Move(ref Attacker unit, int next, int cost)
+        {
+            if (unit.NextCell != next) unit.TravelSpent = 0;
+            else if (unit.EdgeCost > 0 && unit.EdgeCost != cost)
+                unit.TravelSpent = unit.TravelSpent * cost / unit.EdgeCost;
+            unit.NextCell = next;
+            unit.EdgeCost = cost;
             unit.TravelSpent += Speed;
             if (unit.TravelSpent < cost) return;
             unit.Cell = next;
             unit.NextCell = -1;
-            unit.TravelSpent = 0;
+            unit.TravelSpent = unit.EdgeCost = 0;
         }
 
         private int Fire()
@@ -217,13 +287,17 @@ namespace Grimbel.Simulation
 
         internal static LastGapMission Restore(Construction board, MissionSnapshot saved, long step)
         {
+            // Unity deserializes missing value types in older saves as zero.
+            if (saved.Rules != null && saved.Rules.Wading.Equals(default(WadingRules)))
+                saved.Rules.Wading = WadingRules.Standard;
             if (saved.Rules == null || !saved.Rules.Valid || saved.Commands == null ||
                 (uint)saved.Phase > (uint)MissionPhase.Defeat || saved.PhaseStart < 0 || saved.PhaseStart > step ||
                 (saved.Phase == MissionPhase.Planning) != (step == 0) ||
                 saved.Cauldron < 0 || saved.Cauldron > saved.Rules.CauldronHealth ||
                 (saved.Cauldron == 0) != (saved.Phase == MissionPhase.Defeat) ||
                 saved.Cooldown < 0 || saved.Cooldown > saved.Rules.ShotInterval ||
-                (uint)saved.Wave > 2 || saved.Attackers?.Length != saved.Wave ||
+                (uint)saved.Wave > 2 || (saved.Attackers?.Length != saved.Wave &&
+                    !(saved.Wave == 2 && saved.Attackers?.Length == 3 && saved.Attackers[2].Returning)) ||
                 (saved.Wave == 0) != (saved.Phase is MissionPhase.Planning or MissionPhase.Building) ||
                 saved.Phase == MissionPhase.Victory && saved.Wave != 2 ||
                 saved.Phase == MissionPhase.Recovery && saved.Wave != 1)
@@ -232,8 +306,12 @@ namespace Grimbel.Simulation
             for (int i = 0; i < saved.Attackers.Length; i++)
             {
                 var a = saved.Attackers[i];
-                if (a.Kind != (i == 0 ? AttackerKind.Walker : AttackerKind.Climber) ||
+                if (a.Kind != (i == 1 ? AttackerKind.Climber : AttackerKind.Walker) ||
                     (uint)a.Cell >= Count || a.NextCell < -1 || a.NextCell >= Count ||
+                    a.EdgeCost < 0 || a.EdgeCost > 10100 || a.BlockedTicks < 0 ||
+                    a.BlockedTicks > saved.Rules.Wading.RetreatTicks ||
+                    a.Returning && (a.Struck || a.Health <= 0 || a.Returned != (a.Cell == Entrance)) ||
+                    (a.Returned || a.ReturnBlocked) && !a.Returning ||
                     a.TravelSpent < 0 || (a.NextCell == -1) != (a.TravelSpent == 0) ||
                     a.Health < 0 || a.Health > saved.Rules.AttackerHealth || a.Struck && a.Cell != Goal)
                     throw new InvalidDataException("Invalid attacker.");

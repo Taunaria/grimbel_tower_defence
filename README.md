@@ -284,8 +284,8 @@ zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
 - 1 wählt den Graben. Mit gedrückter linker Maustaste über freie Felder ziehen.
   Am fertigen seitlichen Seeanschluss fließt im Einzelspiel Wasser
   schrittweise in tiefer liegende Abschnitte und Senken. Diagonaler Kontakt
-  reicht nicht. Das flache Wasser bleibt mit der üblichen Grabenverzögerung
-  durchquerbar.
+  reicht nicht. Waten kostet zusätzliche Zeit. Über 30 cm Tiefe sperrt
+  das Wasser den Weg auch für Kletterer.
 - 2 wählt die Mauer für die Lücke, 3 die Balliste für den Wachturm.
   Beide benötigen jeweils den ganzen Startvorrat von 6 Stein und 2 Holz.
 - Ziel und Kosten prüfen und den Bau unten bestätigen. Rechtsklick oder
@@ -315,6 +315,40 @@ zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
   Im Protokoll stehen fünf `T5`-Zeilen und am Ende `PlaytestCheck passed`.
   Die [frühere Vergleichsprobe](Tests/Ground/README.md) beschreibt den
   getrennten Test für Reparatur und Speichern.
+
+### Wege am Wasser im Einzelspiel (G10)
+
+Im Menü „Wege“ einschalten. Auf der folgenden G9-Strecke vor dem Dammbau
+warten, bis der Graben nahezu voll ist. Erst wird der Umweg schneller,
+dann kann der Damm durch verdrängtes Wasser die Abkürzung ganz sperren.
+Nach dem Öffnen des Ablaufs wird sie wieder begehbar und bei weiter
+sinkendem Pegel auch wieder schneller. Bei Gleichstand bleibt ein
+begonnener Schritt erhalten. Goblins arbeiten von einem erreichbaren
+Nachbarfeld aus. Beim Durchstich bleibt die verbundene Senke vorsorglich
+aus dem Rückweg zur Werkstatt ausgeschlossen. Bei fehlendem Zugang bleiben
+Fortschritt und Material erhalten. Nach anderer erreichbarer Arbeit setzen
+die Goblins den Abschnitt gemäß Priorität fort.
+
+Testwerte in `MissionRules.Wading` für alle drei Einheitentypen. Maßgeblich
+ist die tiefste der vier Proben zwischen zwei Feldmitten, einschließlich
+beider Mitten. Unter 500 µm kostet der unsichtbare Film nichts. Bis 15 cm
+einschließlich kommen 10 Wegpunkte hinzu, bis 30 cm einschließlich 30.
+Das entspricht einem bzw. drei ebenen Straßenfeldern. Der normale Graben
+mit rund 29 cm bleibt watbar. Zum Vergleich sperren 10/20 cm als Schwellen
+denselben Graben. Die Werte in `Shallow` und `Limit` stehen in µm.
+`ShallowCost` und `DeepCost` verändern die Zeit unabhängig von der Sperre.
+
+Eine Einheit auf einem neu gesperrten Feld darf ihre eigene Feldhälfte
+zum begehbaren Nachbarufer verlassen. Wer erst eintreten wollte, plant
+vom letzten bestätigten Feld um. Ohne Ausgang bleibt die Einheit vor Ort.
+Nach 100 durchgehend blockierten Takten (10 Sekunden, `RetreatTicks`)
+brechen Angreifer ab. Rückkehrer laufen zum Eingang oder warten sichtbar
+auf einen freien Rückweg. Die nächste Welle kann beginnen. Beim endgültigen
+Missionsende stoppt wie bisher die Spielzeit, auch für Rückkehrer.
+
+`WadingTests` prüft beide Grenzwerte und die gesperrten Wege.
+`SurfaceWaterTests` vergleicht den Graben bei 30 und 60 Bildern/s.
+Die Karte ohne G9 und der Koop-Frostversuch behalten ihre eigenen Regeln.
 
 ### Wasser im Einzelspiel (G9)
 
