@@ -469,7 +469,7 @@ public sealed partial class LanRoomTests
         Assert.True(host.ConfirmTeams(reserved, host.Revision, now));
         guest.Search(now);
         guest.Join(Local, now);
-        Until(() => guest.Error == LanRoom.Full, host, guest);
+        Until(() => guest.ErrorKey == LanRoom.Full, host, guest);
         Assert.True(host.CanStart);
         Assert.Equal(reserved, host.Lineup);
         Assert.Null(host.GuestName);
@@ -525,7 +525,7 @@ public sealed partial class LanRoomTests
         Until(() => host.Page == LanPage.Lost, host);
         stranger.Search(now);
         stranger.Join(Local, now);
-        Until(() => stranger.Error == LanRoom.Full, host, stranger);
+        Until(() => stranger.ErrorKey == LanRoom.Full, host, stranger);
         host.Tick(now += 1);
         guest.Reconnect(now);
         Until(() => guest.Online && host.Online, host, guest);
@@ -865,11 +865,11 @@ public sealed partial class LanRoomTests
         Connect(host, guest);
         other.Search(now);
         other.Join(Local, now);
-        Until(() => other.Error == LanRoom.Full, host, guest, other);
+        Until(() => other.ErrorKey == LanRoom.Full, host, guest, other);
         guest.Menu();
         Until(() => host.GuestName == null, host);
         other.Reconnect(now);
-        Until(() => other.Error == LanRoom.Incompatible, host, other);
+        Until(() => other.ErrorKey == LanRoom.Incompatible, host, other);
         Assert.Null(host.GuestName);
         host.Menu();
         other.Reconnect(now);

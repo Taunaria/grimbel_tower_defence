@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 #if GTD_V5
 using System;
 using System.IO;
@@ -51,11 +52,11 @@ namespace Grimbel.Map
             Choose(n==4 ? Brush.Erdwall : n==5 ? Brush.Rampe : Brush.Graben,Length);
             if(n!=2 && n!=3) return;
             Kind=n==2 ? WorkKind.Wall : WorkKind.TowerUpgrade;
-            Notice=n==2 ? "Mauer in der Lücke" : "Balliste am Wachturm";
+            Notice=n==2 ? T("groundView.wall.in.the.gap") : T("groundView.ballista.on.the.watchtower");
             Forecast();
         }
 
-        string WorkTime => $"{(Bill?.Work ?? WorkCommand.Build(1,Kind,0).WorkSteps)*.1:0.#} s Arbeit";
+        string WorkTime => T("groundView.s.work", ("seconds", (Bill?.Work ?? WorkCommand.Build(1,Kind,0).WorkSteps)*.1));
         long projectedFinish, forecastAt;
         void Forecast()
         {
@@ -118,11 +119,11 @@ namespace Grimbel.Map
                 }
                 else Load(File.ReadAllText(savePath));
                 pendingNotice=false;
-                Notice=save ? "Gelände gespeichert" : "Geladen · Pause";
+                Notice=save ? T("groundView.terrain.saved") : T("groundView.loaded.paused");
             }
             catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
             {
-                Notice="Spielstand nicht verfügbar";
+                Notice=T("groundView.save.unavailable");
                 Debug.LogWarning(e.Message);
             }
         }
@@ -130,7 +131,7 @@ namespace Grimbel.Map
         public void Choose(Brush brush,int length)
         {
             hud.Keys.Clear();
-            Timing="1–4 Felder nach Osten · ohne Auftrag keine Kosten";
+            Timing=T("groundView.tiles.east.no.cost.until");
             CanBuild=false;
             Kind=WorkKind.Terrain;
             Tool=brush;
@@ -138,7 +139,7 @@ namespace Grimbel.Map
             CellSelected=-1;
             Bill=null;
             pendingNotice=false;
-            Notice=brush+" · Startfeld auf der Karte wählen";
+            Notice=T("groundView.choose.starting.tile.on.map", ("tool", BrushName(brush)));
         }
 
         public void Suggest()
@@ -159,7 +160,7 @@ namespace Grimbel.Map
             try
             {
                 Bill=Session.Preview(Tool,cell,Length);
-                Notice=$"{Tool} · −{Bill.Soil} / +{Bill.Recovered} Erde · −{Bill.Fill} / +{Bill.Returned} Füllung";
+                Notice=T("groundView.soil.fill", ("tool", BrushName(Tool)), ("cost", Bill.Soil), ("recovered", Bill.Recovered), ("fill", Bill.Fill), ("returned", Bill.Returned));
                 Forecast();
             }
             catch(InvalidDataException e) { pendingNotice=false; Notice=e.Message; }
@@ -188,7 +189,7 @@ namespace Grimbel.Map
                 CellSelected=-1;
                 Snapshot=null;
                 pendingNotice=true;
-                Notice="Auftrag vorgemerkt";
+                Notice=T("groundView.order.queued");
             }
             catch(InvalidDataException e) { pendingNotice=false; Notice=e.Message; }
         }
@@ -213,11 +214,11 @@ namespace Grimbel.Map
                 models.Pose(Snapshot.Construction,Game,confirmedMap,change.Mission.Value.ShotTarget);
                 if(CanBuild && !Game.Mission.Finished)
                 {
-                    if(Game.Mission.Phase==MissionPhase.Attack) Timing=WorkTime+" · Angriff läuft";
+                    if(Game.Mission.Phase==MissionPhase.Attack) Timing=WorkTime+T("groundView.under.attack");
                     else if(projectedFinish>=0)
                     {
                         long duration=projectedFinish-forecastAt;
-                        Timing=Game.Step+duration<MissionHud.Deadline(Game) ? $"Ca. {duration*.1:0.#} s · vor Angriff fertig" : $"Ca. {duration*.1:0.#} s · erst nach Angriffsbeginn fertig";
+                        Timing=Game.Step+duration<MissionHud.Deadline(Game) ? T("groundView.about.s.ready.before.attack", ("seconds", duration*.1)) : T("groundView.about.s.ready.after.attack", ("seconds", duration*.1));
                     }
                 }
                 if(Session.Revision!=revision)
@@ -226,14 +227,14 @@ namespace Grimbel.Map
                     CellSelected=-1;
                     CanBuild=false;
                     Timing="";
-                    Notice="Nächstes Ziel wählen";
+                    Notice=T("groundView.pick.next.target");
                 }
             }
         }
 
         internal bool HandleHud(Vector3 mouse,bool pressed) => hud.Input(mouse,pressed && Ready);
 
-        void AskRestart() => hud.Ask("Geländepartie verwerfen und neu starten?",Restart);
+        void AskRestart() => hud.Ask(T("groundView.discard.terrain.game.and.restart"),Restart);
 
         public void Update()
         {

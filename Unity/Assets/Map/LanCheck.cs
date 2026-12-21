@@ -1,5 +1,6 @@
 #if GRIMBEL_PLAYTEST
 using System;
+using static Grimbel.Map.Words;
 using System.Collections;
 using System.IO;
 using System.Linq;
@@ -24,10 +25,10 @@ namespace Grimbel.Map
         internal void CheckMap(LanRoom room,int seconds)
         {
             CheckLabels();
-            if (!VisibleResult("1 passende Karte") || !VisibleResult("Zufallskarte") ||
+            if (!VisibleResult(T("networkHud.matching.maps.matching.map", ("count", 1))) || !VisibleResult(T("networkHud.random.map")) ||
                 controls.Any(c=>c.key=="draw")!=room.Host || controls.Any(c=>c.key=="dice")!=room.Host ||
                 !VisibleResult(room.Options.Map) || !VisibleResult(room.Options.Goal) ||
-                !VisibleResult(room.Lineup.Mode) || !VisibleResult(room.Options.Seats+" Spieler") ||
+                !VisibleResult(room.Lineup.Mode) || !VisibleResult(T("networkHud.players.player", ("count", room.Options.Seats))) ||
                 !VisibleResult(seconds+" s") || controls.Any(c=>c.key=="applyMap")!=room.Host ||
                 controls.Any(c=>c.key=="longer")!=room.Host || !controls.Any(c=>c.key=="back"))
                 throw new InvalidOperationException("Map preview content or role mismatch");
@@ -63,7 +64,7 @@ namespace Grimbel.Map
         internal void CheckTeams(LanRoom room,bool canApply)
         {
             CheckLabels();
-            if (!VisibleResult("Team Blau") || !VisibleResult("Team Rot") || !VisibleResult(room.HostName) ||
+            if (!VisibleResult(T("lanLineup.blue.team")) || !VisibleResult(T("lanLineup.red.team")) || !VisibleResult(room.HostName) ||
                 room.GuestName!=null && !VisibleResult(room.GuestName) ||
                 controls.Any(c=>c.key=="applyTeams")!=canApply ||
                 controls.Any(c=>c.key=="memberHost")!=room.Host ||
@@ -75,8 +76,8 @@ namespace Grimbel.Map
         internal void CheckVillages(LanRoom room)
         {
             CheckLabels();
-            if (!VisibleResult("Gemeinsames Dorf") || !VisibleResult("Eigene Dörfer") ||
-                !VisibleResult(LanLineup.Name(room.Lineup.Host)) || !VisibleResult(room.Host ? "Zuordnung anpassen" : room.Lineup.Separate ? "Zuordnung ansehen" : "Gemeinsames Dorf") ||
+            if (!VisibleResult(T("networkHud.shared.village")) || !VisibleResult(T("networkHud.separate.villages")) ||
+                !VisibleResult(LanLineup.Name(room.Lineup.Host)) || !VisibleResult(room.Host ? T("networkHud.edit.assignment") : room.Lineup.Separate ? T("networkHud.view.assignment") : T("networkHud.shared.village")) ||
                 !controls.Any(c=>c.key=="back") || !room.Host && controls.Any(c=>c.key is not ("back" or "assign")) ||
                 room.Host && !controls.Any(c=>c.key=="applyVillage"))
                 throw new InvalidOperationException("Village cards or role mismatch");
@@ -224,14 +225,14 @@ namespace Grimbel.Map
             Hud.NetworkClick("addBot");
             yield return Shot("bot");
             Hud.CheckLabels();
-            Require(Hud.NetworkFocus=="strengthEasy" && Hud.VisibleResult("Alle 7 s planen · zuerst Graben"),"default partner");
+            Require(Hud.NetworkFocus=="strengthEasy" && Hud.VisibleResult(T("networkHud.plan.every.s.first", ("seconds", 7), ("building", T("networkHud.trench")))),"default partner");
             Hud.NetworkClick("saveBot");
             yield return Shot("bot-team");
             Hud.CheckTeams(room,true);
             Require(room.Lineup.Free,"draft occupied a seat");
             Hud.NetworkClick("applyTeams");
             yield return Shot("reserved");
-            Require(room.CanStart && room.WithPartner && Hud.VisibleResult("Normal · Ausgewogen"),"computer start gate");
+            Require(room.CanStart && room.WithPartner && Hud.VisibleResult(T("networkHud.normal")+" · "+T("networkHud.balanced")),"computer start gate");
             Hud.NetworkClick("teams");
             yield return null;
             yield return rendered;
@@ -265,18 +266,18 @@ namespace Grimbel.Map
             Hud.NetworkEnter();
             yield return Shot("partner-edit");
             Hud.CheckLabels();
-            Require(Hud.VisibleResult("Alle 3 s planen · zuerst Turmausbau"),"edited priorities");
+            Require(Hud.VisibleResult(T("networkHud.plan.every.s.first", ("seconds", 3), ("building", T("networkHud.tower.upgrade")))),"edited priorities");
             foreach (string key in new[]{"saveBot","editBot","strengthEasy","back"})
             {
                 Hud.NetworkClick(key);
                 yield return null;
                 yield return rendered;
             }
-            Require(Hud.VisibleResult("Stark · Verteidigung") && room.Lineup.Free,"cancel partner edit");
+            Require(Hud.VisibleResult(T("networkHud.strong")+" · "+T("networkHud.defence")) && room.Lineup.Free,"cancel partner edit");
             Hud.NetworkClick("applyTeams");
             yield return Shot("partner-lobby");
             Hud.CheckLabels();
-            Require(room.CanStart && Hud.VisibleResult("Stark · Verteidigung"),"partner not confirmed");
+            Require(room.CanStart && Hud.VisibleResult(T("networkHud.strong")+" · "+T("networkHud.defence")),"partner not confirmed");
             Hud.NetworkClick("primary");
             yield return Until(()=>view.Coop?.Connected==true,"partner start");
             view.Begin();
@@ -306,7 +307,7 @@ namespace Grimbel.Map
                 Hud.NetworkEnter();
                 yield return Shot("split");
                 Hud.CheckTeams(room,false);
-                Require(Hud.VisibleResult("Koop braucht"),"missing team conflict");
+                Require(Hud.VisibleResult(T("lanLineup.co.op.requires.one.team")),"missing team conflict");
                 Hud.NetworkClick("back");
                 yield return Shot("teams-cancel");
                 Require(Hud.NetworkFocus=="teams" && room.CanStart && room.Revision==revision &&
@@ -329,7 +330,7 @@ namespace Grimbel.Map
             if (!host)
             {
                 Hud.CheckTeams(room,false);
-                Require(Hud.VisibleResult("Team Rot  2/"+room.Options.Seats),"guest did not follow host");
+                Require(Hud.VisibleResult(T("networkHud.lobby.team", ("team", LanLineup.Name(LanTeam.Red)), ("members", 2), ("seats", room.Options.Seats))),"guest did not follow host");
                 Hud.NetworkEnter();
             }
             yield return Shot("team-lobby");
@@ -374,7 +375,7 @@ namespace Grimbel.Map
                     yield return Enter(key);
                 yield return Enter("assignPartner");
                 yield return Enter("miefburg");
-                Require(Hud.VisibleResult("Pilzdorf ist leer") && Hud.VisibleResult("Übernahme gesperrt"),"empty village");
+                Require(Hud.VisibleResult(T("lanLineup.mushroom.village.is.empty.assign")) && Hud.VisibleResult(T("networkHud.cannot.apply")),"empty village");
                 yield return Shot(tag+"-empty");
                 Hud.CheckLabels();
                 yield return Enter("back");
@@ -409,7 +410,7 @@ namespace Grimbel.Map
                 yield return Shot(tag);
                 Hud.CheckLabels();
                 Require(Hud.VisibleResult("Alexander") && Hud.VisibleResult("Jürgen") &&
-                    Hud.VisibleResult("Pip") && Hud.VisibleResult("Nur Ansicht") && Hud.NetworkFocus=="back","guest assignment");
+                    Hud.VisibleResult("Pip") && Hud.VisibleResult(T("networkHud.view.only")) && Hud.NetworkFocus=="back","guest assignment");
                 for (int i=0;i<3;i++) yield return Enter("back");
                 if (move) yield return Enter("primary");
             }
@@ -430,7 +431,7 @@ namespace Grimbel.Map
             }
             CheckStock();
             if (host) view.Coop.Submit(view.Game,new CoopRequest { Action=WorkAction.Cancel, OrderId=1 });
-            yield return Until(()=>view.Coop.Current.HostResult=="abgelehnt · fremder Auftrag","order ownership");
+            yield return Until(()=>view.Coop.Current.HostResult=="coop.owner","order ownership");
             yield return Barrier(tag+"drop");
             if (!host) view.Coop.Disconnect();
             yield return Until(()=>room.Page==LanPage.Lost,tag+" lost");
@@ -621,7 +622,7 @@ namespace Grimbel.Map
                     view.SaveOrLoad(true);
                     yield return Shot("list");
                     Hud.CheckLabels();
-                    Require(Hud.VisibleResult("Automatisch"),"exit save");
+                    Require(Hud.VisibleResult(T("save.auto")),"exit save");
                     for (int i=0;i<6 && !Hud.VisibleResult("Mauer am Kessel");i++)
                     {
                         Hud.SaveInput(k=>k==KeyCode.DownArrow,"");
@@ -680,6 +681,7 @@ namespace Grimbel.Map
             Require(view.HandleHud(new Vector3(Screen.width/2f+505*scale,Screen.height-84*scale),true)
                 && view.Network!=null,"workshop network button");
             room=view.Network;
+            Debug.Log($"LanCheck {role} language={Words.Current.Language}");
             if (Environment.GetCommandLineArgs().Contains("-checkLanSave"))
             {
                 yield return CheckRestart(host,Environment.GetCommandLineArgs().Contains("-resumeSave"));
@@ -701,7 +703,7 @@ namespace Grimbel.Map
             {
                 Hud.NetworkClick("host");
                 Require(room.Page==LanPage.Lobby,"one click");
-                Debug.Log("LanCheck host LAN address available="+(room.Discovery.Address!="Kein LAN gefunden"));
+                Debug.Log("LanCheck host LAN address available="+(room.Discovery.Address!=T("lanDiscovery.no.lan.found")));
                 yield return Shot("open");
                 yield return CheckFreeSeat();
                 Hud.NetworkClick("details");
@@ -807,10 +809,10 @@ namespace Grimbel.Map
             var work=view.Board.Sections.Single();
             Require(view.Game.Step==0 && view.Board.Free.Equals(default(Materials)) &&
                 work.Reserved.Equals(new Materials(6,2)) && state.Snapshot.Pending.Length==1 &&
-                new[]{state.HostResult,state.GuestResult}.Count(r=>r=="angenommen")==1,"one charge");
+                new[]{state.HostResult,state.GuestResult}.Count(r=>r=="coop.accepted")==1,"one charge");
             Debug.Log($"LanCheck {role} collision host={state.HostResult} guest={state.GuestResult} pending=1 free=0/0 reserved=6/2");
             yield return Shot("collision");
-            Require(Hud.VisibleResult(host ? state.HostResult : state.GuestResult),"missing order feedback");
+            Require(Hud.VisibleResult(Words.Feedback(host ? state.HostResult : state.GuestResult)),"missing order feedback");
             yield return Barrier("drop");
             if (!host) view.Coop.Disconnect();
             yield return Until(()=>room.Page==LanPage.Lost,"loss");
@@ -881,7 +883,7 @@ namespace Grimbel.Map
             Hud.CheckMapConflict(room);
             Hud.NetworkClick("maps");
             yield return Shot("blocked",true);
-            Require(Hud.VisibleResult("0 passende Karten"),"missing empty draw");
+            Require(Hud.VisibleResult(T("networkHud.matching.maps.matching.map", ("count", 0))),"missing empty draw");
             Hud.CheckMapConflict(room);
             Hud.NetworkClick("back");
             Hud.DrawNetwork(room,()=>{});

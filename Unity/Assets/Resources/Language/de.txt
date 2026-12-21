@@ -1,0 +1,562 @@
+# key	context	other	one (optional)
+book.allow.for.travel.and.queued	Feldbuch · Hilfe	Prüfe vor dem Bestätigen, wie lange Anmarsch und geplante Arbeiten dauern.
+book.back	Feldbuch · Hilfe	‹  Zurück
+book.ballista	Feldbuch · Hilfe	Balliste · 3
+book.basics	Feldbuch · Hilfe	Grundlagen
+book.blocks.walkers.at.the.gap	Feldbuch · Hilfe	Schließt die Lücke für Fußgänger. Kletterer kommen hinüber. Kostet {cost}.
+book.buildings	Feldbuch · Hilfe	Gebäude
+book.close	Feldbuch schließen	×   Esc
+book.connection	Feldbuch · Hilfe	Verbindung
+book.construction	Feldbuch · Hilfe	Bauauftrag
+book.count.first.build.second	Feldbuch · Hilfe	Erst zählen, dann bauen!
+book.enable.routes.in.the.gear	Feldbuch · Hilfe	Schalte im Zahnradmenü die Wege ein. Vergleiche die Routen vor und nach dem Frost.
+book.explore.the.village	Feldbuch · Hilfe	Das Dorf erkunden
+book.field.guide	Feldbuch · Hilfe	Feldbuch
+book.fires.from.the.watchtower.the	Feldbuch · Hilfe	Schießt vom Wachturm aus. Der kurze Weg bleibt offen. Kostet {cost}.
+book.follow.the.route	Feldbuch · Hilfe	Den Weg verfolgen
+book.frost	Feldbuch · Hilfe	Frost
+book.frost.turns.the.ditch.into	Feldbuch · Hilfe	Bei Frost wird der Graben zur Abkürzung.
+book.guest.reconnect	Feldbuch · Hilfe	Mit F8 verbindest du dich nach dem Schließen des Buchs neu.
+book.home.village	Feldbuch · Hilfe	Heimatdorf
+book.i.counted.twice.enough.for	Feldbuch · Randnotiz	Ich hab zweimal nachgezählt. Es reicht einmal.
+book.ice.holds.even.for.the	Feldbuch · Randnotiz	Eis trägt. Leider auch die anderen.
+book.look.around	Feldbuch · Hilfe	Überblick
+book.make.yourself.at.home	Feldbuch · Randnotiz	Schau dich ruhig um!
+book.next	Feldbuch · Hilfe	Weiter  ›
+book.next.step	Feldbuch · Hilfe	Nächster Schritt
+book.no.new.crossings.units.on	Feldbuch · Hilfe	Einstieg gesperrt. Vom Eis geht es ans Ufer. Wer erst losgeht, plant vom letzten bestätigten Feld neu.
+book.pick.a.tool.check.the	Feldbuch · Hilfe	Werkzeug wählen, Ziel und Kosten prüfen, bestätigen. Bei geschlossenem Buch verwirft Esc oder Rechtsklick die Vorschau.
+book.press.h.for.the.mission	Feldbuch · Randnotiz	Mit H geht’s zur Mission.
+book.protect.the.cauldron.for.two	Feldbuch · Hilfe	Schütze den Kessel zwei Wellen lang.
+book.rotate.with.q.e.zoom	Feldbuch · Hilfe	Q/E dreht die Karte. Mit dem Mausrad zoomst du. G zeigt das Raster.
+book.routes	Feldbuch · Hilfe	Wege
+book.seal.the.gap.or.defend	Feldbuch · Hilfe	Vorn dichtmachen oder vom Turm aus verteidigen?
+book.starting.stock	Feldbuch · Hilfe	Startvorrat · {stock}
+book.stone.and.wood	Feldbuch · Hilfe	{stone} Stein und {wood} Holz
+book.tab.and.shift.tab.cycle	Feldbuch · Hilfe	Tab und Umschalt+Tab wechseln Gebäude. Strg+1–9 belegt oder löst einen Platz. Alt+Ziffer ruft ihn ab.
+book.thaw	Feldbuch · Hilfe	Tauwetter
+book.the.ballista	Feldbuch · Hilfe	Die Balliste
+book.the.crossing.is.one.tile	Feldbuch · Hilfe	Der Übergang ist ein Feld breit. Bei offenem Wasser nehmen beide Seiten den Umweg.
+book.the.game.continues	Feldbuch · Hilfe	Die Partie läuft weiter
+book.the.host.advances.the.trial	Feldbuch · Hilfe	Der Gastgeber schaltet die Wetterprobe weiter.
+book.the.icy.ditch	Feldbuch · Hilfe	Der Eisgraben
+book.the.last.gap	Feldbuch · Hilfe	Die letzte Lücke
+book.use.routes.in.the.gear	Feldbuch · Hilfe	Im Zahnradmenü siehst du unter „Wege“ die Lauf- und Kletterrouten.
+book.visiting	Feldbuch · Hilfe	Zu Besuch
+book.wall	Feldbuch · Hilfe	Mauer · 2
+book.wall.or.ballista	Feldbuch · Hilfe	Mauer oder Balliste?
+book.watch.both.banks	Feldbuch · Randnotiz	Schau auf beide Ufer!
+book.watch.the.crossing.at.the	Feldbuch · Hilfe	Beobachte den Übergang am Graben.
+book.watch.the.host.s.village	Feldbuch · Hilfe	Hier wächst das Dorf des Gastgebers.
+book.watch.the.host.s.work	Feldbuch · Hilfe	Du siehst die Arbeiten des Gastgebers. Auf Mission lässt er das Dorf angehalten zurück.
+book.water	Feldbuch · Hilfe	Wasser
+book.weather	Feldbuch · Hilfe	Wetter
+book.weather.advance	Feldbuch · Hilfe	Schließe das Buch und drücke die Leertaste für den nächsten Wetterstand.
+book.weather.trial	Feldbuch · Hilfe	Wetterprobe
+book.who.can.cross	Feldbuch · Hilfe	Wer kommt hinüber?
+book.workers.and.attackers.can.walk	Feldbuch · Hilfe	Arbeitsgoblins und Angreifer können direkt über das Eis laufen.
+book.your.first.order	Feldbuch · Hilfe	Der erste Auftrag
+brush.earthbank	Geländewerkzeug	Erdwall
+brush.fill	Geländewerkzeug	Füllung
+brush.level	Geländewerkzeug	Planieren
+brush.lower	Geländewerkzeug	Abtragen
+brush.raise	Geländewerkzeug	Aufschütten
+brush.ramp	Geländewerkzeug	Rampe
+brush.retainingwall	Geländewerkzeug	Stützmauer
+brush.site	Geländewerkzeug	Bauplatz
+brush.smooth	Geländewerkzeug	Glätten
+brush.swap	Geländewerkzeug	Tausch
+brush.trench	Geländewerkzeug	Graben
+builder.attack.lid	Baumeister · Küchenalarm	Da kommen sie! Deckel auf den Kessel!
+builder.attack.soup	Baumeister · Suppendiebe	Die wollen an die Suppe!
+builder.build.hammer	Baumeister · Verlegt	Wo ist mein Hammer? Ach, da!
+builder.build.measure	Baumeister · Falsche Reihenfolge	Erst klopfen. Dann messen.
+builder.defeat.measure	Baumeister · Späte Einsicht	Diesmal messen wir vorher.
+builder.defeat.plans	Baumeister · Neuanfang	Ich hol schon mal den Bauplan.
+builder.dice.fumble	Baumeister · Würfelpanne überspielen	Das war natürlich Absicht. Der Würfel musste sich erst aufwärmen.
+builder.frost.helmet	Baumeister · Eiskalt	Mir friert der Helm am Ohr fest!
+builder.frost.summer	Baumeister · Sommer vergraben	Wer hat den Sommer verbuddelt?
+builder.shortage.buttons	Baumeister · Knöpfe als Geld	Ich hab noch zwei Knöpfe.
+builder.shortage.echo	Baumeister · Leerer Beutel	Der Beutel hat ein Echo.
+builder.thaw.leave	Baumeister · Warnung	Das Eis taut! Runter da!
+builder.victory.bread	Baumeister · Suppe gerettet	Der Kessel lebt! Wer hat Brot?
+builder.victory.screws	Baumeister · Übrige Schrauben	Ha! Und nur drei Schrauben übrig!
+coop.accepted	Koop · Statusmeldung	angenommen
+coop.autosaved	Koop · Statusmeldung	Automatisch gesichert
+coop.away	Koop · Statusmeldung	Gastgeber auf Mission
+coop.homeLoaded	Koop · Statusmeldung	Dorf geladen
+coop.homeSaved	Koop · Statusmeldung	Dorf gespeichert
+coop.invalid	Koop · Statusmeldung	abgelehnt · ungültig
+coop.loaded	Koop · Statusmeldung	Geladen
+coop.occupied	Koop · Statusmeldung	abgelehnt · Feld belegt
+coop.owner	Koop · Statusmeldung	abgelehnt · fremder Auftrag
+coop.read	Koop · Statusmeldung	Nur Ansicht
+coop.saved	Koop · Statusmeldung	Gespeichert
+coop.seal	Koop · Statusmeldung	Neues Siegel erhalten
+coop.shortage	Koop · Statusmeldung	abgelehnt · Material fehlt
+coop.stale	Koop · Statusmeldung	abgelehnt · alter Spielstand
+coop.unknown	Alte oder unbekannte Spielversion	Unbekannte Meldung
+coopSession.disconnected.input.discarded	CoopSession	Getrennt · Eingabe verworfen
+coopSession.load.failed	CoopSession	Laden fehlgeschlagen
+coopSession.load.failed.f.for.older	CoopSession	Laden fehlgeschlagen · F9 für ältere Stände
+coopSession.please.resend.your.order	CoopSession	Bitte Auftrag erneut senden
+coopSession.save.failed	CoopSession	Speichern fehlgeschlagen
+coopSession.save.failed.f.for.older	CoopSession	Sichern fehlgeschlagen · F9 für ältere Stände
+display.remaining	Rückkehr zur vorherigen Anzeige	Noch {count} Sekunden	Noch {count} Sekunde
+gapView.b.the.last.gap.b	GapView	<b>DIE LETZTE LÜCKE</b>     ·     Modelle [M]     Q / E   Drehen    ·    Ziehen zum Planen
+gapView.blocked.by.site.route.or	GapView	Hier nicht möglich · Bauplatz, Weg oder Höhengrenze
+gapView.cauldron	GapView	Kessel
+gapView.discard.plan	GapView	Plan verwerfen
+gapView.file.error	GapView	Dateifehler
+gapView.finish.section.enter	GapView	Abschnitt abschließen [Enter]
+gapView.grid.off.g	GapView	Raster aus [G]
+gapView.grid.on.g	GapView	Raster ein [G]
+gapView.load	GapView	Laden
+gapView.loaded	GapView	Geladen
+gapView.lower	GapView	Abtragen
+gapView.model.comparison.p	GapView	Modellvergleich [P]
+gapView.model.comparison.q.e.rotate	GapView	Modellvergleich    ·    Q/E drehen    ·    Leertaste Mauer    ·    P zurück
+gapView.planned.revision	GapView	{planned} geplant   ·   Stand {revision}   {info}     {notice}
+gapView.raise	GapView	Aufschütten
+gapView.save	GapView	Speichern
+gapView.saved	GapView	Gespeichert
+gapView.tile.height.m	GapView	   Feld {x} / {y}   Höhe {height:0.00} m
+gapView.tower	GapView	Turm
+gapView.trench	GapView	Graben
+gapView.workshop	GapView	Bauhütte
+groundPanel.build	GroundPanel	{tool} bauen
+groundPanel.classic	GroundPanel	Klassisch
+groundPanel.discard.terrain.game.and.switch	GroundPanel	Geländepartie verwerfen und wechseln?
+groundPanel.earthworks.underway	GroundPanel	Erdarbeit läuft
+groundPanel.east	GroundPanel	{length} × Ost
+groundPanel.fill.reserved	GroundPanel	{fill} Füllung · {reserved} reserviert
+groundPanel.load.f	GroundPanel	Laden   F9
+groundPanel.more	GroundPanel	 · Mehr
+groundPanel.more.tools	GroundPanel	Mehr Werkzeuge
+groundPanel.occupied	GroundPanel	Belegt
+groundPanel.pause	GroundPanel	Pause
+groundPanel.repair.wood.s	GroundPanel	Reparieren · 1 Holz · 1,6 s
+groundPanel.restart	GroundPanel	Neustart
+groundPanel.resume	GroundPanel	Weiter
+groundPanel.running	GroundPanel	Läuft
+groundPanel.save.f	GroundPanel	Sichern   F5
+groundPanel.soil.reserved	GroundPanel	{soil} Erde · {reserved} reserviert
+groundPanel.solo	GroundPanel	Solo
+groundPanel.space	GroundPanel	Leertaste
+groundPanel.start	GroundPanel	Start
+groundPanel.stone.wood	GroundPanel	6 Stein + 2 Holz
+groundPanel.suggestion.show	GroundPanel	Vorschlag · {tool} zeigen
+groundPanel.the.last.gap	GroundPanel	Die letzte Lücke
+groundPanel.updating.terrain	GroundPanel	Gelände wird aktualisiert …
+groundSession.already.ordered	GroundSession	Bereits beauftragt
+groundSession.ballista	GroundSession	Balliste
+groundSession.cancelled.enemies.trapped	GroundSession	Abbruch · Gegner eingeschlossen
+groundSession.finish.current.earthworks.first	GroundSession	Erst laufende Erdarbeit beenden
+groundSession.game.over	GroundSession	Partie beendet
+groundSession.ground.changed.replan	GroundSession	Boden geändert · neu planen
+groundSession.height.limit.reached	GroundSession	Höhengrenze erreicht
+groundSession.insufficient.soil.or.fill	GroundSession	Zu wenig Erde oder Füllung
+groundSession.invalid.build.order	GroundSession	Bauauftrag ungültig
+groundSession.invalid.save	GroundSession	Ungültiger Spielstand
+groundSession.invalid.sequence	GroundSession	Ungültige Reihenfolge
+groundSession.last.route.blocked	GroundSession	Letzter Weg gesperrt
+groundSession.order.limit.reached	GroundSession	Auftragslimit erreicht
+groundSession.order.mismatch	GroundSession	Auftrag abweichend
+groundSession.outside.selection	GroundSession	Außerhalb der Auswahl
+groundSession.protected.material	GroundSession	Material geschützt
+groundSession.repair	GroundSession	Reparatur
+groundSession.save.after.game.end	GroundSession	Spielstand nach Spielende
+groundSession.soil.fill.s	GroundSession	+{soil} Erde  +{fill} Füllung   ·   {seconds:0.0} s
+groundSession.structure.edge.or.detour.protected	GroundSession	Bauwerk, Rand oder Umweg geschützt
+groundSession.tower.intact	GroundSession	Turm ist intakt
+groundSession.unknown.order	GroundSession	Auftrag unbekannt
+groundSession.wall	GroundSession	Mauer
+groundView.about.s.ready.after.attack	GroundView	Ca. {seconds:0.#} s · erst nach Angriffsbeginn fertig
+groundView.about.s.ready.before.attack	GroundView	Ca. {seconds:0.#} s · vor Angriff fertig
+groundView.ballista.on.the.watchtower	GroundView	Balliste am Wachturm
+groundView.choose.starting.tile.on.map	GroundView	{tool} · Startfeld auf der Karte wählen
+groundView.discard.terrain.game.and.restart	GroundView	Geländepartie verwerfen und neu starten?
+groundView.loaded.paused	GroundView	Geladen · Pause
+groundView.order.queued	GroundView	Auftrag vorgemerkt
+groundView.pick.next.target	GroundView	Nächstes Ziel wählen
+groundView.s.work	GroundView	{seconds:0.#} s Arbeit
+groundView.save.unavailable	GroundView	Spielstand nicht verfügbar
+groundView.soil.fill	GroundView	{tool} · −{cost} / +{recovered} Erde · −{fill} / +{returned} Füllung
+groundView.terrain.saved	GroundView	Gelände gespeichert
+groundView.tiles.east.no.cost.until	GroundView	1–4 Felder nach Osten · ohne Auftrag keine Kosten
+groundView.under.attack	GroundView	 · Angriff läuft
+groundView.wall.in.the.gap	GroundView	Mauer in der Lücke
+groundVolume.cave.or.overhang	GroundVolume	Höhle oder Überhang
+groundVolume.height.outside.working.range	GroundVolume	Höhe außerhalb des Arbeitsbereichs
+groundVolume.incorrect.l.profile	GroundVolume	Falsches L5-Profil
+groundVolume.l.tile.missing	GroundVolume	L5-Kachel fehlt
+groundVolume.missing.tile	GroundVolume	Kachel fehlt
+groundVolume.no.matching.change	GroundVolume	Keine passende Änderung
+groundVolume.outside.map	GroundVolume	Außerhalb der Karte
+groundVolume.stamp.only.in.map.comparison	GroundVolume	Stempel nur im Kartenvergleich
+groundVolume.unknown.ground.material	GroundVolume	Unbekanntes Bodenmaterial
+groundVolume.unknown.tool	GroundVolume	Werkzeug unbekannt
+kitView.climb	KitView	Klettern
+kitView.dig	KitView	Graben
+kitView.fall	KitView	Fallen
+kitView.grimbel.arrow.keys.t.tool	KitView	Grimbel   ·   <  {action}  >    Pfeiltasten   ·   T Werkzeug   ·   Leertaste Aufsatz
+kitView.hammer	KitView	Hämmern
+kitView.hit	KitView	Treffer
+kitView.idle	KitView	Stehen
+kitView.run	KitView	Rennen
+kitView.tab.details.q.e.rotate	KitView	Tab Detailansicht   ·   Q/E drehen   ·   M zurück zur Karte
+kitView.walk	KitView	Gehen
+kitView.work	KitView	Arbeit
+lanDiscovery.limited.search.try.entering.the	LanDiscovery	Suche eingeschränkt. Alternativ Adresse eingeben.
+lanDiscovery.no.lan.found	LanDiscovery	Kein LAN gefunden
+lanDiscovery.search.unavailable.connect.by.address	LanDiscovery	Suche nicht verfügbar. Nutzt die direkte Adresse.
+lanLineup.assign.a.village.to.every	LanLineup	Ordne jedem Teammitglied ein Dorf zu.
+lanLineup.blue.team	LanLineup	Team Blau
+lanLineup.choose.members.of.this.team	LanLineup	Wähle nur Mitglieder dieses Teams.
+lanLineup.choose.one.village.per.member	LanLineup	Wähle je Mitglied nur ein Dorf.
+lanLineup.choose.only.villages.on.your	LanLineup	Wähle nur Dörfer deines Teams.
+lanLineup.co.op.requires.one.team	LanLineup	Koop braucht ein gemeinsames Team. Verschiebe alle auf eine Seite.
+lanLineup.co.op.separate.villages	LanLineup	Koop · Eigene Dörfer
+lanLineup.co.op.shared.village	LanLineup	Koop · Gemeinsames Dorf
+lanLineup.co.op.village.assignment	LanLineup	Koop · Dorfzuordnung
+lanLineup.invalid.village.selection.reopen.teams	LanLineup	Ungültige Dorfwahl. Öffne die Teams erneut.
+lanLineup.miefburg.is.empty.assign.a	LanLineup	Miefburg ist leer. Weise ihr ein Mitglied zu.
+lanLineup.mushroom.village.is.empty.assign	LanLineup	Pilzdorf ist leer. Weise ihm ein Mitglied zu.
+lanLineup.no.opponents.fill.both.teams	LanLineup	Die Gegenseite fehlt. Besetze beide Teams.
+lanLineup.not.enough.village.slots.for	LanLineup	Zu wenige Dorfplätze für {team} ({available}/{needed}).
+lanLineup.red.team	LanLineup	Team Rot
+lanLineup.roster.changed.reopen.teams	LanLineup	Belegung geändert. Öffne die Teams erneut.
+lanLineup.team.full.free.a.slot	LanLineup	Team voll. Gib zuerst einen Platz frei.
+lanLineup.the.map.needs.two.village	LanLineup	Die Karte braucht zwei Dorfplätze.
+lanOptions.ai.walkers.and.climbers	LanOptions	KI · Fußgänger und Kletterer
+lanOptions.dry	LanOptions	Trocken
+lanOptions.guest.lacks.the.map.install	LanOptions	Karte fehlt beim Gast. Gleiche Spielversion installieren.
+lanOptions.host.lacks.the.map.install	LanOptions	Karte fehlt beim Gastgeber. Gleiche Spielversion installieren.
+lanOptions.invalid.build.time	LanOptions	Ungültige Aufbauzeit.
+lanOptions.invalid.build.time.choose.another	LanOptions	Ungültige Aufbauzeit. Wähle eine andere Vorgabe.
+lanOptions.map.mismatch.both.players.need	LanOptions	Karten passen nicht zusammen. Beide brauchen „{map}“.
+lanOptions.minutes.minute	LanOptions	{count} Minuten	{count} Minute
+lanOptions.protect.the.cauldron.for.two	LanOptions	Verteidigt den Kessel über zwei Wellen.
+lanOptions.seconds.second	LanOptions	{count} Sekunden	{count} Sekunde
+lanOptions.the.last.gap	LanOptions	Die letzte Lücke
+lanRoom.connection.lost.check.the.network	LanRoom	Verbindung verloren. Prüft euer Netzwerk und verbindet euch erneut.
+lanRoom.default.guest	LAN · Vorgabename	Kesselfreund
+lanRoom.default.host	LAN · Vorgabename	Baumeister
+lanRoom.default.title	LAN · Vorgabename	Unsere Miefburg
+lanRoom.enter.the.local.ipv.address	LanRoom	Gib die lokale IPv4-Adresse aus den Verbindungsdetails ein.
+lanRoom.game.full.choose.another.game	LanRoom	Spiel voll. Wähle eine andere Partie.
+lanRoom.game.unreachable.check.address.and	LanRoom	Spiel nicht erreichbar. Prüfe Adresse und Netzwerk.
+lanRoom.port.busy.close.the.other	LanRoom	Netzwerkanschluss belegt. Schließe die andere Lobby und versuche es erneut.
+lanRoom.title	LAN · Raumnamen einmalig erzeugen	{host}s Miefburg
+lanRoom.version.mismatch.both.players.need	LanRoom	Andere Spielversion. Startet beide dieselbe Version.
+lanSaveHud.back.esc	LAN · Speichern und Laden	Zurück   Esc
+lanSaveHud.cannot.read.saves.check.storage	LAN · Speichern und Laden	Spielstände nicht lesbar. Bitte Speicherort prüfen.
+lanSaveHud.enter.a.name	LAN · Speichern und Laden	Bitte einen Namen eingeben.
+lanSaveHud.enter.a.name.saves.stay	LAN · Speichern und Laden	Name eingeben · jeder Stand bleibt einzeln erhalten
+lanSaveHud.lan.load.game	LAN · Speichern und Laden	LAN · Spielstand laden
+lanSaveHud.lan.save.game	LAN · Speichern und Laden	LAN · Spielstand sichern
+lanSaveHud.load.enter	LAN · Speichern und Laden	Laden   Enter
+lanSaveHud.load.failed.last.valid.save	LAN · Speichern und Laden	Laden fehlgeschlagen · letzter gültiger Stand ausgewählt
+lanSaveHud.matching.games.use.arrow.keys	LAN · Speichern und Laden	Passende Partien · Auswahl mit den Pfeiltasten
+lanSaveHud.next	LAN · Speichern und Laden	Nächster
+lanSaveHud.no.matching.save	LAN · Speichern und Laden	Kein passender Spielstand
+lanSaveHud.no.valid.save.remains.for	LAN · Speichern und Laden	Für diese Partie ist kein gültiger Stand mehr verfügbar.
+lanSaveHud.of.replaces.current.game	LAN · Speichern und Laden	{index} von {total} · ersetzt laufenden Stand
+lanSaveHud.previous	LAN · Speichern und Laden	Vorheriger
+lanSaveHud.save.enter	LAN · Speichern und Laden	Sichern   Enter
+lanSaveHud.save.failed.check.free.space	LAN · Speichern und Laden	Sichern fehlgeschlagen. Speicherplatz prüfen oder mit Esc zurück.
+lanSaveHud.skipped.damaged.or.incompatible.saves	LAN · Speichern und Laden	{count} beschädigte oder unpassende Stände übersprungen	{count} beschädigter oder unpassender Stand übersprungen
+language.english	Eigenname	English
+language.german	Eigenname	Deutsch
+missionEarth.ground.changed.replan	MissionEarth	Boden geändert · neu planen
+missionEarth.height.limit.reached	MissionEarth	Höhengrenze erreicht
+missionEarth.last.route.blocked	MissionEarth	Letzter Weg gesperrt
+missionEarth.need.more.fill	MissionEarth	Es fehlen {amount} Füllung
+missionEarth.need.more.soil	MissionEarth	Es fehlen {amount} Erde
+missionEarth.protected.material.or.tile	MissionEarth	Geschütztes Material oder Feld
+missionEarth.tile.changed.replan	MissionEarth	Kachel geändert · neu planen
+missionEarth.tile.protected.or.occupied	MissionEarth	Feld geschützt oder belegt
+missionEarth.unknown.tool	MissionEarth	Werkzeug unbekannt
+missionHud.back.esc	Werkstatt · Bedienung	Zurück   Esc
+missionHud.ballista	Werkstatt · Bedienung	Balliste
+missionHud.cancel.esc	Werkstatt · Bedienung	Abbrechen   Esc
+missionHud.confirm	Werkstatt · Bedienung	Bestätigen
+missionHud.ctrl.bind.clear.alt	Werkstatt · Bedienung	{site}   ·   Strg + 1–9 belegen/lösen    ·    Alt + {binding}
+missionHud.diagnostics.step	Werkstatt · Bedienung	Diagnose   ·   Schritt {step}
+missionHud.done	Werkstatt · Bedienung	Fertig
+missionHud.effects	Werkstatt · Bedienung	Effekte   ·   {level} %
+missionHud.effects.muted	Werkstatt · Bedienung	Effekte   ·   Stumm
+missionHud.more.earthworks	Werkstatt · Bedienung	Weitere Erdarbeiten
+missionHud.need.supplies	Werkstatt · Bedienung	Material fehlt
+missionHud.no.access	Werkstatt · Bedienung	Kein Zugang
+missionHud.no.support	Werkstatt · Bedienung	Stütze fehlt
+missionHud.orders.f.close	Werkstatt · Bedienung	Aufträge   {count}    ·    F3 schließen
+missionHud.paused	Werkstatt · Bedienung	Pausiert
+missionHud.quips.off	Werkstatt · Bedienung	Sprüche ausschalten
+missionHud.quips.on	Werkstatt · Bedienung	Sprüche einschalten
+missionHud.repair	Werkstatt · Bedienung	Reparatur
+missionHud.share	Werkstatt · Bedienung	Anteil 0 %
+missionHud.support	Werkstatt · Bedienung	Stütze
+missionHud.terrain	Werkstatt · Bedienung	Gelände
+missionHud.this.takes.effect.immediately	Werkstatt · Bedienung	Diese Änderung wird sofort wirksam.
+missionHud.too.steep	Werkstatt · Bedienung	Zu steil
+missionHud.trench	Werkstatt · Bedienung	Graben
+missionHud.waiting	Werkstatt · Bedienung	Wartet
+missionHud.walking	Werkstatt · Bedienung	Anmarsch
+missionHud.wall	Werkstatt · Bedienung	Mauer
+missionHud.working	Werkstatt · Bedienung	In Arbeit
+missionHud.workshop.options	Werkstatt · Bedienung	Werkstatt   ·   Optionen
+missionView.about.s.ready.before.attack	Bauvorschau und Auftrag	Ca. {seconds:0.#} s · vor Angriff fertig
+missionView.already.occupied	Bauvorschau und Auftrag	Bereits belegt
+missionView.attack.already.underway	Bauvorschau und Auftrag	Angriff läuft bereits
+missionView.ballista	Bauvorschau und Auftrag	Balliste
+missionView.choose.another.tool	Bauvorschau und Auftrag	Anderes Werkzeug wählen
+missionView.discard.game.and.restart	Bauvorschau und Auftrag	Partie verwerfen und neu starten?
+missionView.drag.from.high.to.low	Bauvorschau und Auftrag	Vom hohen Feld zum tieferen ziehen
+missionView.drainage	Bauvorschau und Auftrag	 · Ablauf
+missionView.earth.bill	Bauvorschau und Auftrag	{tool} · {bill}
+missionView.earth.tiles	Bauvorschau und Auftrag	{tool} · {count} Felder	{tool} · {count} Feld
+missionView.edge.occupied	Bauvorschau und Auftrag	Kante belegt
+missionView.fill	Bauvorschau und Auftrag	  −{cost}/+{yield} Füllung
+missionView.missing.materials	Bauvorschau und Auftrag	Material fehlt
+missionView.missing.materials.waiting	Bauvorschau und Auftrag	Material fehlt · wartet
+missionView.missing.stone.wood	Bauvorschau und Auftrag	Fehlt: {stone} Stein + {wood} Holz
+missionView.no.access.route	Bauvorschau und Auftrag	Kein Arbeitsweg
+missionView.no.village.attacks	Bauvorschau und Auftrag	 · kein Angriff im Dorf
+missionView.only.finished.excavation.is.available	Bauvorschau und Auftrag	Nur fertiger Aushub ist verfügbar
+missionView.order.placed	Bauvorschau und Auftrag	Auftrag erteilt
+missionView.order.protected	Bauvorschau und Auftrag	Geschütztes Feld
+missionView.order.unavailable	Bauvorschau und Auftrag	Auftrag nicht möglich
+missionView.pick.a.target.on.the	Bauvorschau und Auftrag	Ziel auf der Karte wählen
+missionView.protected.tile	Bauvorschau und Auftrag	Feld geschützt
+missionView.ready.during.attack	Bauvorschau und Auftrag	Erst bei Angriff fertig
+missionView.retaining.wall	Bauvorschau und Auftrag	Stützmauer
+missionView.s.work	Bauvorschau und Auftrag	{seconds:0.#} s Arbeit
+missionView.site.occupied.or.unsuitable	Bauvorschau und Auftrag	Bauplatz belegt oder ungeeignet
+missionView.soil	Bauvorschau und Auftrag	−{cost}/+{yield} Erde
+missionView.stone.s.work	Bauvorschau und Auftrag	{stone} Stein · {seconds:0.#} s Arbeit
+missionView.stone.wood	Bauvorschau und Auftrag	{tool} · {stone} Stein + {wood} Holz
+missionView.support	Bauvorschau und Auftrag	Stütze ({x},{y}) > ({toX},{toY})
+missionView.too.steep.level.first	Bauvorschau und Auftrag	Zu steil · erst abflachen
+missionView.travel.s.done.in.s	Bauvorschau und Auftrag	Anmarsch {travel:0.0} s   ·   fertig nach {total:0.0} s
+missionView.trench.cost	Bauvorschau und Auftrag	Graben · {count} Felder · ohne Material	Graben · {count} Feld · ohne Material
+missionView.under.attack	Bauvorschau und Auftrag	 · Angriff läuft
+missionView.unfinished.when.attack.starts	Bauvorschau und Auftrag	Bei Angriff noch nicht fertig
+missionView.waiting	Bauvorschau und Auftrag	 · wartet
+missionView.waiting.for.retaining.wall	Bauvorschau und Auftrag	Wartet auf Stützmauer
+missionView.wall	Bauvorschau und Auftrag	Mauer
+missionView.wall.gap.only	Bauvorschau und Auftrag	Nur in der Mauerlücke
+missionView.watchtower.only	Bauvorschau und Auftrag	Nur am Wachturm
+networkHud.add.ai	LAN · Lobby und Spielsuche	KI hinzufügen
+networkHud.address.from.connection.details	LAN · Lobby und Spielsuche	Adresse aus den Verbindungsdetails
+networkHud.ai	LAN · Lobby und Spielsuche	 · KI
+networkHud.ai.ready	LAN · Lobby und Spielsuche	 · KI · bereit
+networkHud.apply	LAN · Lobby und Spielsuche	Übernehmen
+networkHud.apply.map	LAN · Lobby und Spielsuche	Karte übernehmen
+networkHud.are.you.on.the.same	LAN · Lobby und Spielsuche	Seid ihr im selben Netzwerk?
+networkHud.assign.villages	LAN · Lobby und Spielsuche	Dörfer zuordnen
+networkHud.back	LAN · Lobby und Spielsuche	Zurück
+networkHud.back.to.game.search	LAN · Lobby und Spielsuche	Zurück zur Spielsuche
+networkHud.balanced	LAN · Lobby und Spielsuche	Ausgewogen
+networkHud.build.time	LAN · Lobby und Spielsuche	Startschutz
+networkHud.building	LAN · Lobby und Spielsuche	Aufbau
+networkHud.cancel	LAN · Lobby und Spielsuche	Abbrechen
+networkHud.cannot.apply	LAN · Lobby und Spielsuche	Übernahme gesperrt
+networkHud.change.name	LAN · Lobby und Spielsuche	Name ändern
+networkHud.change.player.name	LAN · Lobby und Spielsuche	Spielername ändern
+networkHud.choose.a.village.under.manage	LAN · Lobby und Spielsuche	{name} · {profile} · Dorf unter „Dörfer verwalten“ wählen.
+networkHud.choose.map	LAN · Lobby und Spielsuche	Karte wählen
+networkHud.choose.move.here.on.the	LAN · Lobby und Spielsuche	Wähle „Hierher wechseln“ im anderen Team.
+networkHud.choose.the.target.village.above	LAN · Lobby und Spielsuche	Wähle oben das Zieldorf.
+networkHud.choose.village	LAN · Lobby und Spielsuche	Zieldorf wählen
+networkHud.close.details	LAN · Lobby und Spielsuche	Details schließen
+networkHud.co.op.one.team	LAN · Lobby und Spielsuche	Koop · Gemeinsames Team
+networkHud.connecting	LAN · Lobby und Spielsuche	Verbindung wird aufgebaut …
+networkHud.connection.details	LAN · Lobby und Spielsuche	Verbindungsdetails
+networkHud.defaults	LAN · Lobby und Spielsuche	Standardwerte
+networkHud.defence	LAN · Lobby und Spielsuche	Verteidigung
+networkHud.easy	LAN · Lobby und Spielsuche	Leicht
+networkHud.edit	LAN · Lobby und Spielsuche	Ändern
+networkHud.edit.ai	LAN · Lobby und Spielsuche	KI ändern
+networkHud.edit.assignment	LAN · Lobby und Spielsuche	Zuordnung anpassen
+networkHud.edit.teams	LAN · Lobby und Spielsuche	Teams ändern
+networkHud.empty.add.ai	LAN · Lobby und Spielsuche	+ KI hinzufügen
+networkHud.enter.address	LAN · Lobby und Spielsuche	Adresse eingeben
+networkHud.everyone.needs.the.map.installed	LAN · Lobby und Spielsuche	Alle müssen die Karte installiert haben.
+networkHud.find.your.friends.on.the	LAN · Lobby und Spielsuche	Finde deine Freunde im Netzwerk.
+networkHud.free.slot	LAN · Lobby und Spielsuche	Platz frei
+networkHud.game.paused.the.guest.can	LAN · Lobby und Spielsuche	Partie angehalten. Der Gast kann sich erneut verbinden.
+networkHud.game.rules	LAN · Lobby und Spielsuche	Spielregeln
+networkHud.guest	LAN · Lobby und Spielsuche	Gast
+networkHud.guest.disconnected	LAN · Lobby und Spielsuche	Verbindung zum Gast verloren
+networkHud.guest.ready	LAN · Lobby und Spielsuche	Gast · bereit
+networkHud.guest.suffix	LAN · Lobby und Spielsuche	 · Gast
+networkHud.guest.waiting	LAN · Lobby und Spielsuche	Gast · wartet
+networkHud.host	LAN · Lobby und Spielsuche	Gastgeber
+networkHud.host.chooses	LAN · Lobby und Spielsuche	Gastgeber wählt
+networkHud.host.game	LAN · Lobby und Spielsuche	Spiel bereitstellen
+networkHud.host.ready	LAN · Lobby und Spielsuche	Gastgeber · bereit
+networkHud.host.s.local.ipv.address	LAN · Lobby und Spielsuche	Lokale IPv4-Adresse des Gastgebers
+networkHud.host.sets.the.rules	LAN · Lobby und Spielsuche	Gastgeber legt Regeln fest
+networkHud.host.suffix	LAN · Lobby und Spielsuche	 · Gastgeber
+networkHud.host.your.own.game	LAN · Lobby und Spielsuche	Eröffne eine eigene Partie.
+networkHud.hosted.games.will.appear.here	LAN · Lobby und Spielsuche	Sobald jemand ein Spiel bereitstellt, erscheint es hier.
+networkHud.join	LAN · Lobby und Spielsuche	Beitreten
+networkHud.join.game	LAN · Lobby und Spielsuche	Spiel beitreten
+networkHud.leave.game	LAN · Lobby und Spielsuche	Partie verlassen
+networkHud.leave.lobby	LAN · Lobby und Spielsuche	Lobby verlassen
+networkHud.lobby.summary	LAN · Lobby und Spielsuche	{mode} · {seconds} s · {weather}
+networkHud.lobby.team	LAN · Lobby und Spielsuche	{team}  {members}/{seats}
+networkHud.local.address	LAN · Lobby und Spielsuche	Lokale Adresse
+networkHud.manage.villages	LAN · Lobby und Spielsuche	Dörfer verwalten
+networkHud.map.build.time	LAN · Lobby und Spielsuche	Aufbauzeit
+networkHud.map.preview	LAN · Lobby und Spielsuche	Kartenvorschau
+networkHud.map.unavailable	LAN · Lobby und Spielsuche	Karte nicht verfügbar
+networkHud.matching.maps.matching.map	LAN · Lobby und Spielsuche	{count} passende Karten	{count} passende Karte
+networkHud.miefburg	LAN · Lobby und Spielsuche	Miefburg
+networkHud.move.here	LAN · Lobby und Spielsuche	Hierher wechseln
+networkHud.mushroom.village	LAN · Lobby und Spielsuche	Pilzdorf
+networkHud.network.game	LAN · Lobby und Spielsuche	Netzwerkspiel
+networkHud.no.connection	LAN · Lobby und Spielsuche	Keine Verbindung
+networkHud.no.frost.or.thaw	LAN · Lobby und Spielsuche	Kein Frost, kein Tauwetter.
+networkHud.no.games.found.yet	LAN · Lobby und Spielsuche	Noch kein Spiel gefunden.
+networkHud.no.match	LAN · Lobby und Spielsuche	Kein Treffer
+networkHud.no.matching.map.check.teams	LAN · Lobby und Spielsuche	Keine passende Karte. Prüfe Teams und Dörfer.
+networkHud.normal	LAN · Lobby und Spielsuche	Normal
+networkHud.objective	LAN · Lobby und Spielsuche	Spielziel
+networkHud.one.goblin.per.village	LAN · Lobby und Spielsuche	Ein Goblin pro Dorf
+networkHud.one.team.one.cauldron	LAN · Lobby und Spielsuche	Ein Team · ein Kessel
+networkHud.only.this.map.matches.your	LAN · Lobby und Spielsuche	Nur diese Karte passt zu euren Teams und Regeln.
+networkHud.plan.every.s.first	LAN · Lobby und Spielsuche	Alle {seconds} s planen · zuerst {building}
+networkHud.play.style	LAN · Lobby und Spielsuche	Spielweise
+networkHud.player.missing	LAN · Lobby und Spielsuche	Mitspieler fehlt
+networkHud.players.player	LAN · Lobby und Spielsuche	{count} Spieler	{count} Spieler
+networkHud.preview.s	LAN · Lobby und Spielsuche	Vorschau · {map} · {seconds} s
+networkHud.random.map	LAN · Lobby und Spielsuche	Zufallskarte
+networkHud.ready	LAN · Lobby und Spielsuche	Bereit
+networkHud.reconnect	LAN · Lobby und Spielsuche	Erneut verbinden
+networkHud.remove	LAN · Lobby und Spielsuche	Entfernen
+networkHud.roll.again	LAN · Lobby und Spielsuche	Erneut auslosen
+networkHud.roll.for.map	LAN · Lobby und Spielsuche	Karte auslosen
+networkHud.roster.changed.go.back.and	LAN · Lobby und Spielsuche	Belegung geändert. Gehe zurück und öffne die Teams erneut.
+networkHud.roster.changed.reopen.map.selection	LAN · Lobby und Spielsuche	Belegung geändert. Öffne die Kartenauswahl erneut.
+networkHud.roster.changed.reopen.teams	LAN · Lobby und Spielsuche	Belegung geändert. Öffne die Teams erneut.
+networkHud.roster.changed.reopen.the.rules	LAN · Lobby und Spielsuche	Belegung geändert. Öffne die Regeln erneut.
+networkHud.save.f	LAN · Lobby und Spielsuche	Sichern   F5
+networkHud.save.failed.check.free.space	LAN · Lobby und Spielsuche	Sichern fehlgeschlagen. Speicherplatz prüfen.
+networkHud.searching.the.local.network	LAN · Lobby und Spielsuche	Suche im lokalen Netzwerk …
+networkHud.seconds	LAN · Aufbauzeit	{seconds} s
+networkHud.select.a.name.to.change	LAN · Lobby und Spielsuche	Wähle einen Namen, um das Dorf zu wechseln.
+networkHud.select.a.player.then.an	LAN · Lobby und Spielsuche	Wähle einen Spieler und dann einen freien Platz im anderen Team.
+networkHud.selected	LAN · Lobby und Spielsuche	Gewählt
+networkHud.separate.supplies.and.orders	LAN · Lobby und Spielsuche	Eigene Vorräte und Aufträge
+networkHud.separate.villages	LAN · Lobby und Spielsuche	Eigene Dörfer
+networkHud.shared.village	LAN · Lobby und Spielsuche	Gemeinsames Dorf
+networkHud.show.map	LAN · Lobby und Spielsuche	Karte zeigen
+networkHud.slot.changed.return.to.teams	LAN · Lobby und Spielsuche	Platz geändert. Zurück zu den Teams.
+networkHud.start.game	LAN · Lobby und Spielsuche	Spiel starten
+networkHud.strength	LAN · Lobby und Spielsuche	Stärke
+networkHud.strong	LAN · Lobby und Spielsuche	Stark
+networkHud.teams	LAN · Lobby und Spielsuche	Teams
+networkHud.the.host.assigns.villages	LAN · Lobby und Spielsuche	Der Gastgeber legt die Zuordnung fest.
+networkHud.the.host.edits.teams.in	LAN · Lobby und Spielsuche	Der Gastgeber ändert die Teams. Im Koop spielt ihr zusammen.
+networkHud.then.the.first.wave.begins	LAN · Lobby und Spielsuche	Danach beginnt die erste Welle.
+networkHud.this.team.now.manages.a	LAN · Lobby und Spielsuche	Das Team verwaltet jetzt ein gemeinsames Dorf.
+networkHud.total	LAN · Lobby und Spielsuche	{team}  {members}/{seats}
+networkHud.tower.upgrade	LAN · Lobby und Spielsuche	Turmausbau
+networkHud.trench	LAN · Lobby und Spielsuche	Graben
+networkHud.two.goblins.for.the.team	LAN · Lobby und Spielsuche	Zwei Goblins für das Team
+networkHud.unready	LAN · Lobby und Spielsuche	Zurücknehmen
+networkHud.view.assignment	LAN · Lobby und Spielsuche	Zuordnung ansehen
+networkHud.view.map	LAN · Lobby und Spielsuche	Karte ansehen
+networkHud.view.only	LAN · Lobby und Spielsuche	Nur Ansicht
+networkHud.village.assignment	LAN · Lobby und Spielsuche	Dorfzuordnung
+networkHud.waiting.for	LAN · Lobby und Spielsuche	Wir warten auf {player}
+networkHud.waiting.for.players	LAN · Lobby und Spielsuche	Warten auf Mitspieler …
+networkHud.wall	LAN · Lobby und Spielsuche	Mauer
+networkHud.weather	LAN · Lobby und Spielsuche	Wetter · {weather}
+networkHud.you.share.supplies.and.orders	LAN · Lobby und Spielsuche	Ihr teilt Vorräte und Aufträge.
+role.ai	Spielerrolle	KI
+save.auto	LAN · automatische Sicherung	Automatisch
+save.row	LAN · Spielstandliste	{name} · {time:G} · Welle {wave} · {party} #{number}
+warning.cauldron	Warnung · Untertitelvorschau	Der Kessel wird angegriffen!
+workshopBar.attack	Werkbank · Partie	Angriff
+workshopBar.ballista	Werkbank · Partie	Balliste
+workshopBar.build	Werkbank · Partie	{tool} bauen
+workshopBar.cancel	Werkbank · Partie	Abbruch
+workshopBar.cannot.build.missing.materials	Werkbank · Partie	Bau gesperrt · Material fehlt
+workshopBar.cauldron.health	Werkbank · Partie	{health}/{maximum}
+workshopBar.completed	Werkbank · Partie	{count} × {job}
+workshopBar.confirm	Werkbank · Partie	{tool} bestätigen
+workshopBar.connected	Werkbank · Partie	verbunden
+workshopBar.defeat	Werkbank · Partie	Niederlage
+workshopBar.defeat.the.cauldron.was.destroyed	Werkbank · Partie	Niederlage   ·   Der Kessel wurde zerstört
+workshopBar.discard.game.and.start.terrain	Werkbank · Partie	Partie verwerfen und Gelände starten?
+workshopBar.drag.across.empty.tiles	Werkbank · Partie	Freie Felder ziehen
+workshopBar.during.a.thaw.only.goblins	Werkbank · Partie	Bei Tauwetter dürfen nur noch Goblins und Gegner auf dem Eis ans Ufer.
+workshopBar.enable.motion	Werkbank · Partie	Bewegung aktivieren
+workshopBar.field.guide	Werkbank · Partie	Feldbuch
+workshopBar.field.guide.f	Werkbank · Partie	Feldbuch   F1
+workshopBar.freeze.thaw.test.assumes.a	Werkbank · Partie	Frost {freeze}   ·   Tauwetter {thaw}   ·   Testannahme: Ausstieg bleibt frei
+workshopBar.gap.closed	Werkbank · Partie	Lücke geschlossen
+workshopBar.gap.open	Werkbank · Partie	Lücke offen
+workshopBar.grid.off.g	Werkbank · Partie	Raster aus   G
+workshopBar.grid.on.g	Werkbank · Partie	Raster ein   G
+workshopBar.guest.view.only	Werkbank · Partie	Gast · Nur Ansicht
+workshopBar.home.village	Werkbank · Partie	Heimatdorf
+workshopBar.home.village.h	Werkbank · Partie	Heimatdorf   H
+workshopBar.host.sets.time	Werkbank · Partie	Zeit beim Gastgeber
+workshopBar.ice.holds	Werkbank · Partie	Eis trägt
+workshopBar.ice.thawing.soon	Werkbank · Partie	!  Eis taut gleich
+workshopBar.job.progress	Werkbank · Partie	{index}/{total}   {owner}{job}   ·   {state}   {percent} %
+workshopBar.leave.game	Werkbank · Partie	Partie verlassen
+workshopBar.load.f	Werkbank · Partie	Laden   F9
+workshopBar.miefburg	Werkbank · Partie	Miefburg
+workshopBar.more.earthworks	Werkbank · Partie	Weitere Erdarbeiten
+workshopBar.mushroom.village	Werkbank · Partie	Pilzdorf
+workshopBar.network.game.n	Werkbank · Partie	Netzwerkspiel   N
+workshopBar.no.completed.work	Werkbank · Partie	Keine Arbeiten abgeschlossen
+workshopBar.occupied	Werkbank · Partie	Belegt
+workshopBar.pause	Werkbank · Partie	Pause
+workshopBar.play.terrain	Werkbank · Partie	Gelände spielen
+workshopBar.priority	Werkbank · Partie	Vorrang !
+workshopBar.q.e.rotate.wheel.to	Werkbank · Partie	Q / E drehen     ·     Mausrad zoomen
+workshopBar.reconnect.f	Werkbank · Partie	Neu verbinden   F8
+workshopBar.reduce.motion	Werkbank · Partie	Bewegung reduzieren
+workshopBar.remove.support	Werkbank · Partie	Stütze abreißen
+workshopBar.reserved.stone.wood	Werkbank · Partie	Reserviert  {stone} Stein  ·  {wood} Holz
+workshopBar.restart	Werkbank · Partie	Neustart
+workshopBar.resume	Werkbank · Partie	Weiter
+workshopBar.retaining.wall	Werkbank · Partie	Stützmauer
+workshopBar.routes.off	Werkbank · Partie	Wege aus
+workshopBar.routes.on	Werkbank · Partie	Wege ein
+workshopBar.ruins	Werkbank · Partie	Mauerrest
+workshopBar.s.until.attack	Werkbank · Partie	{seconds:0.#} s bis Angriff
+workshopBar.save.f	Werkbank · Partie	Sichern   F5
+workshopBar.seals	Werkbank · Partie	Siegel   {count}
+workshopBar.set.priority	Werkbank · Partie	Vorrang
+workshopBar.soil.free.reserved.fill	Werkbank · Partie	Erde {free} frei · {reserved} reserviert · Füllung {fill}
+workshopBar.space	Werkbank · Partie	Leertaste
+workshopBar.start	Werkbank · Partie	Start
+workshopBar.support.location	Werkbank · Partie	{state} ({x},{y}) > ({toX},{toY})
+workshopBar.supports.slope.level.first	Werkbank · Partie	Trägt Hang · erst abflachen
+workshopBar.thawed.closed	Werkbank · Partie	!  Getaut · gesperrt
+workshopBar.the.last.gap	Werkbank · Partie	Die letzte Lücke
+workshopBar.to.mission.h	Werkbank · Partie	Zur Mission   H
+workshopBar.trench	Werkbank · Partie	Graben
+workshopBar.victory	Werkbank · Partie	Sieg
+workshopBar.victory.the.cauldron.survived.both	Werkbank · Partie	Sieg   ·   Der Kessel hält beide Wellen!
+workshopBar.waiting	Werkbank · Partie	wartet
+workshopBar.wall	Werkbank · Partie	Mauer
+workshopBar.water.closed	Werkbank · Partie	Wasser · gesperrt
+workshopBar.wave	Werkbank · Partie	Welle {wave}/2
+workshopBar.weather.trial	Werkbank · Partie	Wetterprobe
+workshopBar.weather.waiting	Werkbank · Partie	Wartet
+workshopBar.west.bank.trench	Werkbank · Partie	Graben am Westufer    ·    {state}
+workshopKeys.cauldron	Tastenzuweisung	Kessel
+workshopKeys.free	Tastenzuweisung	frei
+workshopKeys.move.key.from.to	Tastenzuweisung	Taste {number} von {oldSite} auf {site} legen?
+workshopKeys.wall	Tastenzuweisung	Mauer {x}/{y}
+workshopKeys.watchtower	Tastenzuweisung	Wachturm
+workshopKeys.workshop	Tastenzuweisung	Bauhütte
+terrain.invalid	Fehler bei der Geländevorschau	Geländeänderung nicht möglich

@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using System;
 using System.Linq;
 using Grimbel.Simulation;
@@ -8,7 +9,7 @@ namespace Grimbel.Map
 {
     internal sealed partial class MissionHud
     {
-        void Header(GameSimulation game,ConstructionSnapshot board,bool grid,Action toggle,string title,int village=0)
+        void Header(GameSimulation game,ConstructionSnapshot board,bool grid,Action toggle,string title,int village=0,bool weather=false)
         {
             BeginFrame();
             float x=left;
@@ -19,12 +20,12 @@ namespace Grimbel.Map
             if (m!=null)
             {
                 Sign(x+277,0,237,59);
-                Label(x+289,15,111,$"Welle {m.Wave}/2",20,Paper,true,true);
+                Label(x+289,15,111,T("workshopBar.wave", ("wave", m.Wave)),20,Paper,true,true);
                 Paint(Art.Kessel,x+403,10,39,39);
-                Label(x+444,15,55,$"{m.Cauldron}/{m.Rules.CauldronHealth}",20,m.Cauldron<=1 ? Coral : Paper,true,true);
+                Label(x+444,15,55,T("workshopBar.cauldron.health", ("health", m.Cauldron), ("maximum", m.Rules.CauldronHealth)),20,m.Cauldron<=1 ? Coral : Paper,true,true);
                 string phase=m.Phase switch {
-                    MissionPhase.Attack=>"Angriff", MissionPhase.Victory=>"Sieg", MissionPhase.Defeat=>"Niederlage",
-                    _=>$"{Math.Max(0,Deadline(game)-game.Step)*.1:0.#} s bis Angriff" };
+                    MissionPhase.Attack=>T("workshopBar.attack"), MissionPhase.Victory=>T("workshopBar.victory"), MissionPhase.Defeat=>T("workshopBar.defeat"),
+                    _=>T("workshopBar.s.until.attack", ("seconds", Math.Max(0,Deadline(game)-game.Step)*.1)) };
                 Sign(x+520,0,223,59);
                 Paint(Art.Sanduhr,x+536,11,30,37);
                 Label(x+569,16,158,phase,18,Gold,true,true);
@@ -36,16 +37,16 @@ namespace Grimbel.Map
             var local=board.Sections.Where(s=>s.Order.Village==village);
             Label(x+813,5,104,stock.Stone.ToString(),18,Paper,true);
             Label(x+961,5,105,stock.Wood.ToString(),18,Paper,true);
-            Label(x+765,28,305,$"Reserviert  {local.Sum(s=>s.Reserved.Stone)} Stein  ·  {local.Sum(s=>s.Reserved.Wood)} Holz",14,Soft,true,true);
-            Paint(title=="Wetterprobe" && game.Construction.CrossingState==Crossing.Ice ? Art.Frost : Art.Sonne,x+1100,9,41,41);
+            Label(x+765,28,305,T("workshopBar.reserved.stone.wood", ("stone", local.Sum(s=>s.Reserved.Stone)), ("wood", local.Sum(s=>s.Reserved.Wood))),14,Soft,true,true);
+            Paint(weather && game.Construction.CrossingState==Crossing.Ice ? Art.Frost : Art.Sonne,x+1100,9,41,41);
             var options=new Rect(x+1153,2,58,56);
             buttons.Add((options,()=>menu=true));
             Paint(options.Contains(cursor) ? Art.Auswahl : Art.Normal,options.x,2,56,56);
             Paint(Art.Optionen,options.x+11,13,34,34);
             menuItems=()=>{
-                Option(5,Reduced ? "Bewegung aktivieren" : "Bewegung reduzieren",ToggleMotion);
-                Option(0,grid ? "Raster aus   G" : "Raster ein   G",toggle);
-                if (!game.IsHome) Option(1,paths ? "Wege aus" : "Wege ein",()=>paths=!paths);
+                Option(5,Reduced ? T("workshopBar.enable.motion") : T("workshopBar.reduce.motion"),ToggleMotion);
+                Option(0,grid ? T("workshopBar.grid.off.g") : T("workshopBar.grid.on.g"),toggle);
+                if (!game.IsHome) Option(1,paths ? T("workshopBar.routes.off") : T("workshopBar.routes.on"),()=>paths=!paths);
             };
         }
 
@@ -73,12 +74,12 @@ namespace Grimbel.Map
             Paint(Art.Pilze,left,dock+81,61,46);
             if (bookFocus && !Modal) FocusFrame(new Rect(left+157,dock+2,166,125));
             Paint(Art.Feldbuch,left+157,dock+2,166,125);
-            Label(left+233,dock+39,75,"Feldbuch",15,Ink,true,true);
+            Label(left+233,dock+39,75,T("workshopBar.field.guide"),15,Ink,true,true);
             Label(left+233,dock+61,75,"F1",14,Ink,true,true);
             buttons.Add((new Rect(left+157,dock+2,166,125),OpenBook));
         }
 
-        void Primary(string name,string hint,Action action)
+        void Primary(string name,string hint,Action action,bool pauseIcon=false)
         {
             float x=left+1009,y=dock+13;
             var area=new Rect(x,y,202,79);
@@ -92,7 +93,7 @@ namespace Grimbel.Map
             float top=y+22+(hover && held ? 2 : 0);
             Label(x+15,top+2,130,name,25,Ink,true,true);
             Label(x+15,top,130,name,25,Paper,true,true);
-            if (name=="Pause")
+            if (pauseIcon)
             {
                 Box(x+151,top+5,7,23,Gold);
                 Box(x+164,top+5,7,23,Gold);
@@ -166,40 +167,40 @@ namespace Grimbel.Map
             if(part.Order.Kind==WorkKind.Support && part.State==WorkState.Done)
             {
                 var c=part.Order;
-                string state=part.Remnant ? "Mauerrest" : "Stützmauer";
-                Label(x+49,y+10,393,$"{state} ({c.Cell%LastGap.Width},{c.Cell/LastGap.Width}) → ({c.Foot%LastGap.Width},{c.Foot/LastGap.Width})",16,Paper,true,true);
-                if(live.Loaded(part)) Label(x+445,y+10,244,"Trägt Hang · erst abflachen",16,Gold,true,true);
-                else Button(x+480,y+4,200,36,"Stütze abreißen",()=>change(WorkAction.Dismantle));
+                string state=part.Remnant ? T("workshopBar.ruins") : T("workshopBar.retaining.wall");
+                Label(x+49,y+10,393,T("workshopBar.support.location", ("state", state), ("x", c.Cell%LastGap.Width), ("y", c.Cell/LastGap.Width), ("toX", c.Foot%LastGap.Width), ("toY", c.Foot/LastGap.Width)),16,Paper,true,true);
+                if(live.Loaded(part)) Label(x+445,y+10,244,T("workshopBar.supports.slope.level.first"),16,Gold,true,true);
+                else Button(x+480,y+4,200,36,T("workshopBar.remove.support"),()=>change(WorkAction.Dismantle));
                 return;
             }
             bool edit=part.State!=WorkState.Done && (coop==null || owner==coop.Role);
-            string who=owner==null ? "" : owner+" · ";
-            Label(x+49,y+10,edit ? 304 : 640,$"{index+1}/{jobs.Length}   {who}{name(part.Order)}   ·   {State(part.State)}   {pct} %",16,Paper,true,true);
+            string who=owner==null ? "" : Words.Role(owner)+" · ";
+            Label(x+49,y+10,edit ? 304 : 640,T("workshopBar.job.progress", ("index", index+1), ("total", jobs.Length), ("owner", who), ("job", name(part.Order)), ("state", State(part.State)), ("percent", pct)),16,Paper,true,true);
             if (!edit) return;
             bool pause=part.State==WorkState.Paused;
-            Button(x+357,y+4,112,36,part.Order.Urgent ? "Vorrang !" : "Vorrang",()=>change(WorkAction.Prioritize));
-            Button(x+470,y+4,109,36,pause ? "Weiter" : "Pause",()=>change(pause ? WorkAction.Resume : WorkAction.Pause));
-            Button(x+580,y+4,112,36,"Abbruch",()=>change(WorkAction.Cancel));
+            Button(x+357,y+4,112,36,part.Order.Urgent ? T("workshopBar.priority") : T("workshopBar.set.priority"),()=>change(WorkAction.Prioritize));
+            Button(x+470,y+4,109,36,pause ? T("workshopBar.resume") : T("workshopBar.pause"),()=>change(pause ? WorkAction.Resume : WorkAction.Pause));
+            Button(x+580,y+4,112,36,T("workshopBar.cancel"),()=>change(WorkAction.Cancel));
         }
 
         void Connection(CoopSession coop,bool home,Action<bool> saveOrLoad)
         {
             if (coop==null) return;
             var state=coop.Current;
-            string role=home && !coop.Host ? "Gast · Nur Ansicht" : coop.Role;
+            string role=home && !coop.Host ? T("workshopBar.guest.view.only") : Words.Role(coop.Role);
             if (coop.Host) menuItems+=()=>{
-                Option(2,"Sichern   F5",()=>saveOrLoad(false));
-                Option(3,"Laden   F9",()=>saveOrLoad(true));
+                Option(2,T("workshopBar.save.f"),()=>saveOrLoad(false));
+                Option(3,T("workshopBar.load.f"),()=>saveOrLoad(true));
             };
-            else menuItems+=()=>Option(2,"Neu verbinden   F8",coop.Disconnect);
+            else menuItems+=()=>Option(2,T("workshopBar.reconnect.f"),coop.Disconnect);
             if (keys.Cell<0 || coop.SaveError!=null)
             {
                 Panel(left+5,61,469,43);
                 string result=coop.Host ? state.HostResult : state.GuestResult;
                 // Unity serializes unset snapshot strings as empty strings on guests.
-                string status=coop.SaveError ?? coop.Error ?? (!coop.Connected ? "wartet" :
-                    !string.IsNullOrEmpty(state.Event) ? state.Event :
-                    !string.IsNullOrEmpty(result) ? result : "verbunden");
+                string status=coop.SaveError ?? coop.Error ?? (!coop.Connected ? T("workshopBar.waiting") :
+                    !string.IsNullOrEmpty(state.Event) ? Words.Feedback(state.Event) :
+                    !string.IsNullOrEmpty(result) ? Words.Feedback(result) : T("workshopBar.connected"));
                 Label(left+17,70,445,role+" · "+status,16,Paper,true,true);
             }
         }
@@ -208,10 +209,10 @@ namespace Grimbel.Map
         {
             bool won=game.Mission.Phase==MissionPhase.Victory;
             Panel(left+349,dock+7,648,112);
-            Label(left+376,dock+20,600,won ? "Sieg   ·   Der Kessel hält beide Wellen!" : "Niederlage   ·   Der Kessel wurde zerstört",23,won ? Mint : Coral,true,true);
+            Label(left+376,dock+20,600,won ? T("workshopBar.victory.the.cauldron.survived.both") : T("workshopBar.defeat.the.cauldron.was.destroyed"),23,won ? Mint : Coral,true,true);
             var done=board.Sections.Where(s=>s.State==WorkState.Done).GroupBy(s=>s.Order.Kind);
-            string summary=string.Join("    ",done.Select(g=>$"{g.Count()} × {Title(g.Key)}"));
-            Label(left+364,dock+67,624,summary=="" ? "Keine Arbeiten abgeschlossen" : summary,17,Paper,true,true);
+            string summary=string.Join("    ",done.Select(g=>T("workshopBar.completed", ("count", g.Count()), ("job", Title(g.Key)))));
+            Label(left+364,dock+67,624,summary=="" ? T("workshopBar.no.completed.work") : summary,17,Paper,true,true);
         }
 
         public void Draw(MissionView view,IGrouping<int,WorkSection>[] jobs,int selected,WorkKind tool,
@@ -222,29 +223,29 @@ namespace Grimbel.Map
             var coop=view.Coop;
             var board=view.Board;
             bool home=game.IsHome,guest=coop is { Host:false };
-            Header(game,board,grid,toggle,home ? "Heimatdorf" : board.Separate ? (view.LocalVillage==0 ? "Miefburg" : "Pilzdorf") : "Die letzte Lücke",view.LocalVillage);
+            Header(game,board,grid,toggle,home ? T("workshopBar.home.village") : board.Separate ? (view.LocalVillage==0 ? T("workshopBar.miefburg") : T("workshopBar.mushroom.village")) : T("workshopBar.the.last.gap"),view.LocalVillage);
             BookContext(home ? BookMode.Home : BookMode.Classic,coop,board.Initial);
             Connection(coop,home,view.SaveOrLoad);
             if (coop==null && returnHome==null)
             {
-                menuItems+=()=>Option(2,"Netzwerkspiel   N",view.OpenNetwork);
+                menuItems+=()=>Option(2,T("workshopBar.network.game.n"),view.OpenNetwork);
                 if (jobs.Length==0 && keys.Cell<0)
-                    Button(left+1020,63,190,43,"Netzwerkspiel   N",view.OpenNetwork);
+                    Button(left+1020,63,190,43,T("workshopBar.network.game.n"),view.OpenNetwork);
             }
             if (coop?.Room!=null)
-                menuItems+=()=>Option(4,"Partie verlassen",view.LeaveNetwork);
+                menuItems+=()=>Option(4,T("workshopBar.leave.game"),view.LeaveNetwork);
             if (home)
             {
-                Label(left+290,16,205,$"Siegel   {coop.Current.Seals.Length}",18,Gold,true);
-                if (!guest) Button(left+510,10,212,37,"Zur Mission   H",view.SwitchVillage);
+                Label(left+290,16,205,T("workshopBar.seals", ("count", coop.Current.Seals.Length)),18,Gold,true);
+                if (!guest) Button(left+510,10,212,37,T("workshopBar.to.mission.h"),view.SwitchVillage);
                 else
                 {
                     menuItems+=()=>{
                         if (bookFocus) FocusFrame(new Rect(width/2+2,height/2-77,240,49));
-                        Option(1,"Feldbuch   F1",()=>OpenBook(true));
+                        Option(1,T("workshopBar.field.guide.f"),()=>OpenBook(true));
                     };
                     Sign(left+365,dock+48,490,50);
-                    Label(left+379,dock+60,462,"Q / E drehen     ·     Mausrad zoomen",18,Paper,true,true);
+                    Label(left+379,dock+60,462,T("workshopBar.q.e.rotate.wheel.to"),18,Paper,true,true);
                     Overlay(game,true);
                     Trim();
                     return;
@@ -252,12 +253,12 @@ namespace Grimbel.Map
             }
             if (returnHome!=null)
             {
-                menuItems+=()=>Option(4,"Heimatdorf   H",returnHome);
+                menuItems+=()=>Option(4,T("workshopBar.home.village.h"),returnHome);
                 if (view.SaveError!=null) Label(left+10,68,430,view.SaveError,15,Coral,true);
             }
 #if GTD_V5
             else if (coop==null)
-                menuItems+=()=>Option(4,"Gelände spielen",()=>Ask("Partie verwerfen und Gelände starten?",
+                menuItems+=()=>Option(4,T("workshopBar.play.terrain"),()=>Ask(T("workshopBar.discard.game.and.start.terrain"),
                     ()=>camera.GetComponent<GapView>().GroundRequested=true));
 #endif
             Bench();
@@ -265,35 +266,35 @@ namespace Grimbel.Map
             if (end) Outcome(game,board);
             else
             {
-                string Lock(WorkKind kind) => !home && board.Sections.Any(s=>s.Order.Kind==kind && s.State!=WorkState.Cancelled) ? "Belegt" : null;
-                string action=Title(tool)+" bauen";
+                string Lock(WorkKind kind) => !home && board.Sections.Any(s=>s.Order.Kind==kind && s.State!=WorkState.Cancelled) ? T("workshopBar.occupied") : null;
+                string action=T("workshopBar.build", ("tool", Title(tool)));
                 Func<WorkCommand,string> jobName=c=>Title(c.Kind);
                 bool digging=tool==WorkKind.Trench;
 #if GTD_G7
                 if(view.Earth is { } earth)
                 {
                     jobName=c=>c.Kind==WorkKind.Terrain ? earth.Name(c.OrderId) : Title(c.Kind);
-                    if(digging) action=view.BrushTool+" bestätigen";
+                    if(digging) action=T("workshopBar.confirm", ("tool", BrushName(view.BrushTool)));
                     digging&=view.BrushTool==Brush.Graben;
                     float y=dock-44;
                     shields.Add(new Rect(left+339,y,653,43));
                     Panel(left+339,y,653,43);
-                    Button(left+344,y+3,238,37,"Weitere Erdarbeiten",()=>more=true);
-                    Label(left+588,y+10,398,$"Erde {earth.Free} frei · {earth.Reserved} reserviert · Füllung {earth.FreeFill}",16,Paper,true,true);
+                    Button(left+344,y+3,238,37,T("workshopBar.more.earthworks"),()=>more=true);
+                    Label(left+588,y+10,398,T("workshopBar.soil.free.reserved.fill", ("free", earth.Free), ("reserved", earth.Reserved), ("fill", earth.FreeFill)),16,Paper,true,true);
                     extraTools=()=>{
                         var tools=new[] { Brush.Abtragen,Brush.Aufschütten,Brush.Erdwall,Brush.Rampe,Brush.Planieren,Brush.Glätten,Brush.Füllung,Brush.Stützmauer };
                         for(int i=0;i<tools.Length;i++)
                         {
                             var brush=tools[i];
-                            Button(width/2-239+244*(i%2),height/2-74+45*(i/2),234,42,brush.ToString(),
+                            Button(width/2-239+244*(i%2),height/2-74+45*(i/2),234,42,BrushName(brush),
                                 ()=>{ Dismiss(); view.ChooseEarth(brush); },tool==WorkKind.Trench && view.BrushTool==brush);
                         }
                     };
                 }
 #endif
-                Tile(0,Art.Graben,"Graben",digging,()=>choose(WorkKind.Trench));
-                Tile(1,Art.Mauer,"Mauer",tool==WorkKind.Wall,()=>choose(WorkKind.Wall),Lock(WorkKind.Wall));
-                Tile(2,Art.Balliste,"Balliste",tool==WorkKind.TowerUpgrade,()=>choose(WorkKind.TowerUpgrade),Lock(WorkKind.TowerUpgrade));
+                Tile(0,Art.Graben,T("workshopBar.trench"),digging,()=>choose(WorkKind.Trench));
+                Tile(1,Art.Mauer,T("workshopBar.wall"),tool==WorkKind.Wall,()=>choose(WorkKind.Wall),Lock(WorkKind.Wall));
+                Tile(2,Art.Balliste,T("workshopBar.ballista"),tool==WorkKind.TowerUpgrade,()=>choose(WorkKind.TowerUpgrade),Lock(WorkKind.TowerUpgrade));
                 float x=left+638;
                 Paint(Art.Pergament,x,dock+6,353,113);
                 Label(x+10,dock+13,333,detail,16,Ink,true,true);
@@ -304,38 +305,38 @@ namespace Grimbel.Map
                     // Explain a blocked attempt locally. Never submit the disabled order.
                     var area=new Rect(x+14,dock+68,325,38);
                     buttons.Add((area,()=>Builder.Offer(BuilderEvent.Shortage)));
-                    Label(x+10,dock+72,333,"Bau gesperrt · Material fehlt",15,Ink,true,true);
+                    Label(x+10,dock+72,333,T("workshopBar.cannot.build.missing.materials"),15,Ink,true,true);
                 }
-                else Label(x+10,dock+72,333,tool==WorkKind.Trench ? "Freie Felder ziehen" :
-                    game.Construction.IsWall(Gap) ? "Lücke geschlossen" : "Lücke offen",15,Ink,false,true);
+                else Label(x+10,dock+72,333,tool==WorkKind.Trench ? T("workshopBar.drag.across.empty.tiles") :
+                    game.Construction.IsWall(Gap) ? T("workshopBar.gap.closed") : T("workshopBar.gap.open"),15,Ink,false,true);
                 Jobs(jobs,selected,select,view.Change,jobName,coop,game.Construction);
             }
-            if (guest) Label(left+1010,dock+43,191,"Zeit beim Gastgeber",17,Soft,true,true);
-            else Primary(end ? "Neustart" : game.Paused ? game.Step==0 ? "Start" : "Weiter" : "Pause",
-                end ? "R" : "Leertaste",start);
+            if (guest) Label(left+1010,dock+43,191,T("workshopBar.host.sets.time"),17,Soft,true,true);
+            else Primary(end ? T("workshopBar.restart") : game.Paused ? game.Step==0 ? T("workshopBar.start") : T("workshopBar.resume") : T("workshopBar.pause"),
+                end ? "R" : T("workshopBar.space"),start,!end && !game.Paused);
         }
 
         public void DrawWeather(GameSimulation game,ConstructionSnapshot board,CoopSession coop,bool soon,
             Action next,long last,Action toggle,bool grid,Action<bool> saveOrLoad)
         {
-            Header(game,board,grid,toggle,"Wetterprobe");
+            Header(game,board,grid,toggle,T("workshopBar.weather.trial"),weather:true);
             BookContext(BookMode.Weather,coop,board.Initial);
             Connection(coop,false,saveOrLoad);
             Bench();
             bool ice=game.Construction.CrossingState==Crossing.Ice;
-            string status=soon ? "!  Eis taut gleich" : ice ? "Eis trägt" :
-                game.Step>=coop.ThawStep ? "!  Getaut · gesperrt" : "Wasser · gesperrt";
+            string status=soon ? T("workshopBar.ice.thawing.soon") : ice ? T("workshopBar.ice.holds") :
+                game.Step>=coop.ThawStep ? T("workshopBar.thawed.closed") : T("workshopBar.water.closed");
             var p=Project(MissionModels.Point(Gap));
             float wx=Mathf.Clamp(p.x-119,0,width-238),wy=Mathf.Clamp(p.y-68,106,dock-50);
             Panel(wx,wy,238,46);
             Paint(soon || game.Step>=coop.ThawStep ? Art.Tauwetter : ice ? Art.Frost : Art.Graben,wx+12,wy+6,36,34);
             Label(wx+49,wy+9,178,status,17,ice && !soon ? Mint : Gold,true,true);
             Box(p.x-6,p.y-20,12,12,soon ? Coral : Mint).rectTransform.localRotation=Quaternion.Euler(0,0,45);
-            Label(left+360,dock+25,632,"Graben am Westufer    ·    "+(board.Sections.Length==0 ? "Wartet" : State(board.Sections[0].State)),21,Paper,true,true);
-            Label(left+360,dock+65,632,Diagnostic ? $"Frost {MissionRules.FrostStep}   ·   Tauwetter {coop.ThawStep}   ·   Testannahme: Ausstieg bleibt frei" :
-                "Bei Tauwetter dürfen nur noch Goblins und Gegner auf dem Eis ans Ufer.",16,Soft,false,true);
-            if (coop.Host) Primary(game.Step==last ? "Neustart" : "Weiter","Leertaste",next);
-            else Label(left+1010,dock+43,191,"Zeit beim Gastgeber",17,Soft,true,true);
+            Label(left+360,dock+25,632,T("workshopBar.west.bank.trench", ("state", board.Sections.Length==0 ? T("workshopBar.weather.waiting") : State(board.Sections[0].State))),21,Paper,true,true);
+            Label(left+360,dock+65,632,Diagnostic ? T("workshopBar.freeze.thaw.test.assumes.a", ("freeze", MissionRules.FrostStep), ("thaw", coop.ThawStep)) :
+                T("workshopBar.during.a.thaw.only.goblins"),16,Soft,false,true);
+            if (coop.Host) Primary(game.Step==last ? T("workshopBar.restart") : T("workshopBar.resume"),T("workshopBar.space"),next);
+            else Label(left+1010,dock+43,191,T("workshopBar.host.sets.time"),17,Soft,true,true);
             if (paths || Diagnostic)
             {
                 void Trace(int cell,int index,Color color,float offset)

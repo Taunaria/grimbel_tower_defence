@@ -20,7 +20,7 @@ namespace Grimbel.Map
             public string[] Seals = Array.Empty<string>();
         }
 
-        internal const string Shortage="abgelehnt · Material fehlt";
+        internal const string Shortage="coop.shortage";
         public readonly bool Host;
         public readonly int ThawStep;
         public readonly bool Visit;
@@ -34,7 +34,8 @@ namespace Grimbel.Map
         private float retry;
         public State Current { get; private set; } = new();
         public bool Connected => (Room?.Online ?? link.Connected) && Current.Epoch != null && retry == 0;
-        public string Error { get; private set; }
+        public string ErrorKey { get; private set; }
+        internal string Error => ErrorKey==null ? null : Words.T(ErrorKey);
         public string Role => Host ? CoopOrders.Host : CoopOrders.Guest;
 
         public static CoopSession Open()
@@ -79,7 +80,8 @@ namespace Grimbel.Map
         }
 
         internal readonly LanArchive Archive;
-        internal string SaveError { get; private set; }
+        internal string SaveErrorKey { get; private set; }
+        internal string SaveError => SaveErrorKey==null ? null : Words.T(SaveErrorKey);
 
         internal bool Store(SaveReason reason, string name = null)
         {
@@ -87,14 +89,14 @@ namespace Grimbel.Map
             try
             {
                 Archive.Save(Current.Snapshot, Current.Walking, Current.Shot, reason, name);
-                SaveError = null;
-                Current.Event = reason == SaveReason.Manual ? "Gespeichert" : "Automatisch gesichert";
+                SaveErrorKey = null;
+                Current.Event = reason == SaveReason.Manual ? "coop.saved" : "coop.autosaved";
                 dirty = true;
                 return true;
             }
             catch (Exception ex) when (LanArchive.FileError(ex))
             {
-                SaveError = "Sichern fehlgeschlagen · F9 für ältere Stände";
+                SaveErrorKey = "coopSession.save.failed.f.for.older";
                 Debug.LogWarning(SaveError+" · "+ex.Message);
                 return false;
             }
@@ -111,14 +113,14 @@ namespace Grimbel.Map
             try { save = Archive.Load(entry, out game); }
             catch (Exception ex) when (LanArchive.FileError(ex))
             {
-                SaveError = "Laden fehlgeschlagen · F9 für ältere Stände";
+                SaveErrorKey = "coopSession.load.failed.f.for.older";
                 Debug.LogWarning(SaveError+" · "+ex.Message);
                 return false;
             }
             Current = new State { Epoch=Guid.NewGuid().ToString("N"), Snapshot=save.Snapshot,
-                Walking=save.Walking, Shot=save.Shot, Event="Geladen" };
+                Walking=save.Walking, Shot=save.Shot, Event="coop.loaded" };
             dirty = true;
-            SaveError = Error = null;
+            SaveErrorKey = ErrorKey = null;
             replace(Current, game);
             return true;
         }
@@ -126,7 +128,7 @@ namespace Grimbel.Map
         public void Reset(GameSimulation game)
         {
             if (Current.Snapshot != null) Archive?.NewParty();
-            SaveError = null;
+            SaveErrorKey = null;
             Current = new State { Epoch = Host ? Guid.NewGuid().ToString("N") : null, Snapshot = game.Capture() };
             dirty = Host;
         }
@@ -144,13 +146,13 @@ namespace Grimbel.Map
             var result = CoopOrders.Submit(game, Current.Epoch, author, request);
             string message = result switch
             {
-                OrderResult.ReadOnly => "Nur Ansicht",
-                OrderResult.Accepted => "angenommen",
-                OrderResult.Occupied => "abgelehnt · Feld belegt",
+                OrderResult.ReadOnly => "coop.read",
+                OrderResult.Accepted => "coop.accepted",
+                OrderResult.Occupied => "coop.occupied",
                 OrderResult.Insufficient => Shortage,
-                OrderResult.NotOwner => "abgelehnt · fremder Auftrag",
-                OrderResult.Stale => "abgelehnt · alter Spielstand",
-                _ => "abgelehnt · ungültig"
+                OrderResult.NotOwner => "coop.owner",
+                OrderResult.Stale => "coop.stale",
+                _ => "coop.invalid"
             };
             if (Room != null) Current.Event = null;
             if (author == CoopOrders.Host)
@@ -166,11 +168,11 @@ namespace Grimbel.Map
         public void Submit(GameSimulation game, CoopRequest request)
         {
             if (unreadable) return;
-            Error = null;
+            ErrorKey = null;
             request.Epoch = Current.Epoch;
             if (Host) Decide(game, Role, request);
-            else if (!Connected) Error = "Getrennt · Eingabe verworfen";
-            else if (outgoing != null) Error = "Bitte Auftrag erneut senden";
+            else if (!Connected) ErrorKey = "coopSession.disconnected.input.discarded";
+            else if (outgoing != null) ErrorKey = "coopSession.please.resend.your.order";
             else outgoing = request;
         }
 
@@ -199,7 +201,7 @@ namespace Grimbel.Map
                     else
                     {
                         Restore(frame, replace);
-                        Error = null;
+                        ErrorKey = null;
                     }
                 }, () => Host ? (dirty ? JsonUtility.ToJson(Current) : null) :
                     outgoing == null ? null : JsonUtility.ToJson(outgoing),
@@ -231,7 +233,7 @@ namespace Grimbel.Map
                     {
                         Restore(frame, replace);
                         retry = 0;
-                        Error = null;
+                        ErrorKey = null;
                     }
                 }
                 if (Host && dirty && link.TrySend(JsonUtility.ToJson(Current))) dirty = false;
@@ -275,9 +277,12 @@ namespace Grimbel.Map
             if (Host)
             {
                 state.Epoch = Guid.NewGuid().ToString("N");
-                state.Event = "Geladen";
+                state.Event = "coop.loaded";
                 dirty = true;
             }
+            state.HostResult=Words.FeedbackKey(state.HostResult);
+            state.GuestResult=Words.FeedbackKey(state.GuestResult);
+            state.Event=Words.FeedbackKey(state.Event);
             Current = state;
             replace(state, game);
         }
@@ -304,8 +309,8 @@ namespace Grimbel.Map
             {
                 var next = HomeVillage.Capture(home, Current.Seals, result);
                 Write(JsonUtility.ToJson(next));
-                Error = null;
-                Current.Event = next.Seals.Length > Current.Seals.Length ? "Neues Siegel erhalten" : "Dorf gespeichert";
+                ErrorKey = null;
+                Current.Event = next.Seals.Length > Current.Seals.Length ? "coop.seal" : "coop.homeSaved";
                 Current.Seals = next.Seals;
                 Current.Snapshot = next.Village;
                 dirty = true;
@@ -313,7 +318,7 @@ namespace Grimbel.Map
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Error = "Speichern fehlgeschlagen";
+                ErrorKey = "coopSession.save.failed";
                 Debug.LogWarning(Error + " · " + ex.Message);
                 return false;
             }
@@ -324,14 +329,14 @@ namespace Grimbel.Map
             if (!Host || Room != null) return;
             try
             {
-                Error = null;
+                ErrorKey = null;
                 if (Visit)
                 {
                     var save = JsonUtility.FromJson<HomeVillage>(File.ReadAllText(savePath));
                     var game = RestoreHome(save);
                     Reset(game);
                     Current.Seals = save.Seals;
-                    Current.Event = "Dorf geladen";
+                    Current.Event = "coop.homeLoaded";
                     unreadable = false;
                     replace(Current, game);
                 }
@@ -339,14 +344,14 @@ namespace Grimbel.Map
                 else
                 {
                     Write(JsonUtility.ToJson(Current));
-                    Current.Event = "Gespeichert";
+                    Current.Event = "coop.saved";
                     dirty = true;
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
             {
                 if (Visit && File.Exists(savePath)) unreadable = true;
-                Error = load ? "Laden fehlgeschlagen" : "Speichern fehlgeschlagen";
+                ErrorKey = load ? "coopSession.load.failed" : "coopSession.save.failed";
                 Debug.LogWarning(Error + " · " + ex.Message);
             }
         }

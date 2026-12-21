@@ -9,13 +9,13 @@ namespace Grimbel.Map
     {
         static readonly string[][] Lines = {
             null,
-            new[] { "Wo ist mein Hammer? Ach, da!", "Erst klopfen. Dann messen." },
-            new[] { "Der Beutel hat ein Echo.", "Ich hab noch zwei Knöpfe." },
-            new[] { "Mir friert der Helm am Ohr fest!", "Wer hat den Sommer verbuddelt?" },
-            new[] { "Da kommen sie! Deckel auf den Kessel!", "Die wollen an die Suppe!" },
-            new[] { "Das Eis taut! Runter da!" },
-            new[] { "Der Kessel lebt! Wer hat Brot?", "Ha! Und nur drei Schrauben übrig!" },
-            new[] { "Ich hol schon mal den Bauplan.", "Diesmal messen wir vorher." }
+            new[] { "builder.build.hammer", "builder.build.measure" },
+            new[] { "builder.shortage.echo", "builder.shortage.buttons" },
+            new[] { "builder.frost.helmet", "builder.frost.summer" },
+            new[] { "builder.attack.lid", "builder.attack.soup" },
+            new[] { "builder.thaw.leave" },
+            new[] { "builder.victory.bread", "builder.victory.screws" },
+            new[] { "builder.defeat.plans", "builder.defeat.measure" }
         };
 
         readonly int[] variant=new int[Lines.Length];
@@ -23,7 +23,8 @@ namespace Grimbel.Map
         MissionPhase? previous;
         bool ice,warning,baseline,ended;
         double idleSince,poseUntil,lineUntil,nextLine=double.NegativeInfinity;
-        internal string Line { get; private set; }
+        internal string LineKey { get; private set; }
+        internal string Line => LineKey==null ? null : Words.T(LineKey);
         internal int Pose { get; private set; }
         internal bool Important => pending>=BuilderEvent.Shortage || active>=BuilderEvent.Shortage;
 
@@ -31,7 +32,7 @@ namespace Grimbel.Map
         {
             baseline=false;
             pending=active=BuilderEvent.None;
-            Line=null;
+            LineKey=null;
             Pose=0;
             Wake(now);
         }
@@ -60,17 +61,17 @@ namespace Grimbel.Map
             warning=thaw;
             baseline=true;
 
-            if (!speak || hidden || now>=lineUntil) Line=null;
+            if (!speak || hidden || now>=lineUntil) LineKey=null;
             if (hidden || now>=poseUntil) active=BuilderEvent.None;
             if (pending>active)
             {
                 active=pending;
                 poseUntil=now+(final ? 4 : active==BuilderEvent.Build ? 2 : 3);
-                Line=null;
+                LineKey=null;
                 if (speak && (final || now>=nextLine))
                 {
                     int i=(int)active;
-                    Line=Lines[i][variant[i]];
+                    LineKey=Lines[i][variant[i]];
                     variant[i]=(variant[i]+1)%Lines[i].Length;
                     lineUntil=now+4;
                     if (!final) nextLine=now+20;

@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using System;
 using System.IO;
 using System.Linq;
@@ -338,7 +339,7 @@ namespace Grimbel.Map
                     notice = "";
                     UpdateOverlay();
                 }
-                else notice = "Hier nicht möglich · Bauplatz, Weg oder Höhengrenze";
+                else notice = T("gapView.blocked.by.site.route.or");
             }
             if (Input.GetKeyDown(KeyCode.G)) ShowGrid(!grid);
             if (Input.GetKeyDown(KeyCode.Return)) FinishSection();
@@ -355,12 +356,12 @@ namespace Grimbel.Map
                     else File.Move(SavePath + ".tmp", SavePath);
                 }
                 else Display(LastGap.Load(File.ReadAllBytes(SavePath)));
-                notice = save ? "Gespeichert" : "Geladen";
+                notice = save ? T("gapView.saved") : T("gapView.loaded");
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException ||
                                        ex is UnauthorizedAccessException || ex is FormatException)
             {
-                notice = "Dateifehler: " + ex.Message;
+                notice = T("gapView.file.error");
             }
         }
 
@@ -373,40 +374,40 @@ namespace Grimbel.Map
             if (kit != null) { kit.Draw(); return; }
             if (Pilot != null)
             {
-                GUI.Box(new Rect(12,10,520,28), "Modellvergleich    ·    Q/E drehen    ·    Leertaste Mauer    ·    P zurück");
+                GUI.Box(new Rect(12,10,520,28), T("gapView.model.comparison.q.e.rotate"));
                 return;
             }
             foreach (int i in Sites)
             {
                 Vector3 p = eye.WorldToScreenPoint(new Vector3(i%Width+.5f, 1.5f, i/Width+.5f));
                 GUI.Box(new Rect(p.x-40,Screen.height-p.y-35,80,22),
-                    Site(i) == Plot.Tower ? "Turm" : Site(i) == Plot.Workshop ? "Bauhütte" : "Kessel");
+                    Site(i) == Plot.Tower ? T("gapView.tower") : Site(i) == Plot.Workshop ? T("gapView.workshop") : T("gapView.cauldron"));
             }
             GUILayout.BeginArea(new Rect(12,10,Screen.width-24,36));
             GUILayout.BeginHorizontal();
-            GUILayout.Label("<b>DIE LETZTE LÜCKE</b>     ·     Modelle [M]     Q / E   Drehen    ·    Ziehen zum Planen");
+            GUILayout.Label(T("gapView.b.the.last.gap.b"));
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Modellvergleich [P]")) TogglePilot();
-            if (GUILayout.Button(grid ? "Raster aus [G]" : "Raster ein [G]")) ShowGrid(!grid);
-            if (GUILayout.Button("Speichern")) FileAction(true);
-            if (GUILayout.Button("Laden")) FileAction(false);
+            if (GUILayout.Button(T("gapView.model.comparison.p"))) TogglePilot();
+            if (GUILayout.Button(grid ? T("gapView.grid.off.g") : T("gapView.grid.on.g"))) ShowGrid(!grid);
+            if (GUILayout.Button(T("gapView.save"))) FileAction(true);
+            if (GUILayout.Button(T("gapView.load"))) FileAction(false);
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
 
             GUILayout.BeginArea(new Rect(12,Screen.height-61,Screen.width-24,60));
-            string info = hover < 0 ? "" : $"   Feld {hover%Width} / {hover/Width}   Höhe {Map.Height(hover)*.25f:0.00} m";
-            GUILayout.Label($"{Map.Remaining} geplant   ·   Stand {Map.Revision}   {info}     {notice}");
+            string info = hover < 0 ? "" : T("gapView.tile.height.m", ("x", hover%Width), ("y", hover/Width), ("height", Map.Height(hover)*.25f));
+            GUILayout.Label(T("gapView.planned.revision", ("planned", Map.Remaining), ("revision", Map.Revision), ("info", info), ("notice", notice)));
             GUILayout.BeginHorizontal();
             tool = (Earthwork)GUILayout.Toolbar((int)tool, Tools);
             GUI.enabled = Map.Remaining > 0;
-            if (GUILayout.Button("Abschnitt abschließen [Enter]")) FinishSection();
-            if (GUILayout.Button("Plan verwerfen")) { Map.Cancel(); UpdateOverlay(); }
+            if (GUILayout.Button(T("gapView.finish.section.enter"))) FinishSection();
+            if (GUILayout.Button(T("gapView.discard.plan"))) { Map.Cancel(); UpdateOverlay(); }
             GUI.enabled = true;
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
 
-        private static readonly string[] Tools = { "Abtragen", "Aufschütten", "Graben" };
+        private static string[] Tools => new[] { T("gapView.lower"), T("gapView.raise"), T("gapView.trench") };
         private static readonly int[] Sites = Enumerable.Range(0,Count).Where(i => Site(i) != Plot.None).ToArray();
 
         internal static void Release(UnityEngine.Object item)

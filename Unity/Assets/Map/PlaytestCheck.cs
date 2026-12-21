@@ -194,6 +194,15 @@ namespace Grimbel.Map
             Require(view.Game.Paused && view.Game.Step == 0 && view.Game.Seed == 758 && view.Game.Mission.Cauldron == 3 &&
                 view.Game.Construction.Free.Equals(new Materials(6, 2)), "initial state");
 
+            if (Environment.GetCommandLineArgs().Contains("-languageOnly"))
+            {
+                view.Hud.CheckTypography();
+                yield return CheckFieldBook(initial);
+                Debug.Log($"Language check passed {Screen.width}x{Screen.height}");
+                Application.Quit(0);
+                yield break;
+            }
+
             bool pp3 = Environment.GetCommandLineArgs().Contains("-pp3");
             bool pp2 = Environment.GetCommandLineArgs().Contains("-pp2");
             if (pp2 || pp3 || Environment.GetCommandLineArgs().Contains("-pp1"))

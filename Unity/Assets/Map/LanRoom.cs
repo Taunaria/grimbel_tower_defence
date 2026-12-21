@@ -14,17 +14,18 @@ namespace Grimbel.Map
     // only after admission and an explicit host start. No gameplay commands are replayed.
     internal sealed class LanRoom : IDisposable
     {
-        public const string Incompatible = "Andere Spielversion. Startet beide dieselbe Version.";
-        public const string Full = "Spiel voll. Wähle eine andere Partie.";
-        const string Lost = "Verbindung verloren. Prüft euer Netzwerk und verbindet euch erneut.";
-        const string Missing = "Spiel nicht erreichbar. Prüfe Adresse und Netzwerk.";
+        public const string Incompatible = "lanRoom.version.mismatch.both.players.need";
+        public const string Full = "lanRoom.game.full.choose.another.game";
+        const string Lost = "lanRoom.connection.lost.check.the.network";
+        const string Missing = "lanRoom.game.unreachable.check.address.and";
         public readonly string Version;
         public LanPage Page { get; private set; }
         public string Title { get; private set; }
         public string Alias { get; private set; }
         public string HostName { get; private set; }
         public string GuestName { get; private set; }
-        public string Error { get; private set; }
+        public string ErrorKey { get; private set; }
+        public string Error => ErrorKey==null ? null : Words.T(ErrorKey);
         public bool Host { get; private set; }
         public LanOptions Options { get; private set; } = LanOptions.Default;
         public LanLineup Lineup { get; private set; }
@@ -147,7 +148,7 @@ namespace Grimbel.Map
             LeaveFailed = false;
             Dispose();
             Host = Ready = Started = admitted = rejecting = false;
-            ticket = id = control = Error = HostName = GuestName = peerMap = null;
+            ticket = id = control = ErrorKey = HostName = GuestName = peerMap = null;
             ChangedAt = double.NegativeInfinity;
             Options = LanOptions.Default;
             Lineup = new LanLineup(LanTeam.Blue).WithVillage(LanTeam.Blue, Options.Recommended);
@@ -167,8 +168,8 @@ namespace Grimbel.Map
         {
             Menu();
             Host = true;
-            HostName = Alias ?? "Baumeister";
-            Title = HostName.Length <= 13 ? HostName + "s Miefburg" : "Unsere Miefburg";
+            HostName = Alias ?? Words.T("lanRoom.default.host");
+            Title = HostName.Length <= 13 ? Words.T("lanRoom.title", ("host", HostName)) : Words.T("lanRoom.default.title");
             id = Guid.NewGuid().ToString("N");
             Discovery = new LanDiscovery(true);
             try
@@ -183,7 +184,7 @@ namespace Grimbel.Map
             catch (SocketException)
             {
                 Menu();
-                Error = "Netzwerkanschluss belegt. Schließe die andere Lobby und versuche es erneut.";
+                ErrorKey = "lanRoom.port.busy.close.the.other";
             }
         }
 
@@ -207,15 +208,15 @@ namespace Grimbel.Map
         public void EnterAddress()
         {
             Page = LanPage.Address;
-            Error = null;
+            ErrorKey = null;
         }
 
         public void Join(string address, double now, LanDiscovery.Entry entry = null)
         {
-            if (entry != null && entry.Version != Version) { Error = Incompatible; return; }
+            if (entry != null && entry.Version != Version) { ErrorKey = Incompatible; return; }
             if (!IPAddress.TryParse(address, out var ip) || ip.ToString() != address || !Discovery.Local(ip))
             {
-                Error = "Gib die lokale IPv4-Adresse aus den Verbindungsdetails ein.";
+                ErrorKey = "lanRoom.enter.the.local.ipv.address";
                 return;
             }
             Address = address;
@@ -227,7 +228,7 @@ namespace Grimbel.Map
         public void Reconnect(double now)
         {
             if (Host) return;
-            Error = null;
+            ErrorKey = null;
             Page = LanPage.Connecting;
             deadline = now + 6;
             link?.Dispose();
@@ -235,7 +236,7 @@ namespace Grimbel.Map
             {
                 link = new CoopLink(false, Discovery.Local);
                 link.Dial(IPAddress.Parse(Address));
-                control = $"JOIN|{Version}|{id}|{ticket}|{Alias ?? "Kesselfreund"}|{localMap}";
+                control = $"JOIN|{Version}|{id}|{ticket}|{Alias ?? Words.T("lanRoom.default.guest")}|{localMap}";
             }
             catch (SocketException) { Disconnect(Missing); }
         }
@@ -284,7 +285,7 @@ namespace Grimbel.Map
             {
                 peerMap = f[5];
                 admitted = true;
-                Error = null;
+                ErrorKey = null;
                 if (Started)
                 {
                     Page = LanPage.Playing;
@@ -414,7 +415,7 @@ namespace Grimbel.Map
                 else Page = LanPage.Lost;
             }
             else Page = LanPage.Lost;
-            Error = reason;
+            ErrorKey = reason;
         }
 
         public void Tick(double now, Action<string> game = null, Func<string> outgoing = null, Action sent = null)

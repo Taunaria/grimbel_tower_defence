@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using System;
 using UnityEngine;
 
@@ -28,16 +29,16 @@ namespace Grimbel.Map
             try
             {
                 choices=saveSession.Archive.Choices(out int skipped,failedParty);
-                saveNotice=skipped>0 ? $"{skipped} beschädigte oder unpassende Stände übersprungen" : null;
+                saveNotice=skipped>0 ? T("lanSaveHud.skipped.damaged.or.incompatible.saves", ("count", skipped)) : null;
                 if (failedParty!=null)
                     saveNotice=choices.Length>0 && choices[0].Party==failedParty
-                        ? "Laden fehlgeschlagen · letzter gültiger Stand ausgewählt"
-                        : "Für diese Partie ist kein gültiger Stand mehr verfügbar.";
+                        ? T("lanSaveHud.load.failed.last.valid.save")
+                        : T("lanSaveHud.no.valid.save.remains.for");
             }
             catch (Exception ex) when (LanArchive.FileError(ex))
             {
                 choices=Array.Empty<LanArchive.Entry>();
-                saveNotice="Spielstände nicht lesbar. Bitte Speicherort prüfen.";
+                saveNotice=T("lanSaveHud.cannot.read.saves.check.storage");
             }
         }
 
@@ -50,9 +51,9 @@ namespace Grimbel.Map
         {
             if (choices==null)
             {
-                if (string.IsNullOrWhiteSpace(saveName)) { saveNotice="Bitte einen Namen eingeben."; return; }
+                if (string.IsNullOrWhiteSpace(saveName)) { saveNotice=T("lanSaveHud.enter.a.name"); return; }
                 if (saveSession.Store(SaveReason.Manual,saveName)) Dismiss();
-                else saveNotice="Sichern fehlgeschlagen. Speicherplatz prüfen oder mit Esc zurück.";
+                else saveNotice=T("lanSaveHud.save.failed.check.free.space");
             }
             else if (choices.Length>0)
             {
@@ -83,22 +84,22 @@ namespace Grimbel.Map
             bool load=choices!=null;
             float x=width/2-390,y=height/2-165;
             Panel(x,y,780,330);
-            Label(x+30,y+22,720,load ? "LAN · Spielstand laden" : "LAN · Spielstand sichern",26,Gold,true,true);
-            Label(x+30,y+69,720,load ? "Passende Partien · Auswahl mit den Pfeiltasten" :
-                "Name eingeben · jeder Stand bleibt einzeln erhalten",17,Soft,false,true);
+            Label(x+30,y+22,720,load ? T("lanSaveHud.lan.load.game") : T("lanSaveHud.lan.save.game"),26,Gold,true,true);
+            Label(x+30,y+69,720,load ? T("lanSaveHud.matching.games.use.arrow.keys") :
+                T("lanSaveHud.enter.a.name.saves.stay"),17,Soft,false,true);
             Sign(x+40,y+106,700,54);
-            string value=!load ? saveName+"|" : choices.Length==0 ? "Kein passender Spielstand" : choices[choice].Label;
+            string value=!load ? saveName+"|" : choices.Length==0 ? T("lanSaveHud.no.matching.save") : choices[choice].Label;
             Label(x+53,y+120,674,value,18,Paper,true,true);
             if (load && choices.Length>0)
             {
-                Button(x+44,y+166,150,40,"Vorheriger",()=>MoveSave(-1));
-                Label(x+210,y+173,360,$"{choice+1} von {choices.Length} · ersetzt laufenden Stand",16,Soft,false,true);
-                Button(x+586,y+166,150,40,"Nächster",()=>MoveSave(1));
+                Button(x+44,y+166,150,40,T("lanSaveHud.previous"),()=>MoveSave(-1));
+                Label(x+210,y+173,360,T("lanSaveHud.of.replaces.current.game", ("index", choice+1), ("total", choices.Length)),16,Soft,false,true);
+                Button(x+586,y+166,150,40,T("lanSaveHud.next"),()=>MoveSave(1));
             }
             if (saveNotice!=null) Label(x+28,y+213,724,saveNotice,16,Coral,true,true);
-            Button(x+105,y+251,262,50,"Zurück   Esc",Dismiss);
+            Button(x+105,y+251,262,50,T("lanSaveHud.back.esc"),Dismiss);
             if (!load || choices.Length>0)
-                Button(x+413,y+251,262,50,load ? "Laden   Enter" : "Sichern   Enter",ConfirmSave,true);
+                Button(x+413,y+251,262,50,load ? T("lanSaveHud.load.enter") : T("lanSaveHud.save.enter"),ConfirmSave,true);
         }
     }
 }

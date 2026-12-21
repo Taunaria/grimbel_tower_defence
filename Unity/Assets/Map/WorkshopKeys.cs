@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,8 +18,8 @@ namespace Grimbel.Map
         public string Name => Describe(cell);
         public string Binding => string.Join(", ", Enumerable.Range(1,9).Where(n=>Get(n)==cell));
         static string Describe(int i) => i switch {
-            Tower => "Wachturm", Goal => "Kessel", Construction.Home => "Bauhütte",
-            -1 => "frei", _ => $"Mauer {i%Width}/{i/Width}"
+            Tower => T("workshopKeys.watchtower"), Goal => T("workshopKeys.cauldron"), Construction.Home => T("workshopKeys.workshop"),
+            -1 => T("workshopKeys.free"), _ => T("workshopKeys.wall", ("x", i%Width), ("y", i/Width))
         };
 
         public void Refresh(GameSimulation game, ConstructionSnapshot board, string role)
@@ -57,7 +58,7 @@ namespace Grimbel.Map
                 PlayerPrefs.Save();
             }
             if (old<0 || old==target) Save();
-            else confirm($"Taste {number} von {Describe(old)} auf {Name} legen?",Save);
+            else confirm(T("workshopKeys.move.key.from.to", ("number", number), ("oldSite", Describe(old)), ("site", Name)),Save);
         }
 
         public void Read(Action<int> tool, Action<string,Action> confirm, Func<KeyCode,bool> down, Func<KeyCode,bool> held)

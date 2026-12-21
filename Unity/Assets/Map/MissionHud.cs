@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -189,11 +190,12 @@ namespace Grimbel.Map
         internal void CheckTypography()
         {
             const string sample="Öl, Äste, Füße · 12,5 s · 3/3";
+            string glyphs=sample+Words.Current.Glyphs();
             foreach (Font face in new[]{font,titleFont})
             {
-                face.RequestCharactersInTexture(sample,18);
-                if (sample.Any(c=>!face.HasCharacter(c)))
-                    throw new InvalidOperationException("Missing glyph in "+face.name);
+                face.RequestCharactersInTexture(glyphs,18);
+                foreach (char c in glyphs)
+                    if (!face.HasCharacter(c)) throw new InvalidOperationException($"Missing U+{(int)c:X4} in {face.name}");
             }
             Panel(left+322,110,576,54);
             Label(left+335,122,550,sample+"    ·    123456 Stein / 987654 Holz",18,Paper,true,true);
@@ -293,16 +295,16 @@ namespace Grimbel.Map
             if (Diagnostic)
             {
                 Panel(left+12,115,286,86);
-                Label(left+24,121,262,$"Diagnose   ·   Schritt {game.Step}",17,Gold,true);
+                Label(left+24,121,262,T("missionHud.diagnostics.step", ("step", game.Step)),17,Gold,true);
                 Label(left+24,148,262,game.RuleVersion,15,Paper);
-                Label(left+24,171,262,$"Aufträge   {game.Construction.Capture().Sections.Length}    ·    F3 schließen",14,Soft);
+                Label(left+24,171,262,T("missionHud.orders.f.close", ("count", game.Construction.Capture().Sections.Length)),14,Soft);
             }
             if (keys.Cell>=0 && !visitor && !Modal && game.Mission?.Finished!=true)
             {
                 var point=Project(MissionModels.Point(keys.Cell));
                 Box(point.x-7,point.y-7,14,14,Gold).rectTransform.localRotation=Quaternion.Euler(0,0,45);
                 Panel(left+5,60,469,45);
-                Label(left+18,70,402,keys.Name+"   ·   Strg + 1–9 belegen/lösen    ·    Alt + "+(keys.Binding=="" ? "–" : keys.Binding),16,Paper,true);
+                Label(left+18,70,402,T("missionHud.ctrl.bind.clear.alt", ("site", keys.Name), ("binding", keys.Binding=="" ? "–" : keys.Binding)),16,Paper,true);
                 Button(left+421,66,40,32,"×",keys.Clear);
             }
             if (!Modal) return;
@@ -324,35 +326,35 @@ namespace Grimbel.Map
                 if (menu)
                 {
                     Button(x+31,y,68,43,"−",()=>ChangeLevel(-10));
-                    Label(x+99,y+8,342,EffectLevel==0 ? "Effekte   ·   Stumm" : $"Effekte   ·   {EffectLevel} %",18,Paper,true,true);
+                    Label(x+99,y+8,342,EffectLevel==0 ? T("missionHud.effects.muted") : T("missionHud.effects", ("level", EffectLevel)),18,Paper,true,true);
                     Button(x+441,y,68,43,"+",()=>ChangeLevel(10));
                 }
-                Label(x+24,y+(menu ? -36 : 12),490,more ? "Weitere Erdarbeiten" : "Werkstatt   ·   Optionen",23,Gold,true,true);
+                Label(x+24,y+(menu ? -36 : 12),490,more ? T("missionHud.more.earthworks") : T("missionHud.workshop.options"),23,Gold,true,true);
                 if (more) extraTools?.Invoke();
                 else menuItems?.Invoke();
-                if (menu) Option(6,Speech ? "Sprüche ausschalten" : "Sprüche einschalten",ToggleSpeech);
-                Button(menu ? x+275 : x+155,y+(more ? 230 : 185),230,41,"Zurück   Esc",Dismiss);
+                if (menu) Option(6,Speech ? T("missionHud.quips.off") : T("missionHud.quips.on"),ToggleSpeech);
+                Button(menu ? x+275 : x+155,y+(more ? 230 : 185),230,41,T("missionHud.back.esc"),Dismiss);
             }
             else
             {
                 Label(x+20,y+48,500,question,22,Paper,true,true);
-                Label(x+20,y+88,500,"Diese Änderung wird sofort wirksam.",16,Soft,false,true);
-                Button(x+45,y+152,210,48,"Abbrechen   Esc",Dismiss);
-                Button(x+285,y+152,210,48,"Bestätigen",()=>{ var action=accepted; Dismiss(); action(); },true);
+                Label(x+20,y+88,500,T("missionHud.this.takes.effect.immediately"),16,Soft,false,true);
+                Button(x+45,y+152,210,48,T("missionHud.cancel.esc"),Dismiss);
+                Button(x+285,y+152,210,48,T("missionHud.confirm"),()=>{ var action=accepted; Dismiss(); action(); },true);
             }
         }
 
         private static string Title(WorkKind kind) => kind switch
         {
-            WorkKind.Support=>"Stütze", WorkKind.Wall=>"Mauer", WorkKind.Trench=>"Graben", WorkKind.Repair=>"Reparatur", WorkKind.Terrain=>"Gelände", _=>"Balliste"
+            WorkKind.Support=>T("missionHud.support"), WorkKind.Wall=>T("missionHud.wall"), WorkKind.Trench=>T("missionHud.trench"), WorkKind.Repair=>T("missionHud.repair"), WorkKind.Terrain=>T("missionHud.terrain"), _=>T("missionHud.ballista")
         };
 
         private static string State(WorkState state) => state switch
         {
-            WorkState.NeedsSupport=>"Stütze fehlt", WorkState.TooSteep=>"Zu steil",
-            WorkState.MissingMaterials=>"Material fehlt", WorkState.NoAccess=>"Kein Zugang",
-            WorkState.Paused=>"Pausiert", WorkState.Disabled=>"Anteil 0 %", WorkState.Done=>"Fertig",
-            WorkState.Walking=>"Anmarsch", WorkState.Working=>"In Arbeit", _=>"Wartet"
+            WorkState.NeedsSupport=>T("missionHud.no.support"), WorkState.TooSteep=>T("missionHud.too.steep"),
+            WorkState.MissingMaterials=>T("missionHud.need.supplies"), WorkState.NoAccess=>T("missionHud.no.access"),
+            WorkState.Paused=>T("missionHud.paused"), WorkState.Disabled=>T("missionHud.share"), WorkState.Done=>T("missionHud.done"),
+            WorkState.Walking=>T("missionHud.walking"), WorkState.Working=>T("missionHud.working"), _=>T("missionHud.waiting")
         };
 
         internal static IEnumerable<int> WeatherPath(GameSimulation game, int start, int worker)

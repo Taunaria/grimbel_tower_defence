@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using System;
 using System.Collections.Generic;
 using Grimbel.Simulation;
@@ -14,7 +15,7 @@ namespace Grimbel.Map
         Reader reader;
         Materials stock;
         bool visitor => mode==BookMode.Home && reader==Reader.Guest;
-        bool compact => scale<.95f;
+        bool compact => scale<.95f || Words.Current.Expanded;
         bool bookFocus,fromMenu,reversePage;
         Chapter chapter;
         int focus;
@@ -79,7 +80,7 @@ namespace Grimbel.Map
         {
             if (control<Chapters) SelectPage(control*(compact ? 2 : 1));
             else if (control==Controls-1) CloseBook();
-            else if (control==Controls-2) english=!english;
+            else if (control==Controls-2) Words.Switch();
             else SelectPage(Page+(control==Chapters ? -1 : 1));
         }
 
@@ -127,13 +128,13 @@ namespace Grimbel.Map
         }
 
         float cover,rules,top;
-        float Leaf => compact ? 696 : 464;
+        float Leaf => Words.Current.Expanded ? 928 : compact ? 696 : 464;
         void Paragraph(float x,float y,float w,float h,string value,int size,bool title=false,bool center=false)
         {
             var line=Element(labels,texts++,new Rect(x,y,w,h),Ink);
             line.font=title ? titleFont : font;
             line.fontStyle=FontStyle.Normal;
-            line.fontSize=Math.Max(size,Mathf.CeilToInt(14/scale));
+            line.fontSize=Math.Max(Words.Current.Expanded ? Mathf.CeilToInt(size*1.25f) : size,Mathf.CeilToInt(14/scale));
             line.resizeTextForBestFit=false;
             line.alignment=center ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
             line.horizontalOverflow=HorizontalWrapMode.Wrap;
@@ -147,14 +148,14 @@ namespace Grimbel.Map
             float x=cover+(Leaf-464)/2;
             Paint(Art.Schild,x+139,top+29,186,42);
             Label(x+150,top+37,164,ChapterName(chapter),17,Gold,true,true);
-            Paragraph(x+22,top+72,420,48,title,30,true,true);
+            Paragraph(cover+22,top+69,Leaf-44,54,title,30,true,true);
             var (picture,fallback)=chapter switch {
                 Chapter.Building=>(Picture.Tower,Art.Balliste),
                 Chapter.Ice=>(Picture.Ice,Art.Frost),
                 _=>(Picture.Gap,Art.Kessel)
             };
             PictureAt(picture,new Rect(x+26,top+124,412,324),fallback);
-            Paragraph(x+39,top+449,386,76,caption,22,true,true);
+            Paragraph(cover+39,top+449,Leaf-78,76,caption,22,true,true);
         }
 
         void Heading(string title)
@@ -221,7 +222,7 @@ namespace Grimbel.Map
                     Box(center-2-i,top+14,4+i*2,528,new Color(0.27f,.10f,.03f,.045f));
             }
             Paint(Art.Schild,center-149,top-45,298,66);
-            Label(center-135,top-31,270,Local("Feldbuch","Field guide"),26,Paper,true,true);
+            Label(center-135,top-31,270,T("book.field.guide"),26,Paper,true,true);
             if (chapter==Chapter.Ice) IcePage();
             else if (chapter==Chapter.Building) BuildingPage();
             else BasicsPage();
@@ -230,19 +231,19 @@ namespace Grimbel.Map
                 Chapter tab=i==0 ? Chapter.Basics : Second;
                 Control(i,new Rect(edge+5,top+78+72*i,159,64),ChapterName(tab),chapter==tab,tab);
             }
-            Control(Controls-1,new Rect(edge+32,top-9,108,52),"×   Esc");
-            Control(Controls-2,new Rect(edge+32,top+478,108,50),english ? "Deutsch" : "English");
+            Control(Controls-1,new Rect(edge+32,top-9,108,52),T("book.close"));
+            Control(Controls-2,new Rect(edge+32,top+478,108,50),Words.Current.Language=="en" ? T("language.german") : T("language.english"));
             if (Pages>1)
             {
-                Control(Chapters,new Rect(cover+8,top+538,124,50),Local("‹  Zurück","‹  Back"));
-                Control(Chapters+1,new Rect(edge-132,top+538,124,50),Local("Weiter  ›","Next  ›"));
+                Control(Chapters,new Rect(cover+8,top+538,124,50),T("book.back"));
+                Control(Chapters+1,new Rect(edge-132,top+538,124,50),T("book.next"));
                 Sign(center-65,top+537,130,48);
                 Label(center-55,top+547,110,$"{Page+1}  /  {Pages}",18,Gold,true,true);
             }
             if (reader!=Reader.Solo)
             {
                 Sign(center-168,top+594,336,41);
-                Label(center-156,top+600,312,Local("Die Partie läuft weiter","The game continues"),17,Gold,true,true);
+                Label(center-156,top+600,312,T("book.the.game.continues"),17,Gold,true,true);
             }
         }
     }

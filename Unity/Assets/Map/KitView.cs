@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using System;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -15,7 +16,7 @@ namespace Grimbel.Map
         public int Mode { get; set; }
         public int Focus { get; set; }
         public float Angle { get; set; }
-        private static readonly string[] Labels = { "Arbeit", "Stehen", "Gehen", "Rennen", "Treffer", "Fallen", "Klettern" };
+        private static string[] Labels => new[] { T("kitView.work"), T("kitView.idle"), T("kitView.walk"), T("kitView.run"), T("kitView.hit"), T("kitView.fall"), T("kitView.climb") };
 
         public KitView()
         {
@@ -123,11 +124,11 @@ namespace Grimbel.Map
 
         public void Draw()
         {
-            string label=Mode==0 ? (Digging ? "Graben" : "Hämmern") : Labels[Mode];
+            string label=Mode==0 ? (Digging ? T("kitView.dig") : T("kitView.hammer")) : Labels[Mode];
             GUI.Box(new Rect(12,10,Screen.width-24,30),
-                $"Grimbel   ·   <  {label}  >    Pfeiltasten   ·   T Werkzeug   ·   Leertaste Aufsatz");
+                T("kitView.grimbel.arrow.keys.t.tool", ("action", label)));
             GUI.Box(new Rect(12,Screen.height-40,Screen.width-24,30),
-                "Tab Detailansicht   ·   Q/E drehen   ·   M zurück zur Karte");
+                T("kitView.tab.details.q.e.rotate"));
         }
 
         public void Dispose()

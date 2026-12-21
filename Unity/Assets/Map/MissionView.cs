@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,7 +28,7 @@ namespace Grimbel.Map
         private float angle = -12;
         private float zoom = 1;
         private int hover = -1;
-        private string notice;
+        private Func<string> noticeText;
         private int selected, pendingSelection;
         private int walkingSteps;
         private long elapsedTicks;
@@ -50,16 +51,16 @@ namespace Grimbel.Map
         (string,string,bool) SupportOffer(int[] cells)
         {
             if(cells.Length!=2 || !Slopes.Neighbours(cells[0],cells[1]))
-                return ("Stützmauer","Vom hohen Feld zum tieferen ziehen",false);
+                return (T("missionView.retaining.wall"),T("missionView.drag.from.high.to.low"),false);
             int high=cells[0],foot=cells[1];
-            if(!Slopes.Editable(high) || !Slopes.Editable(foot)) return ("Stützmauer","Feld geschützt",false);
+            if(!Slopes.Editable(high) || !Slopes.Editable(foot)) return (T("missionView.retaining.wall"),T("missionView.protected.tile"),false);
             bool Here(WorkCommand c) => c.Kind==WorkKind.Support &&
                 (c.Cell==high && c.Foot==foot || c.Cell==foot && c.Foot==high);
             if(Board.Sections.Any(s=>Here(s.Order) && !s.Removed && !s.Remnant && s.State!=WorkState.Cancelled) ||
                 Game.Capture().Pending.Any(p=>p.Work.Action==WorkAction.Add && Here(p.Work)))
-                return ("Stützmauer","Kante belegt",false);
-            return ($"Stütze ({high%Width},{high/Width}) → ({foot%Width},{foot/Width})",
-                $"{Slopes.Stone} Stein · {Slopes.Ticks*.1:0.#} s Arbeit",true);
+                return (T("missionView.retaining.wall"),T("missionView.edge.occupied"),false);
+            return (T("missionView.support", ("x", high%Width), ("y", high/Width), ("toX", foot%Width), ("toY", foot/Width)),
+                T("missionView.stone.s.work", ("stone", Slopes.Stone), ("seconds", Slopes.Ticks*.1)),true);
         }
 
         internal bool PlaceEarth(Brush brush,params int[] cells)
@@ -78,7 +79,7 @@ namespace Grimbel.Map
             }
             MissionEarth.Quote quote;
             try { quote=Earth.Preview(brush,cells); }
-            catch(System.IO.InvalidDataException e) { notice=e.Message; return false; }
+            catch(System.IO.InvalidDataException e) { noticeText=Words.Reason(e); return false; }
             int id=++nextId;
             Earth.Reserve(id,quote);
             if(Game.Paused) selected=id;
@@ -94,8 +95,8 @@ namespace Grimbel.Map
         (string,string,bool) EarthOffer()
         {
             if(BrushTool==Brush.Stützmauer) return SupportOffer(proposal);
-            string label=$"{BrushTool} · {proposal.Length} Feld(er)";
-            if(proposal.Length==0) return (BrushTool.ToString(),Earth.Error ?? (notice!="" ? notice : "Nur fertiger Aushub ist verfügbar"),false);
+            string label=T("missionView.earth.tiles", ("tool", BrushName(BrushTool)), ("count", proposal.Length));
+            if(proposal.Length==0) return (BrushName(BrushTool),Earth.Error ?? noticeText?.Invoke() ?? T("missionView.only.finished.excavation.is.available"),false);
             if(estimate==null || estimateStep!=Game.Step || estimateOrders!=nextId)
             {
                 estimateStep=Game.Step;
@@ -106,16 +107,16 @@ namespace Grimbel.Map
                     var quote=Earth.Preview(BrushTool,proposal);
                     var open=quote.Parts.Where(p=>Game.Construction.SlopeBlock(p.Cell,p.Profile)==null).ToArray();
                     forecastRoute=Game.Mission.Forecast(open.Select(p=>(p.Cell,p.Height,p.Trench)));
-                    string bill=$"−{quote.Cost}/+{quote.Yield} Erde";
-                    if(quote.FillCost+quote.FillYield>0) bill+=$"  −{quote.FillCost}/+{quote.FillYield} Füllung";
-                    label=$"{BrushTool} · {bill}";
-                    estimate=open.Length==quote.Parts.Length ? $"{quote.Parts.Sum(p=>p.Work)*.1:0.#} s Arbeit" :
+                    string bill=T("missionView.soil", ("cost", quote.Cost), ("yield", quote.Yield));
+                    if(quote.FillCost+quote.FillYield>0) bill+=T("missionView.fill", ("cost", quote.FillCost), ("yield", quote.FillYield));
+                    label=T("missionView.earth.bill", ("tool", BrushName(BrushTool)), ("bill", bill));
+                    estimate=open.Length==quote.Parts.Length ? T("missionView.s.work", ("seconds", quote.Parts.Sum(p=>p.Work)*.1)) :
                         quote.Parts.Any(p=>Game.Construction.SlopeBlock(p.Cell,p.Profile)==WorkState.TooSteep)
-                        ? "Zu steil · erst abflachen" : "Wartet auf Stützmauer";
-                    if (proposal.Contains(SurfaceWater.Outlet)) label+=" · Ablauf";
+                        ? T("missionView.too.steep.level.first") : T("missionView.waiting.for.retaining.wall");
+                    if (proposal.Contains(SurfaceWater.Outlet)) label+=T("missionView.drainage");
                     earthLabel=label;
                 }
-                catch(System.IO.InvalidDataException e) { estimate=e.Message; }
+                catch(System.IO.InvalidDataException e) { estimate=Words.Reason(e)(); }
             }
             return (forecastRoute!=null ? earthLabel : label,estimate,forecastRoute!=null);
         }
@@ -185,12 +186,12 @@ namespace Grimbel.Map
             {
                 if (!session.SaveHome(Game)) return;
                 parkedHome = Game;
-                session.Current.Event = "Gastgeber auf Mission";
+                session.Current.Event = "coop.away";
                 DisplayGame(GameSimulation.CreateMission(758, new Materials(6,2)));
             }
             else
             {
-                if (!session.SaveHome(parkedHome, Game)) { notice = session.Error; return; }
+                if (!session.SaveHome(parkedHome, Game)) { noticeText = () => session.Error; return; }
                 var home = parkedHome;
                 parkedHome = null;
                 DisplayGame(home);
@@ -210,7 +211,7 @@ namespace Grimbel.Map
             hud.Reset();
             Choose(WorkKind.Wall);
             hover = -1;
-            notice = "";
+            noticeText=null;
             Board = Game.IsHome ? CoopOrders.Project(Coop.Current.Snapshot) : Game.Construction.Capture();
             Plants.Begin(game);
             land.Display(LastGap.Load(Board.Map),newWorld:true);
@@ -262,7 +263,7 @@ namespace Grimbel.Map
             if (Game.Mission.Finished || cells.Length == 0 || cells.Distinct().Count() != cells.Length ||
                 cells.Any(c => !Available(kind,c)))
             {
-                notice = "Bauplatz belegt oder ungeeignet";
+                noticeText = () => T("missionView.site.occupied.or.unsuitable");
                 return false;
             }
             int id = ++nextId;
@@ -357,7 +358,7 @@ namespace Grimbel.Map
         // or modifying the authoritative map. All pending commands target the next tick.
         private void Preview()
         {
-            notice = "";
+            noticeText=null;
             estimate=null;
             if (!Game.Paused) return;
             var forecast = GameSimulation.Restore(Game.Capture(), Game.RuleVersion, Prediction());
@@ -377,7 +378,8 @@ namespace Grimbel.Map
                 if (jobs.Any(j=>predicted.Sections[j.i].Progress>0) && first<0) first=tick;
                 if (jobs.All(j=>predicted.Sections[j.i].State==WorkState.Done))
                 {
-                    notice = $"Anmarsch {(first-1)*.1f:0.0} s   ·   fertig nach {tick*.1f:0.0} s";
+                    float travel=(first-1)*.1f, total=tick*.1f;
+                    noticeText=()=>T("missionView.travel.s.done.in.s", ("travel", travel), ("total", total));
                     forecastRoute=forecast.Mission;
                     return;
                 }
@@ -386,7 +388,7 @@ namespace Grimbel.Map
                 forecast.Advance(SimulationTime.StepDuration);
                 predicted = forecast.Construction.Capture();
             }
-            notice = "Bei Angriff noch nicht fertig";
+            noticeText = () => T("missionView.unfinished.when.attack.starts");
         }
 
         public void Begin()
@@ -395,7 +397,7 @@ namespace Grimbel.Map
             Game.Paused = false;
             Coop?.Publish(Game, walkingSteps, -1);
             forecastRoute = null;
-            notice = "";
+            noticeText=null;
         }
 
         public void Advance(TimeSpan elapsed)
@@ -481,7 +483,7 @@ namespace Grimbel.Map
             proposal=Game.IsHome || kind==WorkKind.Trench ? Array.Empty<int>() :
                 new[]{kind==WorkKind.Wall ? Gap : Tower};
             estimate=null;
-            notice="";
+            noticeText=null;
         }
 
         void Confirm()
@@ -496,7 +498,7 @@ namespace Grimbel.Map
             estimate=null;
         }
 
-        void AskRestart() => hud.Ask("Partie verwerfen und neu starten?",Restart);
+        void AskRestart() => hud.Ask(T("missionView.discard.game.and.restart"),Restart);
 
         void Primary()
         {
@@ -520,7 +522,7 @@ namespace Grimbel.Map
         internal static string Estimate(GameSimulation copy,int id,out long finish)
         {
             finish=-1;
-            if (copy.Mission.Phase==MissionPhase.Attack) return "Angriff läuft bereits";
+            if (copy.Mission.Phase==MissionPhase.Attack) return T("missionView.attack.already.underway");
             long deadline=MissionHud.Deadline(copy), start=copy.Step;
             copy.Paused=false;
             while (copy.Step<deadline)
@@ -528,16 +530,16 @@ namespace Grimbel.Map
                 var step=copy.Advance(SimulationTime.StepDuration)[0];
                 if (step.CompletedSections.Count==0 && copy.Step>start+1) continue;
                 var parts=copy.Construction.Capture().Sections.Where(s=>s.Order.OrderId==id).ToArray();
-                if (parts.Length==0) return "Auftrag nicht möglich";
+                if (parts.Length==0) return T("missionView.order.unavailable");
                 if (parts.All(s=>s.State==WorkState.Done))
                 {
                     finish=copy.Step;
-                    return copy.Step<deadline ? $"Ca. {(copy.Step-start)*.1:0.#} s · vor Angriff fertig" : "Erst bei Angriff fertig";
+                    return copy.Step<deadline ? T("missionView.about.s.ready.before.attack", ("seconds", (copy.Step-start)*.1)) : T("missionView.ready.during.attack");
                 }
-                if (parts.Any(s=>s.State==WorkState.NoAccess)) return "Kein Arbeitsweg";
-                if (parts.Any(s=>s.State==WorkState.MissingMaterials)) return "Material fehlt · wartet";
+                if (parts.Any(s=>s.State==WorkState.NoAccess)) return T("missionView.no.access.route");
+                if (parts.Any(s=>s.State==WorkState.MissingMaterials)) return T("missionView.missing.materials.waiting");
             }
-            return "Bei Angriff noch nicht fertig";
+            return T("missionView.unfinished.when.attack.starts");
         }
 
         (string detail,string timing,bool valid) Offer()
@@ -547,37 +549,37 @@ namespace Grimbel.Map
             if(tool==WorkKind.Trench && Earth!=null) return EarthOffer();
 #endif
             var order=WorkCommand.Build(1,tool,0);
-            string cost=tool==WorkKind.Trench ? $"Graben · {Math.Max(1,proposal.Length)} Feld(er) · ohne Material" :
-                $"{TitleForOrder()} · {order.Cost.Stone} Stein + {order.Cost.Wood} Holz";
-            string TitleForOrder() => tool==WorkKind.Wall ? "Mauer" : "Balliste";
+            string cost=tool==WorkKind.Trench ? T("missionView.trench.cost", ("count", Math.Max(1,proposal.Length))) :
+                T("missionView.stone.wood", ("tool", TitleForOrder()), ("stone", order.Cost.Stone), ("wood", order.Cost.Wood));
+            string TitleForOrder() => tool==WorkKind.Wall ? T("missionView.wall") : T("missionView.ballista");
             if (proposal.Length==0)
             {
                 var job=Board.Sections.FirstOrDefault(s=>s.Order.OrderId==selected && s.Order.Kind==tool &&
                     s.State!=WorkState.Cancelled);
-                string hint=job==null ? "Ziel auf der Karte wählen" : job.State==WorkState.Done ? "Anderes Werkzeug wählen" :
-                    job.State==WorkState.MissingMaterials ? "Material fehlt" : "Auftrag erteilt";
-                return (cost,notice!="" ? notice : hint,false);
+                string hint=job==null ? T("missionView.pick.a.target.on.the") : job.State==WorkState.Done ? T("missionView.choose.another.tool") :
+                    job.State==WorkState.MissingMaterials ? T("missionView.missing.materials") : T("missionView.order.placed");
+                return (cost,noticeText?.Invoke() ?? hint,false);
             }
             foreach (int i in proposal)
             {
                 if (Available(tool,i)) continue;
-                string error=Board.Sections.Any(s=>s.Order.Cell==i && s.State!=WorkState.Cancelled) ? "Bereits belegt" :
-                    tool==WorkKind.TowerUpgrade ? "Nur am Wachturm" :
-                    tool==WorkKind.Wall && !Game.IsHome ? "Nur in der Mauerlücke" : "Geschütztes Feld";
+                string error=Board.Sections.Any(s=>s.Order.Cell==i && s.State!=WorkState.Cancelled) ? T("missionView.already.occupied") :
+                    tool==WorkKind.TowerUpgrade ? T("missionView.watchtower.only") :
+                    tool==WorkKind.Wall && !Game.IsHome ? T("missionView.wall.gap.only") : T("missionView.order.protected");
                 return (cost,error,false);
             }
-            string work=$"{order.WorkSteps*proposal.Length*.1:0.#} s Arbeit";
+            string work=T("missionView.s.work", ("seconds", order.WorkSteps*proposal.Length*.1));
             var stock=Board.Stock(LocalVillage);
             if (order.Cost.Stone>stock.Stone || order.Cost.Wood>stock.Wood)
             {
                 MaterialBlocked=Coop!=null;
                 int stone=Math.Max(0,order.Cost.Stone-stock.Stone);
                 int wood=Math.Max(0,order.Cost.Wood-stock.Wood);
-                string missing=$"Fehlt: {stone} Stein + {wood} Holz";
-                return (cost,MaterialBlocked ? missing : work+" · "+missing+" · wartet",!MaterialBlocked);
+                string missing=T("missionView.missing.stone.wood", ("stone", stone), ("wood", wood));
+                return (cost,MaterialBlocked ? missing : work+" · "+missing+T("missionView.waiting"),!MaterialBlocked);
             }
-            if (Game.IsHome) return (cost,work+" · kein Angriff im Dorf",true);
-            if (Game.Mission.Phase==MissionPhase.Attack) return (cost,work+" · Angriff läuft",true);
+            if (Game.IsHome) return (cost,work+T("missionView.no.village.attacks"),true);
+            if (Game.Mission.Phase==MissionPhase.Attack) return (cost,work+T("missionView.under.attack"),true);
             if (estimate==null || Game.Step-estimateStep>=10 || estimateStep>Game.Step || estimateOrders!=Board.Sections.Length)
             {
                 var state=Game.Capture();
@@ -783,7 +785,7 @@ namespace Grimbel.Map
                 }
                 else if (pressed && hover>=0)
                 {
-                    notice="";
+                    noticeText=null;
                     hud.Keys.Clear();
                     stroke.Clear();
                     estimate=null;
@@ -834,8 +836,14 @@ namespace Grimbel.Map
             look?.Sync();
         }
 
+        string renderedLanguage;
         public void Frame()
         {
+            if (renderedLanguage!=Words.Current.Language)
+            {
+                renderedLanguage=Words.Current.Language;
+                estimate=null;
+            }
             FrameCamera(angle,zoom);
             Plants.Mask(Board,models.Attackers);
             if (land.Map.Water != null)

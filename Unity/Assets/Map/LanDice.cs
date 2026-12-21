@@ -1,10 +1,11 @@
+using static Grimbel.Map.Words;
 using UnityEngine;
 
 namespace Grimbel.Map
 {
     internal sealed partial class MissionHud
     {
-        const string DiceLine="Das war natürlich Absicht. Der Würfel musste sich erst aufwärmen.";
+        static string DiceLine=>T("builder.dice.fumble");
         readonly System.Random diceMotion=new();
         double diceStart, nextDrop=double.NegativeInfinity;
         bool fumble, quip;

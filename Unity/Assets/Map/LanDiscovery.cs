@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,8 +19,9 @@ namespace Grimbel.Map
         readonly bool hosting;
         UdpClient socket;
         double next;
-        public string Warning { get; private set; }
-        public string Address => networks.Count == 0 ? "Kein LAN gefunden" :
+        string warning;
+        public string Warning => warning==null ? null : T(warning);
+        public string Address => networks.Count == 0 ? T("lanDiscovery.no.lan.found") :
             string.Join("  ·  ", networks.Select(n => n.ip.ToString()));
 
         internal sealed class Entry
@@ -53,7 +55,7 @@ namespace Grimbel.Map
             }
             catch (Exception ex) when (ex is SocketException or NetworkInformationException or PlatformNotSupportedException)
             {
-                Warning = "Suche nicht verfügbar. Nutzt die direkte Adresse.";
+                warning = "lanDiscovery.search.unavailable.connect.by.address";
             }
         }
 
@@ -119,7 +121,7 @@ namespace Grimbel.Map
                         var bytes = ip.GetAddressBytes();
                         for (int i = 0; i < 4; i++) bytes[i] |= (byte)~mask[i];
                         try { Send(Probe, new IPEndPoint(new IPAddress(bytes), Port)); }
-                        catch (SocketException) { Warning = "Suche eingeschränkt. Alternativ Adresse eingeben."; }
+                        catch (SocketException) { warning = "lanDiscovery.limited.search.try.entering.the"; }
                     }
                 }
                 for (int i = 0; i < 16 && socket.Available > 0; i++)
@@ -132,7 +134,7 @@ namespace Grimbel.Map
                     else if (offer != null && msg == Probe) Send(offer, source);
                 }
             }
-            catch (SocketException) { Warning = "Suche eingeschränkt. Alternativ Adresse eingeben."; }
+            catch (SocketException) { warning = "lanDiscovery.limited.search.try.entering.the"; }
         }
 
         public void Dispose() => socket?.Dispose();

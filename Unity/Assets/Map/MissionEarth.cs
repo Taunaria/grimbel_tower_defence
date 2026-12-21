@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 #if GTD_G7
 using System;
 using System.Collections.Generic;
@@ -56,8 +57,9 @@ namespace Grimbel.Map
         internal int Soil { get; private set; }
         internal int Reserved => held.Values.Sum(p=>p.Taken);
         internal int Free => Soil-Reserved;
-        internal string Error { get; private set; }
-        internal string Name(int id) => names[id].ToString();
+        Func<string> failure;
+        internal string Error => failure?.Invoke();
+        internal string Name(int id) => BrushName(names[id]);
 
         static byte[,,] Load(LastGap map)
         {
@@ -120,7 +122,7 @@ namespace Grimbel.Map
             for(int b=z;b<z+3;b++)
             {
                 int value=h[a,b]-Datum;
-                if(value<2 || value>20) throw new InvalidDataException("Höhengrenze erreicht");
+                if(value<2 || value>20) throw Problem("missionEarth.height.limit.reached");
                 h[a,b]=(byte)value;
             }
             return height;
@@ -149,7 +151,7 @@ namespace Grimbel.Map
                 Brush.Rampe=>new TerrainOperation.Ramp(min,max,31,33,false),
                 Brush.Planieren=>new TerrainOperation.Plateau(min,max,32),
                 Brush.Glätten=>new TerrainOperation.Smooth(min,max,1),
-                _=>throw new InvalidDataException("Werkzeug unbekannt")
+                _=>throw Problem("missionEarth.unknown.tool")
             };
             var step=volume.Plan(op,tool==Brush.Füllung ? (byte)2 : (byte)1).Whole();
             var part=new Section { Cell=cell, Step=step };
@@ -157,7 +159,7 @@ namespace Grimbel.Map
             {
                 var p=change.Position;
                 if(GroundVolume.SiteOf(p.X,p.Z)!=cell || change.Before>2 || change.After>2)
-                    throw new InvalidDataException("Geschütztes Material oder Feld");
+                    throw Problem("missionEarth.protected.material.or.tile");
                 if(change.After==1) part.Taken++;
                 if(change.Before==1) part.Returned++;
                 if(change.After==2) part.FillTaken++;
@@ -186,10 +188,10 @@ namespace Grimbel.Map
         internal Quote Preview(Brush tool,int[] cells)
         {
             if(cells.Length==0 || cells.Distinct().Count()!=cells.Length || cells.Any(c=>!Available(c,tool)))
-                throw new InvalidDataException("Feld geschützt oder belegt");
+                throw Problem("missionEarth.tile.protected.or.occupied");
             var quote=new Quote { Tool=tool, Parts=cells.Select(c=>Plan(tool,c)).ToArray() };
-            if(quote.FillCost>FreeFill) throw new InvalidDataException($"Es fehlen {quote.FillCost-FreeFill} Füllung");
-            if(quote.Cost>Free) throw new InvalidDataException($"Es fehlen {quote.Cost-Free} Erde");
+            if(quote.FillCost>FreeFill) throw Problem("missionEarth.need.more.fill", ("amount", quote.FillCost-FreeFill));
+            if(quote.Cost>Free) throw Problem("missionEarth.need.more.soil", ("amount", quote.Cost-Free));
             return quote;
         }
 
@@ -197,7 +199,7 @@ namespace Grimbel.Map
         {
             names.Add(id,quote.Tool);
             foreach(var part in quote.Parts) held.Add((id,part.Cell),part);
-            Error=null;
+            failure=null;
         }
 
         public void Cancel(int orderId)
@@ -214,11 +216,11 @@ namespace Grimbel.Map
             {
                 var current=Plan(names[orderId],cell);
                 if(!current.Step.Changes.SequenceEqual(part.Step.Changes) || current.Height!=part.Height)
-                    throw new InvalidDataException("Boden geändert · neu planen");
+                    throw Problem("missionEarth.ground.changed.replan");
                 var route=Game.Mission.Forecast(new[]{(cell,part.Height,part.Trench)});
                 if(route.NextCell(Entrance,AttackerKind.Walker)<0 ||
                     Game.Mission.Capture().Attackers.Any(a=>a.Active && a.Cell!=Goal && route.NextCell(a.Cell,a.Kind)<0))
-                    throw new InvalidDataException("Letzter Weg gesperrt");
+                    throw Problem("missionEarth.last.route.blocked");
                 var next=Game.Construction.PreviewSurface(cell,part.Height,part.Trench);
                 var h=(byte[,])heights.Clone();
                 var m=(byte[,])materials.Clone();
@@ -226,7 +228,7 @@ namespace Grimbel.Map
                 if(!Surface.Apply(new GroundSurface.Samples(h,m),next,cell,
                     ()=>volume.Commit(current.Step).Status==TerrainStatus.Applied,
                     part.Revision==Surface.Published ? part.Prepared : null))
-                    throw new InvalidDataException("Kachel geändert · neu planen");
+                    throw Problem("missionEarth.tile.changed.replan");
                 heights=h;
                 materials=m;
                 Soil+=part.Returned-part.Taken;
@@ -239,7 +241,7 @@ namespace Grimbel.Map
             }
             catch(InvalidDataException e)
             {
-                Error=e.Message;
+                failure=Words.Reason(e);
                 return false; // Construction cancels the rest and releases its reservations.
             }
         }

@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using System.Globalization;
 using System.Linq;
 using Grimbel.Simulation;
@@ -9,18 +10,18 @@ namespace Grimbel.Map
     internal readonly struct LanOptions
     {
         public const string LastGapId = "last-gap";
-        public const string MapName = "Die letzte Lücke";
+        public static string MapName => T("lanOptions.the.last.gap");
         public readonly LanMap Definition;
         public int VillagePlaces => Definition.Places;
         public VillageMode Recommended => VillageMode.Shared;
         public string Map => Definition.Name;
-        public string Goal => "Verteidigt den Kessel über zwei Wellen.";
-        public string Weather => "Trocken";
-        public string Protection => BuildSeconds % 60 != 0 ? BuildSeconds + " Sekunden" :
-            BuildSeconds == 60 ? "1 Minute" : BuildSeconds / 60 + " Minuten";
+        public string Goal => T("lanOptions.protect.the.cauldron.for.two");
+        public string Weather => T("lanOptions.dry");
+        public string Protection => BuildSeconds % 60 != 0 ? T("lanOptions.seconds.second", ("count", BuildSeconds)) :
+            T("lanOptions.minutes.minute", ("count", BuildSeconds / 60));
         public bool RequiresOpponent => Definition.Opponent;
         public int Seats => Definition.Seats;
-        public string Opposition => "KI · Fußgänger und Kletterer";
+        public string Opposition => T("lanOptions.ai.walkers.and.climbers");
         // Keep the original preference key. Village choices belong to the live lineup.
         const string Scenario = ":cauldron:shared-2:";
         public static readonly LanOptions Default = new(new MissionRules().BuildSeconds);
@@ -50,11 +51,11 @@ namespace Grimbel.Map
 
         public string Conflict(string hostMap, string guestMap)
         {
-            if (hostMap == "") return "Karte fehlt beim Gastgeber. Gleiche Spielversion installieren.";
-            if (guestMap == "") return "Karte fehlt beim Gast. Gleiche Spielversion installieren.";
+            if (hostMap == "") return T("lanOptions.host.lacks.the.map.install");
+            if (guestMap == "") return T("lanOptions.guest.lacks.the.map.install");
             if (!hostMap.Split(',').Contains(Definition.Id) || (guestMap != null && !guestMap.Split(',').Contains(Definition.Id)))
-                return "Karten passen nicht zusammen. Beide brauchen „" + Map + "“.";
-            return Valid ? null : "Ungültige Aufbauzeit. Wähle eine andere Vorgabe.";
+                return T("lanOptions.map.mismatch.both.players.need", ("map", Map));
+            return Valid ? null : T("lanOptions.invalid.build.time.choose.another");
         }
         public string Encode() => Definition.Id + Scenario + BuildSeconds.ToString(CultureInfo.InvariantCulture);
 
@@ -76,7 +77,7 @@ namespace Grimbel.Map
         // The isolated frost trial replaces the build phase and disables orders.
         public MissionRules Rules()
         {
-            if (!Valid) throw new System.InvalidOperationException("Ungültige Aufbauzeit.");
+            if (!Valid) throw new System.InvalidOperationException(T("lanOptions.invalid.build.time"));
             return new MissionRules { BuildSeconds = BuildSeconds, ThawStep = 0 };
         }
     }

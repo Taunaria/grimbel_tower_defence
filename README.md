@@ -21,6 +21,73 @@ Neue Regeln gehören in diesen Ordner, Tests nach `DotNet/Simulation.Tests/`.
 Die Assembly-Definition schließt Engine-Verweise aus. Szenen und Editorcode
 bleiben außerhalb der Simulation.
 
+## Sprache im Spiel und Übersetzungen
+
+In der Mission öffnet **F1** das Feldbuch. Rechts **English** oder
+**Deutsch** anklicken oder mit **Tab** anwählen und mit **Enter** wechseln.
+Der Wechsel gilt sofort für diesen Client. Die Wahl bleibt lokal unter
+`Grimbel.TextLanguage` gespeichert. Beim Start hat die gespeicherte Sprache
+Vorrang vor der unterstützten Systemsprache. Sonst gilt Deutsch. Die
+Testsprachen enthalten keine Sprachaufnahmen. Für den künftigen
+Einstellungsdialog bleiben Untertitel und Audio getrennt.
+
+### Texte ergänzen
+
+1. Im Ordner `Unity/Assets/Resources/Language/` die UTF-8-Tabellen
+   `de.txt` und `en.txt` gemeinsam bearbeiten. Eine Zeile je Aussage.
+   Tabulatoren trennen Schlüssel, Kontext, Standardform und optional die
+   Einzahl. Zeilen mit `#` sind Kommentare. Schlüssel wie
+   `builder.shortage.echo` bleiben bei Textkorrekturen unverändert.
+   Für die Übersetzung die Situation und bei Sprüchen die Pointe beschreiben.
+   Beim leeren Beutel soll das Echo den Geldmangel verraten.
+2. In beiden Sprachen dieselben benannten Parameter und Formate verwenden.
+   Ihre Reihenfolge ist frei. Beispiel für die Anzeigezeit
+   `Words.T("display.remaining", ("count", seconds))`. Die ganze Zahl 1
+   wählt die Einzahl, 0 und 2 die Standardform. Datumswerte wie `{time:G}`
+   und Zahlen wie `{seconds:0.0}` erst bei der Ausgabe formatieren.
+   Keine Tabulatoren, Zeilenumbrüche oder ungebundenen geschweiften Klammern
+   im Text. Spieler- und Speichernamen als Werte übergeben.
+3. Fehlende Einträge meldet das Spiel einmal pro Sprache und Schlüssel als `Missing translation`.
+   Bei fehlendem Englisch erscheint die deutsche Fassung. Fehlt auch diese,
+   bleibt der Schlüssel in eckigen Klammern sichtbar. Fehler vor der
+   Übernahme mit dem strengen Katalogtest beheben.
+4. Zum Prüfen im Repository-Stamm ausführen. Die Tests laden beide
+   Originaltabellen als eingebettete Ressourcen und nutzen für den
+   Spielstandtest den lokalen LAN-Port. Andere LAN-Prüfungen vorher beenden.
+
+```sh
+dotnet test DotNet/Grimbel.slnx -c Release --filter FullyQualifiedName~Catalog
+```
+
+Der unten beschriebene Mac-Prüflauf mit `-checkLastGap` erfasst im Ordner
+`LastGap` die Bilder `Ballista.jpg`, `Ballista-EN.jpg` und
+`Ballista-Expanded.jpg`. Für den Belastungsfall das Fenster auf 1280 × 720
+setzen. Das Feldbuch verwendet dann in der künstlich verlängerten Fassung
+eine breite Einzelseite und 125 % Absatzschrift. Die Verlängerung betrifft
+nur die Textvorlage, keine eingesetzten Werte. `Tools/check-lan.sh` startet
+einen deutschen Gastgeber und einen englischen Gast. Die automatischen
+Prüfläufe speichern ihre Testsprachwahl nicht.
+
+### Glossar
+
+| Deutsch | English | Verwendung |
+| --- | --- | --- |
+| Grimbel, Miefburg | Grimbel, Miefburg | Eigennamen beibehalten |
+| Pilzdorf | Mushroom Village | Zweites Dorf im Koop |
+| Die letzte Lücke | The last gap | Anzeigename der Karte |
+| Feldbuch | Field guide | Hilfe während der Partie |
+| Kessel | cauldron | Schutzobjekt |
+| Mauer, Stützmauer | wall, retaining wall | Verteidigung, Hangbefestigung |
+| Balliste, Wachturm | ballista, watchtower | Ausbau, Gebäude |
+| Graben | trench | Bauwerkzeug |
+| Gastgeber, Gast | host, guest | Rollen in der Anzeige |
+
+Karten-IDs, Rollen für Berechtigungen, Speicherpfade und Tastenbelegungen
+bleiben sprachunabhängig. Koop-Meldungen verwenden gemeinsame Ereigniscodes.
+Jeder Teilnehmer löst sie lokal auf. Alte deutsche Meldungen werden beim
+Lesen zugeordnet. Ein manuell „Automatisch“ genannter Stand bleibt unter
+diesem Namen erhalten, da der Speichergrund die automatische Sicherung kennzeichnet.
+
 ## Simulationsszenario wiederholen
 
 Nach dem Build lässt sich der Szenariotest einzeln starten.

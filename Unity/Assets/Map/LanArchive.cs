@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -98,7 +99,12 @@ namespace Grimbel.Map
 
         public sealed class Entry
         {
-            public string Path, Party, Label;
+            public string Path, Party, Name;
+            public SaveReason Reason;
+            public int Wave;
+            public string Label => T("save.row", ("name", Reason==SaveReason.Manual ? Name : T("save.auto")),
+                ("time", new DateTime(Time,DateTimeKind.Utc).ToLocalTime()), ("wave", Wave),
+                ("party", Party.Substring(0,6)), ("number", Number));
             public long Number, Time;
             public string Id;
         }
@@ -146,9 +152,8 @@ namespace Grimbel.Map
                 {
                     var s = Read(path, out _);
                     if (s.Party != Path.GetFileName(directory)) throw new InvalidDataException();
-                    var time = new DateTime(s.UtcTicks, DateTimeKind.Utc).ToLocalTime();
                     found.Add(new Entry { Path=path, Party=s.Party, Number=s.Number, Id=s.Id, Time=s.UtcTicks,
-                        Label=$"{s.Name} · {time:dd.MM.yy HH:mm:ss} · Welle {s.Snapshot.Mission.Wave} · {s.Party.Substring(0,6)} #{s.Number}" });
+                        Name=s.Name, Reason=s.Reason, Wave=s.Snapshot.Mission.Wave });
                 }
                 catch (Exception ex) when (FileError(ex)) { skipped++; }
             }
@@ -202,7 +207,7 @@ namespace Grimbel.Map
             save.Number = checked(entries.Select(e=>e.Number).DefaultIfEmpty().Max()+1);
             save.UtcTicks = DateTime.UtcNow.Ticks;
             save.Reason = reason;
-            save.Name = auto ? "Automatisch" : name.Trim();
+            save.Name = auto ? "auto" : name.Trim();
             string target = Path.Combine(directory, save.Id+".gtd");
             if (auto)
             {

@@ -1,0 +1,562 @@
+# key	context	other	one (optional)
+book.allow.for.travel.and.queued	Feldbuch · Hilfe	Allow for travel and queued work before confirming.
+book.back	Feldbuch · Hilfe	‹  Back
+book.ballista	Feldbuch · Hilfe	Ballista · 3
+book.basics	Feldbuch · Hilfe	Basics
+book.blocks.walkers.at.the.gap	Feldbuch · Hilfe	Blocks walkers at the gap. Climbers get across. Costs {cost}.
+book.buildings	Feldbuch · Hilfe	Buildings
+book.close	Feldbuch schließen	×   Esc
+book.connection	Feldbuch · Hilfe	Connection
+book.construction	Feldbuch · Hilfe	Construction
+book.count.first.build.second	Feldbuch · Hilfe	Count first, build second!
+book.enable.routes.in.the.gear	Feldbuch · Hilfe	Enable routes in the gear menu. Compare the paths before and after the freeze.
+book.explore.the.village	Feldbuch · Hilfe	Explore the village
+book.field.guide	Feldbuch · Hilfe	Field guide
+book.fires.from.the.watchtower.the	Feldbuch · Hilfe	Fires from the watchtower. The short route stays open. Costs {cost}.
+book.follow.the.route	Feldbuch · Hilfe	Follow the route
+book.frost	Feldbuch · Hilfe	Frost
+book.frost.turns.the.ditch.into	Feldbuch · Hilfe	Frost turns the ditch into a shortcut.
+book.guest.reconnect	Feldbuch · Hilfe	Close the book and press F8 to reconnect.
+book.home.village	Feldbuch · Hilfe	Home village
+book.i.counted.twice.enough.for	Feldbuch · Randnotiz	I counted twice. Enough for one.
+book.ice.holds.even.for.the	Feldbuch · Randnotiz	Ice holds. Even for the other side.
+book.look.around	Feldbuch · Hilfe	Look around
+book.make.yourself.at.home	Feldbuch · Randnotiz	Make yourself at home!
+book.next	Feldbuch · Hilfe	Next  ›
+book.next.step	Feldbuch · Hilfe	Next step
+book.no.new.crossings.units.on	Feldbuch · Hilfe	No new crossings. Units on the ice can reach the bank. Those about to step onto it reroute from their last confirmed tile.
+book.pick.a.tool.check.the	Feldbuch · Hilfe	Pick a tool, check the target and cost, then confirm. With the book closed, right-click or press Esc to cancel the preview.
+book.press.h.for.the.mission	Feldbuch · Randnotiz	Press H for the mission.
+book.protect.the.cauldron.for.two	Feldbuch · Hilfe	Protect the cauldron for two waves.
+book.rotate.with.q.e.zoom	Feldbuch · Hilfe	Rotate with Q/E. Zoom with the wheel. G toggles the grid.
+book.routes	Feldbuch · Hilfe	Routes
+book.seal.the.gap.or.defend	Feldbuch · Hilfe	Seal the gap or defend from the tower?
+book.starting.stock	Feldbuch · Hilfe	Starting stock · {stock}
+book.stone.and.wood	Feldbuch · Hilfe	{stone} stone and {wood} wood
+book.tab.and.shift.tab.cycle	Feldbuch · Hilfe	Tab and Shift+Tab cycle sites. Ctrl+1–9 binds or clears a slot. Alt+number recalls it.
+book.thaw	Feldbuch · Hilfe	Thaw
+book.the.ballista	Feldbuch · Hilfe	The ballista
+book.the.crossing.is.one.tile	Feldbuch · Hilfe	The crossing is one tile wide. Open water forces both sides to take the long way.
+book.the.game.continues	Feldbuch · Hilfe	The game continues
+book.the.host.advances.the.trial	Feldbuch · Hilfe	The host advances the trial.
+book.the.icy.ditch	Feldbuch · Hilfe	The icy ditch
+book.the.last.gap	Feldbuch · Hilfe	The last gap
+book.use.routes.in.the.gear	Feldbuch · Hilfe	Use Routes in the gear menu to see walking and climbing routes.
+book.visiting	Feldbuch · Hilfe	Visiting
+book.wall	Feldbuch · Hilfe	Wall · 2
+book.wall.or.ballista	Feldbuch · Hilfe	Wall or ballista?
+book.watch.both.banks	Feldbuch · Randnotiz	Watch both banks!
+book.watch.the.crossing.at.the	Feldbuch · Hilfe	Watch the crossing at the ditch.
+book.watch.the.host.s.village	Feldbuch · Hilfe	Watch the host’s village grow.
+book.watch.the.host.s.work	Feldbuch · Hilfe	Watch the host’s work. While the host is on a mission, the village stays paused.
+book.water	Feldbuch · Hilfe	Water
+book.weather	Feldbuch · Hilfe	Weather
+book.weather.advance	Feldbuch · Hilfe	Close the book and press Space to advance the weather.
+book.weather.trial	Feldbuch · Hilfe	Weather trial
+book.who.can.cross	Feldbuch · Hilfe	Who can cross?
+book.workers.and.attackers.can.walk	Feldbuch · Hilfe	Workers and attackers can walk straight across the ice.
+book.your.first.order	Feldbuch · Hilfe	Your first order
+brush.earthbank	Geländewerkzeug	Earth bank
+brush.fill	Geländewerkzeug	Fill
+brush.level	Geländewerkzeug	Level
+brush.lower	Geländewerkzeug	Lower
+brush.raise	Geländewerkzeug	Raise
+brush.ramp	Geländewerkzeug	Ramp
+brush.retainingwall	Geländewerkzeug	Retaining wall
+brush.site	Geländewerkzeug	Site
+brush.smooth	Geländewerkzeug	Smooth
+brush.swap	Geländewerkzeug	Swap
+brush.trench	Geländewerkzeug	Trench
+builder.attack.lid	Baumeister · Küchenalarm	Here they come! Lid on the pot!
+builder.attack.soup	Baumeister · Suppendiebe	They’re after our soup!
+builder.build.hammer	Baumeister · Verlegt	Where’s my hammer? Oh, there!
+builder.build.measure	Baumeister · Falsche Reihenfolge	Hammer first. Measure later.
+builder.defeat.measure	Baumeister · Späte Einsicht	This time we measure first.
+builder.defeat.plans	Baumeister · Neuanfang	I’ll fetch the plans.
+builder.dice.fumble	Baumeister · Würfelpanne überspielen	I meant to do that. The die needed a warm-up.
+builder.frost.helmet	Baumeister · Eiskalt	My helmet’s frozen to my ear!
+builder.frost.summer	Baumeister · Sommer vergraben	Who buried summer?
+builder.shortage.buttons	Baumeister · Knöpfe als Geld	I still have two buttons.
+builder.shortage.echo	Baumeister · Leerer Beutel	My purse has an echo.
+builder.thaw.leave	Baumeister · Warnung	The ice is melting! Get off!
+builder.victory.bread	Baumeister · Suppe gerettet	The cauldron lives! Who’s got bread?
+builder.victory.screws	Baumeister · Übrige Schrauben	Ha! Only three screws left over!
+coop.accepted	Koop · Statusmeldung	accepted
+coop.autosaved	Koop · Statusmeldung	Autosaved
+coop.away	Koop · Statusmeldung	Host on mission
+coop.homeLoaded	Koop · Statusmeldung	Village loaded
+coop.homeSaved	Koop · Statusmeldung	Village saved
+coop.invalid	Koop · Statusmeldung	declined · invalid
+coop.loaded	Koop · Statusmeldung	Loaded
+coop.occupied	Koop · Statusmeldung	declined · tile occupied
+coop.owner	Koop · Statusmeldung	declined · not your order
+coop.read	Koop · Statusmeldung	View only
+coop.saved	Koop · Statusmeldung	Saved
+coop.seal	Koop · Statusmeldung	New seal earned
+coop.shortage	Koop · Statusmeldung	declined · missing materials
+coop.stale	Koop · Statusmeldung	declined · outdated save
+coop.unknown	Alte oder unbekannte Spielversion	Unknown event
+coopSession.disconnected.input.discarded	CoopSession	Disconnected · input discarded
+coopSession.load.failed	CoopSession	Load failed
+coopSession.load.failed.f.for.older	CoopSession	Load failed · F9 for older saves
+coopSession.please.resend.your.order	CoopSession	Please resend your order
+coopSession.save.failed	CoopSession	Save failed
+coopSession.save.failed.f.for.older	CoopSession	Save failed · F9 for older saves
+display.remaining	Rückkehr zur vorherigen Anzeige	{count} seconds left	{count} second left
+gapView.b.the.last.gap.b	GapView	<b>THE LAST GAP</b>     ·     Models [M]     Q / E   Rotate    ·    Drag to plan
+gapView.blocked.by.site.route.or	GapView	Blocked by site, route or height limit
+gapView.cauldron	GapView	Cauldron
+gapView.discard.plan	GapView	Discard plan
+gapView.file.error	GapView	File error
+gapView.finish.section.enter	GapView	Finish section [Enter]
+gapView.grid.off.g	GapView	Grid off [G]
+gapView.grid.on.g	GapView	Grid on [G]
+gapView.load	GapView	Load
+gapView.loaded	GapView	Loaded
+gapView.lower	GapView	Lower
+gapView.model.comparison.p	GapView	Model comparison [P]
+gapView.model.comparison.q.e.rotate	GapView	Model comparison    ·    Q/E rotate    ·    Space wall    ·    P back
+gapView.planned.revision	GapView	{planned} planned   ·   Revision {revision}   {info}     {notice}
+gapView.raise	GapView	Raise
+gapView.save	GapView	Save
+gapView.saved	GapView	Saved
+gapView.tile.height.m	GapView	   Tile {x} / {y}   Height {height:0.00} m
+gapView.tower	GapView	Tower
+gapView.trench	GapView	Trench
+gapView.workshop	GapView	Workshop
+groundPanel.build	GroundPanel	Build {tool}
+groundPanel.classic	GroundPanel	Classic
+groundPanel.discard.terrain.game.and.switch	GroundPanel	Discard terrain game and switch?
+groundPanel.earthworks.underway	GroundPanel	Earthworks underway
+groundPanel.east	GroundPanel	{length} × east
+groundPanel.fill.reserved	GroundPanel	{fill} fill · {reserved} reserved
+groundPanel.load.f	GroundPanel	Load   F9
+groundPanel.more	GroundPanel	 · More
+groundPanel.more.tools	GroundPanel	More tools
+groundPanel.occupied	GroundPanel	Occupied
+groundPanel.pause	GroundPanel	Pause
+groundPanel.repair.wood.s	GroundPanel	Repair · 1 wood · 1.6 s
+groundPanel.restart	GroundPanel	Restart
+groundPanel.resume	GroundPanel	Resume
+groundPanel.running	GroundPanel	Running
+groundPanel.save.f	GroundPanel	Save   F5
+groundPanel.soil.reserved	GroundPanel	{soil} soil · {reserved} reserved
+groundPanel.solo	GroundPanel	Solo
+groundPanel.space	GroundPanel	Space
+groundPanel.start	GroundPanel	Start
+groundPanel.stone.wood	GroundPanel	6 stone + 2 wood
+groundPanel.suggestion.show	GroundPanel	Suggestion · show {tool}
+groundPanel.the.last.gap	GroundPanel	The last gap
+groundPanel.updating.terrain	GroundPanel	Updating terrain …
+groundSession.already.ordered	GroundSession	Already ordered
+groundSession.ballista	GroundSession	Ballista
+groundSession.cancelled.enemies.trapped	GroundSession	Cancelled · enemies trapped
+groundSession.finish.current.earthworks.first	GroundSession	Finish current earthworks first
+groundSession.game.over	GroundSession	Game over
+groundSession.ground.changed.replan	GroundSession	Ground changed · replan
+groundSession.height.limit.reached	GroundSession	Height limit reached
+groundSession.insufficient.soil.or.fill	GroundSession	Insufficient soil or fill
+groundSession.invalid.build.order	GroundSession	Invalid build order
+groundSession.invalid.save	GroundSession	Invalid save
+groundSession.invalid.sequence	GroundSession	Invalid sequence
+groundSession.last.route.blocked	GroundSession	Last route blocked
+groundSession.order.limit.reached	GroundSession	Order limit reached
+groundSession.order.mismatch	GroundSession	Order mismatch
+groundSession.outside.selection	GroundSession	Outside selection
+groundSession.protected.material	GroundSession	Protected material
+groundSession.repair	GroundSession	Repair
+groundSession.save.after.game.end	GroundSession	Save after game end
+groundSession.soil.fill.s	GroundSession	+{soil} soil  +{fill} fill   ·   {seconds:0.0} s
+groundSession.structure.edge.or.detour.protected	GroundSession	Structure, edge or detour protected
+groundSession.tower.intact	GroundSession	Tower intact
+groundSession.unknown.order	GroundSession	Unknown order
+groundSession.wall	GroundSession	Wall
+groundView.about.s.ready.after.attack	GroundView	About {seconds:0.#} s · ready after attack begins
+groundView.about.s.ready.before.attack	GroundView	About {seconds:0.#} s · ready before attack
+groundView.ballista.on.the.watchtower	GroundView	Ballista on the watchtower
+groundView.choose.starting.tile.on.map	GroundView	{tool} · choose starting tile on map
+groundView.discard.terrain.game.and.restart	GroundView	Discard terrain game and restart?
+groundView.loaded.paused	GroundView	Loaded · paused
+groundView.order.queued	GroundView	Order queued
+groundView.pick.next.target	GroundView	Pick next target
+groundView.s.work	GroundView	{seconds:0.#} s work
+groundView.save.unavailable	GroundView	Save unavailable
+groundView.soil.fill	GroundView	{tool} · −{cost} / +{recovered} soil · −{fill} / +{returned} fill
+groundView.terrain.saved	GroundView	Terrain saved
+groundView.tiles.east.no.cost.until	GroundView	1–4 tiles east · no cost until ordered
+groundView.under.attack	GroundView	 · under attack
+groundView.wall.in.the.gap	GroundView	Wall in the gap
+groundVolume.cave.or.overhang	GroundVolume	Cave or overhang
+groundVolume.height.outside.working.range	GroundVolume	Height outside working range
+groundVolume.incorrect.l.profile	GroundVolume	Incorrect L5 profile
+groundVolume.l.tile.missing	GroundVolume	L5 tile missing
+groundVolume.missing.tile	GroundVolume	Missing tile
+groundVolume.no.matching.change	GroundVolume	No matching change
+groundVolume.outside.map	GroundVolume	Outside map
+groundVolume.stamp.only.in.map.comparison	GroundVolume	Stamp only in map comparison
+groundVolume.unknown.ground.material	GroundVolume	Unknown ground material
+groundVolume.unknown.tool	GroundVolume	Unknown tool
+kitView.climb	KitView	Climb
+kitView.dig	KitView	Dig
+kitView.fall	KitView	Fall
+kitView.grimbel.arrow.keys.t.tool	KitView	Grimbel   ·   <  {action}  >    Arrow keys   ·   T tool   ·   Space attachment
+kitView.hammer	KitView	Hammer
+kitView.hit	KitView	Hit
+kitView.idle	KitView	Idle
+kitView.run	KitView	Run
+kitView.tab.details.q.e.rotate	KitView	Tab details   ·   Q/E rotate   ·   M back to map
+kitView.walk	KitView	Walk
+kitView.work	KitView	Work
+lanDiscovery.limited.search.try.entering.the	LanDiscovery	Limited search. Try entering the address.
+lanDiscovery.no.lan.found	LanDiscovery	No LAN found
+lanDiscovery.search.unavailable.connect.by.address	LanDiscovery	Search unavailable. Connect by address.
+lanLineup.assign.a.village.to.every	LanLineup	Assign a village to every team member.
+lanLineup.blue.team	LanLineup	Blue team
+lanLineup.choose.members.of.this.team	LanLineup	Choose members of this team only.
+lanLineup.choose.one.village.per.member	LanLineup	Choose one village per member.
+lanLineup.choose.only.villages.on.your	LanLineup	Choose only villages on your team.
+lanLineup.co.op.requires.one.team	LanLineup	Co-op requires one team. Move everyone to one side.
+lanLineup.co.op.separate.villages	LanLineup	Co-op · Separate villages
+lanLineup.co.op.shared.village	LanLineup	Co-op · Shared village
+lanLineup.co.op.village.assignment	LanLineup	Co-op · Village assignment
+lanLineup.invalid.village.selection.reopen.teams	LanLineup	Invalid village selection. Reopen teams.
+lanLineup.miefburg.is.empty.assign.a	LanLineup	Miefburg is empty. Assign a member.
+lanLineup.mushroom.village.is.empty.assign	LanLineup	Mushroom Village is empty. Assign a member.
+lanLineup.no.opponents.fill.both.teams	LanLineup	No opponents. Fill both teams.
+lanLineup.not.enough.village.slots.for	LanLineup	Not enough village slots for {team} ({available}/{needed}).
+lanLineup.red.team	LanLineup	Red team
+lanLineup.roster.changed.reopen.teams	LanLineup	Roster changed. Reopen teams.
+lanLineup.team.full.free.a.slot	LanLineup	Team full. Free a slot first.
+lanLineup.the.map.needs.two.village	LanLineup	The map needs two village slots.
+lanOptions.ai.walkers.and.climbers	LanOptions	AI · Walkers and climbers
+lanOptions.dry	LanOptions	Dry
+lanOptions.guest.lacks.the.map.install	LanOptions	Guest lacks the map. Install the same game version.
+lanOptions.host.lacks.the.map.install	LanOptions	Host lacks the map. Install the same game version.
+lanOptions.invalid.build.time	LanOptions	Invalid build time.
+lanOptions.invalid.build.time.choose.another	LanOptions	Invalid build time. Choose another preset.
+lanOptions.map.mismatch.both.players.need	LanOptions	Map mismatch. Both players need “{map}”.
+lanOptions.minutes.minute	LanOptions	{count} minutes	{count} minute
+lanOptions.protect.the.cauldron.for.two	LanOptions	Protect the cauldron for two waves.
+lanOptions.seconds.second	LanOptions	{count} seconds	{count} second
+lanOptions.the.last.gap	LanOptions	The last gap
+lanRoom.connection.lost.check.the.network	LanRoom	Connection lost. Check the network and reconnect.
+lanRoom.default.guest	LAN · Vorgabename	Cauldron friend
+lanRoom.default.host	LAN · Vorgabename	Builder
+lanRoom.default.title	LAN · Vorgabename	Our Miefburg
+lanRoom.enter.the.local.ipv.address	LanRoom	Enter the local IPv4 address from connection details.
+lanRoom.game.full.choose.another.game	LanRoom	Game full. Choose another game.
+lanRoom.game.unreachable.check.address.and	LanRoom	Game unreachable. Check address and network.
+lanRoom.port.busy.close.the.other	LanRoom	Port busy. Close the other lobby and try again.
+lanRoom.title	LAN · Raumnamen einmalig erzeugen	{host}'s Miefburg
+lanRoom.version.mismatch.both.players.need	LanRoom	Version mismatch. Both players need the same version.
+lanSaveHud.back.esc	LAN · Speichern und Laden	Back   Esc
+lanSaveHud.cannot.read.saves.check.storage	LAN · Speichern und Laden	Cannot read saves. Check storage.
+lanSaveHud.enter.a.name	LAN · Speichern und Laden	Enter a name.
+lanSaveHud.enter.a.name.saves.stay	LAN · Speichern und Laden	Enter a name · saves stay separate
+lanSaveHud.lan.load.game	LAN · Speichern und Laden	LAN · Load game
+lanSaveHud.lan.save.game	LAN · Speichern und Laden	LAN · Save game
+lanSaveHud.load.enter	LAN · Speichern und Laden	Load   Enter
+lanSaveHud.load.failed.last.valid.save	LAN · Speichern und Laden	Load failed · last valid save selected
+lanSaveHud.matching.games.use.arrow.keys	LAN · Speichern und Laden	Matching games · use arrow keys to select
+lanSaveHud.next	LAN · Speichern und Laden	Next
+lanSaveHud.no.matching.save	LAN · Speichern und Laden	No matching save
+lanSaveHud.no.valid.save.remains.for	LAN · Speichern und Laden	No valid save remains for this game.
+lanSaveHud.of.replaces.current.game	LAN · Speichern und Laden	{index} of {total} · replaces current game
+lanSaveHud.previous	LAN · Speichern und Laden	Previous
+lanSaveHud.save.enter	LAN · Speichern und Laden	Save   Enter
+lanSaveHud.save.failed.check.free.space	LAN · Speichern und Laden	Save failed. Check free space or press Esc to return.
+lanSaveHud.skipped.damaged.or.incompatible.saves	LAN · Speichern und Laden	Skipped {count} damaged or incompatible saves	Skipped {count} damaged or incompatible save
+language.english	Eigenname	English
+language.german	Eigenname	Deutsch
+missionEarth.ground.changed.replan	MissionEarth	Ground changed · replan
+missionEarth.height.limit.reached	MissionEarth	Height limit reached
+missionEarth.last.route.blocked	MissionEarth	Last route blocked
+missionEarth.need.more.fill	MissionEarth	Need {amount} more fill
+missionEarth.need.more.soil	MissionEarth	Need {amount} more soil
+missionEarth.protected.material.or.tile	MissionEarth	Protected material or tile
+missionEarth.tile.changed.replan	MissionEarth	Tile changed · replan
+missionEarth.tile.protected.or.occupied	MissionEarth	Tile protected or occupied
+missionEarth.unknown.tool	MissionEarth	Unknown tool
+missionHud.back.esc	Werkstatt · Bedienung	Back   Esc
+missionHud.ballista	Werkstatt · Bedienung	Ballista
+missionHud.cancel.esc	Werkstatt · Bedienung	Cancel   Esc
+missionHud.confirm	Werkstatt · Bedienung	Confirm
+missionHud.ctrl.bind.clear.alt	Werkstatt · Bedienung	{site}   ·   Ctrl + 1–9 bind/clear    ·    Alt + {binding}
+missionHud.diagnostics.step	Werkstatt · Bedienung	Diagnostics   ·   Step {step}
+missionHud.done	Werkstatt · Bedienung	Done
+missionHud.effects	Werkstatt · Bedienung	Effects   ·   {level} %
+missionHud.effects.muted	Werkstatt · Bedienung	Effects   ·   Muted
+missionHud.more.earthworks	Werkstatt · Bedienung	More earthworks
+missionHud.need.supplies	Werkstatt · Bedienung	Need supplies
+missionHud.no.access	Werkstatt · Bedienung	No access
+missionHud.no.support	Werkstatt · Bedienung	No support
+missionHud.orders.f.close	Werkstatt · Bedienung	Orders   {count}    ·    F3 close
+missionHud.paused	Werkstatt · Bedienung	Paused
+missionHud.quips.off	Werkstatt · Bedienung	Quips off
+missionHud.quips.on	Werkstatt · Bedienung	Quips on
+missionHud.repair	Werkstatt · Bedienung	Repair
+missionHud.share	Werkstatt · Bedienung	Share 0 %
+missionHud.support	Werkstatt · Bedienung	Support
+missionHud.terrain	Werkstatt · Bedienung	Terrain
+missionHud.this.takes.effect.immediately	Werkstatt · Bedienung	This takes effect immediately.
+missionHud.too.steep	Werkstatt · Bedienung	Too steep
+missionHud.trench	Werkstatt · Bedienung	Trench
+missionHud.waiting	Werkstatt · Bedienung	Waiting
+missionHud.walking	Werkstatt · Bedienung	Walking
+missionHud.wall	Werkstatt · Bedienung	Wall
+missionHud.working	Werkstatt · Bedienung	Working
+missionHud.workshop.options	Werkstatt · Bedienung	Workshop   ·   Options
+missionView.about.s.ready.before.attack	Bauvorschau und Auftrag	About {seconds:0.#} s · ready before attack
+missionView.already.occupied	Bauvorschau und Auftrag	Already occupied
+missionView.attack.already.underway	Bauvorschau und Auftrag	Attack already underway
+missionView.ballista	Bauvorschau und Auftrag	Ballista
+missionView.choose.another.tool	Bauvorschau und Auftrag	Choose another tool
+missionView.discard.game.and.restart	Bauvorschau und Auftrag	Discard game and restart?
+missionView.drag.from.high.to.low	Bauvorschau und Auftrag	Drag from high to low ground
+missionView.drainage	Bauvorschau und Auftrag	 · drainage
+missionView.earth.bill	Bauvorschau und Auftrag	{tool} · {bill}
+missionView.earth.tiles	Bauvorschau und Auftrag	{tool} · {count} tiles	{tool} · {count} tile
+missionView.edge.occupied	Bauvorschau und Auftrag	Edge occupied
+missionView.fill	Bauvorschau und Auftrag	  −{cost}/+{yield} fill
+missionView.missing.materials	Bauvorschau und Auftrag	Missing materials
+missionView.missing.materials.waiting	Bauvorschau und Auftrag	Missing materials · waiting
+missionView.missing.stone.wood	Bauvorschau und Auftrag	Missing: {stone} stone + {wood} wood
+missionView.no.access.route	Bauvorschau und Auftrag	No access route
+missionView.no.village.attacks	Bauvorschau und Auftrag	 · no village attacks
+missionView.only.finished.excavation.is.available	Bauvorschau und Auftrag	Only finished excavation is available
+missionView.order.placed	Bauvorschau und Auftrag	Order placed
+missionView.order.protected	Bauvorschau und Auftrag	Protected tile
+missionView.order.unavailable	Bauvorschau und Auftrag	Order unavailable
+missionView.pick.a.target.on.the	Bauvorschau und Auftrag	Pick a target on the map
+missionView.protected.tile	Bauvorschau und Auftrag	Protected tile
+missionView.ready.during.attack	Bauvorschau und Auftrag	Ready during attack
+missionView.retaining.wall	Bauvorschau und Auftrag	Retaining wall
+missionView.s.work	Bauvorschau und Auftrag	{seconds:0.#} s work
+missionView.site.occupied.or.unsuitable	Bauvorschau und Auftrag	Site occupied or unsuitable
+missionView.soil	Bauvorschau und Auftrag	−{cost}/+{yield} soil
+missionView.stone.s.work	Bauvorschau und Auftrag	{stone} stone · {seconds:0.#} s work
+missionView.stone.wood	Bauvorschau und Auftrag	{tool} · {stone} stone + {wood} wood
+missionView.support	Bauvorschau und Auftrag	Support ({x},{y}) > ({toX},{toY})
+missionView.too.steep.level.first	Bauvorschau und Auftrag	Too steep · level first
+missionView.travel.s.done.in.s	Bauvorschau und Auftrag	Travel {travel:0.0} s   ·   done in {total:0.0} s
+missionView.trench.cost	Bauvorschau und Auftrag	Trench · {count} tiles · no materials	Trench · {count} tile · no materials
+missionView.under.attack	Bauvorschau und Auftrag	 · under attack
+missionView.unfinished.when.attack.starts	Bauvorschau und Auftrag	Unfinished when attack starts
+missionView.waiting	Bauvorschau und Auftrag	 · waiting
+missionView.waiting.for.retaining.wall	Bauvorschau und Auftrag	Waiting for retaining wall
+missionView.wall	Bauvorschau und Auftrag	Wall
+missionView.wall.gap.only	Bauvorschau und Auftrag	Wall gap only
+missionView.watchtower.only	Bauvorschau und Auftrag	Watchtower only
+networkHud.add.ai	LAN · Lobby und Spielsuche	Add AI
+networkHud.address.from.connection.details	LAN · Lobby und Spielsuche	Address from connection details
+networkHud.ai	LAN · Lobby und Spielsuche	 · AI
+networkHud.ai.ready	LAN · Lobby und Spielsuche	 · AI · ready
+networkHud.apply	LAN · Lobby und Spielsuche	Apply
+networkHud.apply.map	LAN · Lobby und Spielsuche	Apply map
+networkHud.are.you.on.the.same	LAN · Lobby und Spielsuche	Are you on the same network?
+networkHud.assign.villages	LAN · Lobby und Spielsuche	Assign villages
+networkHud.back	LAN · Lobby und Spielsuche	Back
+networkHud.back.to.game.search	LAN · Lobby und Spielsuche	Back to game search
+networkHud.balanced	LAN · Lobby und Spielsuche	Balanced
+networkHud.build.time	LAN · Lobby und Spielsuche	Build time
+networkHud.building	LAN · Lobby und Spielsuche	Building
+networkHud.cancel	LAN · Lobby und Spielsuche	Cancel
+networkHud.cannot.apply	LAN · Lobby und Spielsuche	Cannot apply
+networkHud.change.name	LAN · Lobby und Spielsuche	Change name
+networkHud.change.player.name	LAN · Lobby und Spielsuche	Change player name
+networkHud.choose.a.village.under.manage	LAN · Lobby und Spielsuche	{name} · {profile} · Choose a village under “Manage villages”.
+networkHud.choose.map	LAN · Lobby und Spielsuche	Choose map
+networkHud.choose.move.here.on.the	LAN · Lobby und Spielsuche	Choose “Move here” on the other team.
+networkHud.choose.the.target.village.above	LAN · Lobby und Spielsuche	Choose the target village above.
+networkHud.choose.village	LAN · Lobby und Spielsuche	Choose village
+networkHud.close.details	LAN · Lobby und Spielsuche	Close details
+networkHud.co.op.one.team	LAN · Lobby und Spielsuche	Co-op · One team
+networkHud.connecting	LAN · Lobby und Spielsuche	Connecting …
+networkHud.connection.details	LAN · Lobby und Spielsuche	Connection details
+networkHud.defaults	LAN · Lobby und Spielsuche	Defaults
+networkHud.defence	LAN · Lobby und Spielsuche	Defence
+networkHud.easy	LAN · Lobby und Spielsuche	Easy
+networkHud.edit	LAN · Lobby und Spielsuche	Edit
+networkHud.edit.ai	LAN · Lobby und Spielsuche	Edit AI
+networkHud.edit.assignment	LAN · Lobby und Spielsuche	Edit assignment
+networkHud.edit.teams	LAN · Lobby und Spielsuche	Edit teams
+networkHud.empty.add.ai	LAN · Lobby und Spielsuche	+ Add AI
+networkHud.enter.address	LAN · Lobby und Spielsuche	Enter address
+networkHud.everyone.needs.the.map.installed	LAN · Lobby und Spielsuche	Everyone needs the map installed.
+networkHud.find.your.friends.on.the	LAN · Lobby und Spielsuche	Find your friends on the network.
+networkHud.free.slot	LAN · Lobby und Spielsuche	Free slot
+networkHud.game.paused.the.guest.can	LAN · Lobby und Spielsuche	Game paused. The guest can reconnect.
+networkHud.game.rules	LAN · Lobby und Spielsuche	Game rules
+networkHud.guest	LAN · Lobby und Spielsuche	Guest
+networkHud.guest.disconnected	LAN · Lobby und Spielsuche	Guest disconnected
+networkHud.guest.ready	LAN · Lobby und Spielsuche	Guest · ready
+networkHud.guest.suffix	LAN · Lobby und Spielsuche	 · Guest
+networkHud.guest.waiting	LAN · Lobby und Spielsuche	Guest · waiting
+networkHud.host	LAN · Lobby und Spielsuche	Host
+networkHud.host.chooses	LAN · Lobby und Spielsuche	Host chooses
+networkHud.host.game	LAN · Lobby und Spielsuche	Host game
+networkHud.host.ready	LAN · Lobby und Spielsuche	Host · ready
+networkHud.host.s.local.ipv.address	LAN · Lobby und Spielsuche	Host’s local IPv4 address
+networkHud.host.sets.the.rules	LAN · Lobby und Spielsuche	Host sets the rules
+networkHud.host.suffix	LAN · Lobby und Spielsuche	 · Host
+networkHud.host.your.own.game	LAN · Lobby und Spielsuche	Host your own game.
+networkHud.hosted.games.will.appear.here	LAN · Lobby und Spielsuche	Hosted games will appear here.
+networkHud.join	LAN · Lobby und Spielsuche	Join
+networkHud.join.game	LAN · Lobby und Spielsuche	Join game
+networkHud.leave.game	LAN · Lobby und Spielsuche	Leave game
+networkHud.leave.lobby	LAN · Lobby und Spielsuche	Leave lobby
+networkHud.lobby.summary	LAN · Lobby und Spielsuche	{mode} · {seconds} s · {weather}
+networkHud.lobby.team	LAN · Lobby und Spielsuche	{team}  {members}/{seats}
+networkHud.local.address	LAN · Lobby und Spielsuche	Local address
+networkHud.manage.villages	LAN · Lobby und Spielsuche	Manage villages
+networkHud.map.build.time	LAN · Lobby und Spielsuche	Build time
+networkHud.map.preview	LAN · Lobby und Spielsuche	Map preview
+networkHud.map.unavailable	LAN · Lobby und Spielsuche	Map unavailable
+networkHud.matching.maps.matching.map	LAN · Lobby und Spielsuche	{count} matching maps	{count} matching map
+networkHud.miefburg	LAN · Lobby und Spielsuche	Miefburg
+networkHud.move.here	LAN · Lobby und Spielsuche	Move here
+networkHud.mushroom.village	LAN · Lobby und Spielsuche	Mushroom Village
+networkHud.network.game	LAN · Lobby und Spielsuche	Network game
+networkHud.no.connection	LAN · Lobby und Spielsuche	No connection
+networkHud.no.frost.or.thaw	LAN · Lobby und Spielsuche	No frost or thaw.
+networkHud.no.games.found.yet	LAN · Lobby und Spielsuche	No games found yet.
+networkHud.no.match	LAN · Lobby und Spielsuche	No match
+networkHud.no.matching.map.check.teams	LAN · Lobby und Spielsuche	No matching map. Check teams and villages.
+networkHud.normal	LAN · Lobby und Spielsuche	Normal
+networkHud.objective	LAN · Lobby und Spielsuche	Objective
+networkHud.one.goblin.per.village	LAN · Lobby und Spielsuche	One goblin per village
+networkHud.one.team.one.cauldron	LAN · Lobby und Spielsuche	One team · one cauldron
+networkHud.only.this.map.matches.your	LAN · Lobby und Spielsuche	Only this map matches your teams and rules.
+networkHud.plan.every.s.first	LAN · Lobby und Spielsuche	Plan every {seconds} s · first: {building}
+networkHud.play.style	LAN · Lobby und Spielsuche	Play style
+networkHud.player.missing	LAN · Lobby und Spielsuche	Player missing
+networkHud.players.player	LAN · Lobby und Spielsuche	{count} players	{count} player
+networkHud.preview.s	LAN · Lobby und Spielsuche	Preview · {map} · {seconds} s
+networkHud.random.map	LAN · Lobby und Spielsuche	Random map
+networkHud.ready	LAN · Lobby und Spielsuche	Ready
+networkHud.reconnect	LAN · Lobby und Spielsuche	Reconnect
+networkHud.remove	LAN · Lobby und Spielsuche	Remove
+networkHud.roll.again	LAN · Lobby und Spielsuche	Roll again
+networkHud.roll.for.map	LAN · Lobby und Spielsuche	Roll for map
+networkHud.roster.changed.go.back.and	LAN · Lobby und Spielsuche	Roster changed. Go back and reopen teams.
+networkHud.roster.changed.reopen.map.selection	LAN · Lobby und Spielsuche	Roster changed. Reopen map selection.
+networkHud.roster.changed.reopen.teams	LAN · Lobby und Spielsuche	Roster changed. Reopen teams.
+networkHud.roster.changed.reopen.the.rules	LAN · Lobby und Spielsuche	Roster changed. Reopen the rules.
+networkHud.save.f	LAN · Lobby und Spielsuche	Save   F5
+networkHud.save.failed.check.free.space	LAN · Lobby und Spielsuche	Save failed. Check free space.
+networkHud.searching.the.local.network	LAN · Lobby und Spielsuche	Searching the local network …
+networkHud.seconds	LAN · Aufbauzeit	{seconds} s
+networkHud.select.a.name.to.change	LAN · Lobby und Spielsuche	Select a name to change villages.
+networkHud.select.a.player.then.an	LAN · Lobby und Spielsuche	Select a player, then an empty slot on the other team.
+networkHud.selected	LAN · Lobby und Spielsuche	Selected
+networkHud.separate.supplies.and.orders	LAN · Lobby und Spielsuche	Separate supplies and orders
+networkHud.separate.villages	LAN · Lobby und Spielsuche	Separate villages
+networkHud.shared.village	LAN · Lobby und Spielsuche	Shared village
+networkHud.show.map	LAN · Lobby und Spielsuche	Show map
+networkHud.slot.changed.return.to.teams	LAN · Lobby und Spielsuche	Slot changed. Return to teams.
+networkHud.start.game	LAN · Lobby und Spielsuche	Start game
+networkHud.strength	LAN · Lobby und Spielsuche	Strength
+networkHud.strong	LAN · Lobby und Spielsuche	Strong
+networkHud.teams	LAN · Lobby und Spielsuche	Teams
+networkHud.the.host.assigns.villages	LAN · Lobby und Spielsuche	The host assigns villages.
+networkHud.the.host.edits.teams.in	LAN · Lobby und Spielsuche	The host edits teams. In co-op you play together.
+networkHud.then.the.first.wave.begins	LAN · Lobby und Spielsuche	Then the first wave begins.
+networkHud.this.team.now.manages.a	LAN · Lobby und Spielsuche	This team now manages a shared village.
+networkHud.total	LAN · Lobby und Spielsuche	{team}  {members}/{seats}
+networkHud.tower.upgrade	LAN · Lobby und Spielsuche	Tower upgrade
+networkHud.trench	LAN · Lobby und Spielsuche	Trench
+networkHud.two.goblins.for.the.team	LAN · Lobby und Spielsuche	Two goblins for the team
+networkHud.unready	LAN · Lobby und Spielsuche	Unready
+networkHud.view.assignment	LAN · Lobby und Spielsuche	View assignment
+networkHud.view.map	LAN · Lobby und Spielsuche	View map
+networkHud.view.only	LAN · Lobby und Spielsuche	View only
+networkHud.village.assignment	LAN · Lobby und Spielsuche	Village assignment
+networkHud.waiting.for	LAN · Lobby und Spielsuche	Waiting for {player}
+networkHud.waiting.for.players	LAN · Lobby und Spielsuche	Waiting for players …
+networkHud.wall	LAN · Lobby und Spielsuche	Wall
+networkHud.weather	LAN · Lobby und Spielsuche	Weather · {weather}
+networkHud.you.share.supplies.and.orders	LAN · Lobby und Spielsuche	You share supplies and orders.
+role.ai	Spielerrolle	AI
+save.auto	LAN · automatische Sicherung	Autosave
+save.row	LAN · Spielstandliste	{name} · {time:G} · Wave {wave} · {party} #{number}
+warning.cauldron	Warnung · Untertitelvorschau	The cauldron is under attack!
+workshopBar.attack	Werkbank · Partie	Attack
+workshopBar.ballista	Werkbank · Partie	Ballista
+workshopBar.build	Werkbank · Partie	Build {tool}
+workshopBar.cancel	Werkbank · Partie	Cancel
+workshopBar.cannot.build.missing.materials	Werkbank · Partie	Cannot build · missing materials
+workshopBar.cauldron.health	Werkbank · Partie	{health}/{maximum}
+workshopBar.completed	Werkbank · Partie	{count} × {job}
+workshopBar.confirm	Werkbank · Partie	Confirm {tool}
+workshopBar.connected	Werkbank · Partie	connected
+workshopBar.defeat	Werkbank · Partie	Defeat
+workshopBar.defeat.the.cauldron.was.destroyed	Werkbank · Partie	Defeat   ·   The cauldron was destroyed
+workshopBar.discard.game.and.start.terrain	Werkbank · Partie	Discard game and start terrain mode?
+workshopBar.drag.across.empty.tiles	Werkbank · Partie	Drag across empty tiles
+workshopBar.during.a.thaw.only.goblins	Werkbank · Partie	During a thaw, only goblins and enemies already on the ice can reach the bank.
+workshopBar.enable.motion	Werkbank · Partie	Enable motion
+workshopBar.field.guide	Werkbank · Partie	Field guide
+workshopBar.field.guide.f	Werkbank · Partie	Field guide   F1
+workshopBar.freeze.thaw.test.assumes.a	Werkbank · Partie	Freeze {freeze}   ·   Thaw {thaw}   ·   Test assumes a clear exit
+workshopBar.gap.closed	Werkbank · Partie	Gap closed
+workshopBar.gap.open	Werkbank · Partie	Gap open
+workshopBar.grid.off.g	Werkbank · Partie	Grid off   G
+workshopBar.grid.on.g	Werkbank · Partie	Grid on   G
+workshopBar.guest.view.only	Werkbank · Partie	Guest · View only
+workshopBar.home.village	Werkbank · Partie	Home village
+workshopBar.home.village.h	Werkbank · Partie	Home village   H
+workshopBar.host.sets.time	Werkbank · Partie	Host sets time
+workshopBar.ice.holds	Werkbank · Partie	Ice holds
+workshopBar.ice.thawing.soon	Werkbank · Partie	!  Ice thawing soon
+workshopBar.job.progress	Werkbank · Partie	{index}/{total}   {owner}{job}   ·   {state}   {percent} %
+workshopBar.leave.game	Werkbank · Partie	Leave game
+workshopBar.load.f	Werkbank · Partie	Load   F9
+workshopBar.miefburg	Werkbank · Partie	Miefburg
+workshopBar.more.earthworks	Werkbank · Partie	More earthworks
+workshopBar.mushroom.village	Werkbank · Partie	Mushroom Village
+workshopBar.network.game.n	Werkbank · Partie	Network game   N
+workshopBar.no.completed.work	Werkbank · Partie	No completed work
+workshopBar.occupied	Werkbank · Partie	Occupied
+workshopBar.pause	Werkbank · Partie	Pause
+workshopBar.play.terrain	Werkbank · Partie	Play terrain
+workshopBar.priority	Werkbank · Partie	Priority !
+workshopBar.q.e.rotate.wheel.to	Werkbank · Partie	Q / E rotate     ·     Wheel to zoom
+workshopBar.reconnect.f	Werkbank · Partie	Reconnect   F8
+workshopBar.reduce.motion	Werkbank · Partie	Reduce motion
+workshopBar.remove.support	Werkbank · Partie	Remove support
+workshopBar.reserved.stone.wood	Werkbank · Partie	Reserved  {stone} stone  ·  {wood} wood
+workshopBar.restart	Werkbank · Partie	Restart
+workshopBar.resume	Werkbank · Partie	Resume
+workshopBar.retaining.wall	Werkbank · Partie	Retaining wall
+workshopBar.routes.off	Werkbank · Partie	Routes off
+workshopBar.routes.on	Werkbank · Partie	Routes on
+workshopBar.ruins	Werkbank · Partie	Ruins
+workshopBar.s.until.attack	Werkbank · Partie	{seconds:0.#} s until attack
+workshopBar.save.f	Werkbank · Partie	Save   F5
+workshopBar.seals	Werkbank · Partie	Seals   {count}
+workshopBar.set.priority	Werkbank · Partie	Priority
+workshopBar.soil.free.reserved.fill	Werkbank · Partie	Soil {free} free · {reserved} reserved · Fill {fill}
+workshopBar.space	Werkbank · Partie	Space
+workshopBar.start	Werkbank · Partie	Start
+workshopBar.support.location	Werkbank · Partie	{state} ({x},{y}) > ({toX},{toY})
+workshopBar.supports.slope.level.first	Werkbank · Partie	Supports slope · level first
+workshopBar.thawed.closed	Werkbank · Partie	!  Thawed · closed
+workshopBar.the.last.gap	Werkbank · Partie	The last gap
+workshopBar.to.mission.h	Werkbank · Partie	To mission   H
+workshopBar.trench	Werkbank · Partie	Trench
+workshopBar.victory	Werkbank · Partie	Victory
+workshopBar.victory.the.cauldron.survived.both	Werkbank · Partie	Victory   ·   The cauldron survived both waves!
+workshopBar.waiting	Werkbank · Partie	waiting
+workshopBar.wall	Werkbank · Partie	Wall
+workshopBar.water.closed	Werkbank · Partie	Water · closed
+workshopBar.wave	Werkbank · Partie	Wave {wave}/2
+workshopBar.weather.trial	Werkbank · Partie	Weather trial
+workshopBar.weather.waiting	Werkbank · Partie	Waiting
+workshopBar.west.bank.trench	Werkbank · Partie	West bank trench    ·    {state}
+workshopKeys.cauldron	Tastenzuweisung	Cauldron
+workshopKeys.free	Tastenzuweisung	free
+workshopKeys.move.key.from.to	Tastenzuweisung	Move key {number} from {oldSite} to {site}?
+workshopKeys.wall	Tastenzuweisung	Wall {x}/{y}
+workshopKeys.watchtower	Tastenzuweisung	Watchtower
+workshopKeys.workshop	Tastenzuweisung	Workshop
+terrain.invalid	Fehler bei der Geländevorschau	Cannot change terrain

@@ -156,6 +156,26 @@ namespace Grimbel.Map
 
         // A fixed picture plane, with local joints for the optics and portraits. Only
         // the free edge of the cloth ripples. Controls live outside this mesh.
+        static bool Printed(string sheet,int x,int y)
+        {
+            if (sheet=="Menu")
+                return y>24 && y<90 && x>288 && x<678 ||
+                    y>342 && y<378 && (x>120 && x<444 || x>510 && x<840) ||
+                    y>390 && y<444 && (x>150 && x<420 || x>540 && x<810) ||
+                    y>486 && y<522 && x>30 && x<156;
+            if (sheet=="Search")
+                return y>36 && y<108 && x>276 && x<648 ||
+                    y>162 && y<198 && x>192 && x<540 ||
+                    y>198 && y<426 && x>132 && x<834 ||
+                    y>444 && y<486 && (x>150 && x<306 || x>618 && x<822);
+            return y>24 && y<84 && x>258 && x<702 ||
+                y>114 && y<162 && x>612 && x<834 ||
+                (y>174 && y<228 || y>264 && y<324) && x>684 && x<852 ||
+                y>306 && y<378 && x>270 && x<540 ||
+                y>354 && y<384 && x>624 && x<828 ||
+                y>414 && y<468 && (x>138 && x<336 || x>600 && x<840);
+        }
+
         void Scene(VertexHelper mesh)
         {
             var size=rectTransform.rect.size;
@@ -202,6 +222,9 @@ namespace Grimbel.Map
                 if (i==0 || i==columns || j==0 || j==rows) dx=dy=0;
                 mesh.AddVert(new Vector3((x+dx)*size.x/960,-(y+dy)*size.y/540),color,new Vector2(u,1-v));
                 if (i==0 || j==0) continue;
+                // Each quad covers 6 x 6 source units. Never sample the printed UI
+                // on the reference sheets, even when local motion is disabled.
+                if (Printed(scene,i*6-3,j*6-3)) continue;
                 int k=mesh.currentVertCount-1;
                 mesh.AddTriangle(k-columns-2,k-columns-1,k);
                 mesh.AddTriangle(k-columns-2,k,k-1);

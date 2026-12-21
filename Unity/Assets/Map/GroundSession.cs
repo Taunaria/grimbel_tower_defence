@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 #if GTD_V5 || GTD_G7
 using System;
 using System.Collections.Generic;
@@ -35,7 +36,7 @@ namespace Grimbel.Map
             public IReadOnlyList<TerrainStep<byte>> Steps;
             public LastGapMission Route;
             public int Soil, Fill, Recovered, Returned, Work;
-            public string Summary => $"+{Recovered} Erde  +{Returned} Füllung   ·   {Work*.1f:0.0} s";
+            public string Summary => T("groundSession.soil.fill.s", ("soil", Recovered), ("fill", Returned), ("seconds", Work*.1f));
         }
 
         public readonly GameSimulation Game;
@@ -88,8 +89,8 @@ namespace Grimbel.Map
         }
 
         public string Name(WorkCommand command) => command.Kind switch {
-            WorkKind.Terrain=>names[command.OrderId].ToString(),
-            WorkKind.Repair=>"Reparatur", WorkKind.Wall=>"Mauer", _=>"Balliste"
+            WorkKind.Terrain=>BrushName(names[command.OrderId]),
+            WorkKind.Repair=>T("groundSession.repair"), WorkKind.Wall=>T("groundSession.wall"), _=>T("groundSession.ballista")
         };
 
         // Preserve the fixed bypass, scenery anchors and every building pad.
@@ -98,16 +99,16 @@ namespace Grimbel.Map
         int Target(int cell,TerrainStep<byte> step)
         {
             int height=basis.Height(cell)+Ground.Project(cell,step,null,null)-32;
-            if(height<2 || height>20) throw new InvalidDataException("Höhengrenze erreicht");
+            if(height<2 || height>20) throw new InvalidDataException(T("groundSession.height.limit.reached"));
             return height;
         }
 
         public Estimate Preview(Brush brush,int cell,int length)
         {
-            if(Order!=0) throw new InvalidDataException("Erst laufende Erdarbeit beenden");
+            if(Order!=0) throw new InvalidDataException(T("groundSession.finish.current.earthworks.first"));
             if(length<1 || length>4 || !Editable(cell) || cell%Width+length>Width ||
                 !Enumerable.Range(cell,length).All(Editable))
-                throw new InvalidDataException("Bauwerk, Rand oder Umweg geschützt");
+                throw new InvalidDataException(T("groundSession.structure.edge.or.detour.protected"));
             var plan=Ground.Design(brush,cell,length);
             var bill=new Estimate { Steps=plan.Partition((x,z)=>GroundVolume.SiteOf(x,z)-cell) };
             var targets=new List<(int,int,bool)>();
@@ -115,7 +116,7 @@ namespace Grimbel.Map
             {
                 int site=CellOf(step);
                 if(site<cell || site>=cell+length || !Editable(site))
-                    throw new InvalidDataException("Außerhalb der Auswahl");
+                    throw new InvalidDataException(T("groundSession.outside.selection"));
                 int height=Target(site,step);
                 targets.Add((site,height,height<=basis.Height(site)-3));
                 bill.Work+=Math.Max(4,step.Changes.Count);
@@ -123,12 +124,12 @@ namespace Grimbel.Map
                 {
                     if(m.MaterialId==1) { bill.Soil+=(int)m.Added; bill.Recovered+=(int)m.Removed; }
                     else if(m.MaterialId==2) { bill.Fill+=(int)m.Added; bill.Returned+=(int)m.Removed; }
-                    else throw new InvalidDataException("Material geschützt");
+                    else throw new InvalidDataException(T("groundSession.protected.material"));
                 }
             }
             bill.Route=Game.Mission.Forecast(targets);
             if(bill.Route.NextCell(Entrance,AttackerKind.Walker)<0)
-                throw new InvalidDataException("Letzter Weg gesperrt");
+                throw new InvalidDataException(T("groundSession.last.route.blocked"));
             return bill;
         }
 
@@ -141,8 +142,8 @@ namespace Grimbel.Map
         public int Submit(Input input)
         {
             var board=Game.Construction;
-            if(Game.Mission.Finished) throw new InvalidDataException("Partie beendet");
-            if(history.Count>=10000) throw new InvalidDataException("Auftragslimit erreicht");
+            if(Game.Mission.Finished) throw new InvalidDataException(T("groundSession.game.over"));
+            if(history.Count>=10000) throw new InvalidDataException(T("groundSession.order.limit.reached"));
             input.tick=Game.Step;
             if(input.action==WorkAction.Add)
             {
@@ -151,7 +152,7 @@ namespace Grimbel.Map
                 {
                     var bill=Preview(input.brush,input.cell,input.length);
                     if(bill.Soil>Soil || bill.Fill>Fill)
-                        throw new InvalidDataException("Zu wenig Erde oder Füllung");
+                        throw new InvalidDataException(T("groundSession.insufficient.soil.or.fill"));
                     Order=input.id;
                     names.Add(Order,input.brush);
                     index=0;
@@ -169,12 +170,12 @@ namespace Grimbel.Map
                 {
                     bool repair=input.kind==WorkKind.Repair;
                     if(!repair && input.kind!=WorkKind.Wall && input.kind!=WorkKind.TowerUpgrade)
-                        throw new InvalidDataException("Bauauftrag ungültig");
+                        throw new InvalidDataException(T("groundSession.invalid.build.order"));
                     if(repair && (!board.TowerDamaged || board.RepairWood==0))
-                        throw new InvalidDataException("Turm ist intakt");
+                        throw new InvalidDataException(T("groundSession.tower.intact"));
                     if(board.Capture().Sections.Any(s=>s.Order.Kind==input.kind && s.State!=WorkState.Cancelled) ||
                         Game.Capture().Pending.Any(p=>p.Work.Action==WorkAction.Add && p.Work.Kind==input.kind))
-                        throw new InvalidDataException("Bereits beauftragt");
+                        throw new InvalidDataException(T("groundSession.already.ordered"));
                     Send(new WorkCommand { Action=input.action, OrderId=input.id, Kind=input.kind,
                         Cell=input.kind==WorkKind.Wall ? Gap : Tower, Priority=1, WorkSteps=repair ? 16 : 600,
                         Cost=repair ? default : new Materials(6,2) });
@@ -184,7 +185,7 @@ namespace Grimbel.Map
             else
             {
                 if(input.action is not (WorkAction.Cancel or WorkAction.Pause or WorkAction.Resume or WorkAction.Prioritize)
-                    || input.id<1 || input.id>LastId) throw new InvalidDataException("Auftrag unbekannt");
+                    || input.id<1 || input.id>LastId) throw new InvalidDataException(T("groundSession.unknown.order"));
                 Send(new WorkCommand { Action=input.action, OrderId=input.id, Priority=sequence+2, Urgent=true });
             }
             history.Add(input);
@@ -213,14 +214,14 @@ namespace Grimbel.Map
                 foreach(var unit in Game.Mission.Capture().Attackers)
                     if(unit.Active && unit.Cell!=Goal && route.NextCell(unit.Cell,unit.Kind)<0)
                     {
-                        Error="Abbruch · Gegner eingeschlossen";
+                        Error=T("groundSession.cancelled.enemies.trapped");
                         return false;
                     }
             }
             var result=Ground.Commit(step);
             if(result.Status!=TerrainStatus.Applied)
             {
-                Error="Boden geändert · neu planen";
+                Error=T("groundSession.ground.changed.replan");
                 return false;
             }
             foreach(var m in result.Materials)
@@ -253,7 +254,7 @@ namespace Grimbel.Map
         {
             var r=JsonUtility.FromJson<Record>(json);
             if(r==null || r.rules!="last-gap-ground-1" || r.step<0 || r.step>100000 ||
-                r.inputs==null || r.inputs.Length>10000) throw new InvalidDataException("Ungültiger Spielstand");
+                r.inputs==null || r.inputs.Length>10000) throw new InvalidDataException(T("groundSession.invalid.save"));
             var session=new GroundSession(cells);
             var game=session.Game;
             game.Paused=false;
@@ -263,13 +264,13 @@ namespace Grimbel.Map
                 while(i<r.inputs.Length && r.inputs[i].tick==game.Step)
                 {
                     var input=r.inputs[i++];
-                    if(session.Submit(input)!=input.id) throw new InvalidDataException("Auftrag abweichend");
+                    if(session.Submit(input)!=input.id) throw new InvalidDataException(T("groundSession.order.mismatch"));
                 }
                 if(game.Step==r.step) break;
-                if(game.Mission.Finished) throw new InvalidDataException("Spielstand nach Spielende");
+                if(game.Mission.Finished) throw new InvalidDataException(T("groundSession.save.after.game.end"));
                 game.Advance(SimulationTime.StepDuration);
             }
-            if(i!=r.inputs.Length) throw new InvalidDataException("Ungültige Reihenfolge");
+            if(i!=r.inputs.Length) throw new InvalidDataException(T("groundSession.invalid.sequence"));
             game.Paused=true;
             return session;
         }

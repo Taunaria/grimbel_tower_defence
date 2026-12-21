@@ -11,8 +11,8 @@ namespace Grimbel.Map
         internal void CheckBook(int count,int index,bool guestView=false)
         {
             if (!book || Chapters!=count || Index!=index || visitor!=guestView || ShowingSpeech ||
-                (reader!=Reader.Solo && !labels.Any(l=>l.enabled && l.text.Contains("läuft weiter"))) ||
-                (visitor && labels.Any(l=>l.enabled && (l.text.Contains("Bauauftrag") || l.text.Contains("Strg")))))
+                (reader!=Reader.Solo && !labels.Any(l=>l.enabled && l.text==Words.T("book.the.game.continues"))) ||
+                (visitor && labels.Any(l=>l.enabled && (l.text==Words.T("book.construction") || l.text.Contains("Ctrl+") || l.text.Contains("Strg+")))))
                 throw new InvalidOperationException($"Field book {mode}/{reader}: {chapter}, tabs {Chapters}");
             foreach (var l in labels.Where(l=>l.enabled && !l.resizeTextForBestFit))
                 if (l.preferredHeight>l.rectTransform.rect.height+1 || l.fontSize*scale<14)
@@ -34,6 +34,7 @@ namespace Grimbel.Map
             if (chapter!=Chapter.Building) throw new InvalidOperationException("lost bookmark");
         }
 
+        internal int BookFocus => focus;
         internal bool HasBookFocus => bookFocus;
         internal void BookKey(KeyCode code) => ReadOverlay(k=>k==code);
     }
@@ -66,6 +67,26 @@ namespace Grimbel.Map
             yield return rendered;
             hud.CheckBook(2,1);
             Capture("Ballista");
+            Require(Words.Current.Language=="de" && hud.VisibleResult("Die Balliste"),"DE book");
+            Click(edge+80,mid-225);
+            yield return rendered;
+            hud.CheckBook(2,1);
+            Require(Words.Current.Language=="en" && hud.VisibleResult("The ballista"),"EN book");
+            Capture("Ballista-EN");
+            int focus=hud.BookFocus;
+            Key(KeyCode.Return);
+            yield return rendered;
+            Require(hud.BookFocus==focus && Words.Current.Language=="de" &&
+                initial==JsonUtility.ToJson(view.Game.Capture()),"switch changed focus or state");
+            Words.Current.Expanded=true;
+            yield return rendered;
+            hud.CheckBook(2,1);
+            Key(KeyCode.RightArrow);
+            yield return rendered;
+            hud.CheckBook(2,1);
+            Capture("Ballista-Expanded");
+            Words.Current.Expanded=false;
+            yield return rendered;
             hud.CheckReaders();
             Key(KeyCode.Escape);
             yield return rendered;

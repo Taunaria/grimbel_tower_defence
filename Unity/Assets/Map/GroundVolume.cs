@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 #if GTD_V5 || GTD_G7
 using System;
 using System.IO;
@@ -20,7 +21,7 @@ namespace Grimbel.Map
         static readonly size3 Tile = new(48,128,48);
         static readonly TerrainBounds Area = new(new int3(-48,0,-48),new int3(48,128,48));
         readonly LandscapeGridChunk<byte> grid = new(new size3(96,128,96),Tile,
-            _ => throw new InvalidDataException("Kachel fehlt"),origin:Area.Min);
+            _ => throw Problem("groundVolume.missing.tile"),origin:Area.Min);
         readonly ITerrainEditor<byte> editor;
         readonly TerrainPlanner<byte> planner = new();
         public string ProfileId => "full-cells";
@@ -39,7 +40,7 @@ namespace Grimbel.Map
                 level.Layout.ProfileId!="full-cells" || level.Layout.ProfileVersion!="1" ||
                 !level.Layout.TileSize.Equals(Tile) || !level.Layout.Origin.Equals(Area.Min) ||
                 !level.Layout.ViewSize.Equals(new size3(96,128,96)) || level.Profile.Grid.VoxelMeters!=1d/3 || level.Layout.VerticalMeters!=.25)
-                throw new InvalidDataException("Falsches L5-Profil");
+                throw Problem("groundVolume.incorrect.l.profile");
             var cells=new byte[96,96,128];
             for(int i=0;i<2;i++)
             for(int j=0;j<2;j++)
@@ -52,7 +53,7 @@ namespace Grimbel.Map
                     ulong v=chunk[x,y,z];
                     if(v==0) continue;
                     if ((uint)v!=0x3f800000 || v>>32 is <1 or >3)
-                        throw new InvalidDataException("Unbekanntes Bodenmaterial");
+                        throw Problem("groundVolume.unknown.ground.material");
                     cells[i*48+x,j*48+z,y]=(byte)(v>>32);
                 }
             }
@@ -73,14 +74,14 @@ namespace Grimbel.Map
                     {
                         byte v=cells[i*48+x,j*48+z,y];
                         if(v==0) continue;
-                        if(top!=y || v>3) throw new InvalidDataException("Höhle oder Überhang");
+                        if(top!=y || v>3) throw Problem("groundVolume.cave.or.overhang");
                         chunk[x,y,z]=v;
                         top++;
                     }
-                    if(top<16 || top>48) throw new InvalidDataException("Höhe außerhalb des Arbeitsbereichs");
+                    if(top<16 || top>48) throw Problem("groundVolume.height.outside.working.range");
                 }
                 var key=(i-1,j-1);
-                if(!grid.CompleteLoad(key,grid.BeginLoad(key),chunk)) throw new InvalidDataException("L5-Kachel fehlt");
+                if(!grid.CompleteLoad(key,grid.BeginLoad(key),chunk)) throw Problem("groundVolume.l.tile.missing");
             }
             editor=grid.CreateTerrainEditor();
         }
@@ -88,16 +89,16 @@ namespace Grimbel.Map
         public TerrainPlan<byte> Plan(TerrainOperation op,byte fill,bool reference=false)
         {
             if(!reference && op is TerrainOperation.Stamp<byte>)
-                throw new InvalidDataException("Stempel nur im Kartenvergleich");
+                throw Problem("groundVolume.stamp.only.in.map.comparison");
             var request=new TerrainRequest<byte>(Guid.NewGuid(),1,ProfileId,Version,op,Area,
                 op is TerrainOperation.ReplaceMaterial ? (31,33) : (16,48),
                 new TerrainLimits(8192,4,10000000),fill);
             var read=planner.Describe(request,Tile);
-            if(read.Status!=TerrainStatus.Ready) throw new InvalidDataException("Außerhalb der Karte");
+            if(read.Status!=TerrainStatus.Ready) throw Problem("groundVolume.outside.map");
             var input=editor.Capture(read);
-            if(input.Status!=TerrainStatus.Ready || input.Input==null) throw new InvalidDataException("Kachel fehlt");
+            if(input.Status!=TerrainStatus.Ready || input.Input==null) throw Problem("groundVolume.missing.tile");
             var plan=planner.Plan(request,input.Input,this).Plan;
-            if(plan==null || plan.Changes.Count==0) throw new InvalidDataException("Keine passende Änderung");
+            if(plan==null || plan.Changes.Count==0) throw Problem("groundVolume.no.matching.change");
             return plan;
         }
 
@@ -119,7 +120,7 @@ namespace Grimbel.Map
                 Brush.Rampe=>new TerrainOperation.Ramp(min,max,31,33,false),
                 Brush.Glätten=>new TerrainOperation.Smooth(min,max,1),
                 Brush.Tausch=>new TerrainOperation.ReplaceMaterial(min,max,1),
-                _=>throw new InvalidDataException("Werkzeug unbekannt")
+                _=>throw Problem("groundVolume.unknown.tool")
             };
             return Plan(op,brush==Brush.Tausch ? (byte)2 : (byte)1);
         }
@@ -139,7 +140,7 @@ namespace Grimbel.Map
                 {
                     byte v=values!=null && values.TryGetValue((x,y,z),out byte next) ? next : At(x,y,z);
                     if(v==0) continue;
-                    if(y!=top) throw new InvalidDataException("Höhle oder Überhang");
+                    if(y!=top) throw Problem("groundVolume.cave.or.overhang");
                     top++;
                     material=v;
                 }

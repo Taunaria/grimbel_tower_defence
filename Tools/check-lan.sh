@@ -11,7 +11,7 @@ run_pair() {
     shift
     "$player" "${options[@]}" "$@" -lanHost -logFile "$output/${prefix}host.log" &
     local host=$!
-    "$player" "${options[@]}" "$@" -logFile "$output/${prefix}guest.log" &
+    "$player" "${options[@]}" "$@" -english -logFile "$output/${prefix}guest.log" &
     local guest=$!
     local result=0
     wait "$host" || result=1

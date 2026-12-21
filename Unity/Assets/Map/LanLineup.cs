@@ -1,3 +1,4 @@
+using static Grimbel.Map.Words;
 using Grimbel.Simulation;
 
 namespace Grimbel.Map
@@ -22,11 +23,11 @@ namespace Grimbel.Map
 
         public string Conflict(CoopSeat team)
         {
-            if (((Miefburg | Pilzdorf) & ~team) != 0) return "Wähle nur Mitglieder dieses Teams.";
-            if ((Miefburg & Pilzdorf) != 0) return "Wähle je Mitglied nur ein Dorf.";
-            if ((Miefburg | Pilzdorf) != team) return "Ordne jedem Teammitglied ein Dorf zu.";
-            if (Miefburg == 0) return "Miefburg ist leer. Weise ihr ein Mitglied zu.";
-            if (Pilzdorf == 0) return "Pilzdorf ist leer. Weise ihm ein Mitglied zu.";
+            if (((Miefburg | Pilzdorf) & ~team) != 0) return T("lanLineup.choose.members.of.this.team");
+            if ((Miefburg & Pilzdorf) != 0) return T("lanLineup.choose.one.village.per.member");
+            if ((Miefburg | Pilzdorf) != team) return T("lanLineup.assign.a.village.to.every");
+            if (Miefburg == 0) return T("lanLineup.miefburg.is.empty.assign.a");
+            if (Pilzdorf == 0) return T("lanLineup.mushroom.village.is.empty.assign");
             return null;
         }
     }
@@ -41,8 +42,8 @@ namespace Grimbel.Map
         readonly VillageAssignment custom;
         public bool Custom => Village(Host) == VillageMode.Custom;
         public bool Separate => Village(Host) != VillageMode.Shared;
-        public string Mode => Custom ? "Koop · Dorfzuordnung" :
-            Separate ? "Koop · Eigene Dörfer" : "Koop · Gemeinsames Dorf";
+        public string Mode => Custom ? T("lanLineup.co.op.village.assignment") :
+            Separate ? T("lanLineup.co.op.separate.villages") : T("lanLineup.co.op.shared.village");
         public CoopSeat Allies => Custom ? custom.Pilzdorf : Separate ? CoopOrders.DefaultAllies : default;
         public CoopSeat Members => CoopSeat.Host | (Guest == Host ? CoopSeat.Guest : 0) |
             (Computer == Host ? CoopSeat.Partner : 0);
@@ -104,14 +105,14 @@ namespace Grimbel.Map
             var mode = Village(team);
             if (mode == VillageMode.Custom)
             {
-                if (team != Host) return "Wähle nur Dörfer deines Teams.";
-                return custom.Conflict(Members) ?? (places < 2 ? "Die Karte braucht zwei Dorfplätze." : null);
+                if (team != Host) return T("lanLineup.choose.only.villages.on.your");
+                return custom.Conflict(Members) ?? (places < 2 ? T("lanLineup.the.map.needs.two.village") : null);
             }
             if (mode is not (VillageMode.Shared or VillageMode.Separate) || members == 0 && mode != VillageMode.Shared)
-                return "Ungültige Dorfwahl. Öffne die Teams erneut.";
+                return T("lanLineup.invalid.village.selection.reopen.teams");
             if (members == 0) return null;
             int needed = mode == VillageMode.Shared ? 1 : members;
-            return needed <= places ? null : $"Zu wenige Dorfplätze für {Name(team)} ({places}/{needed}).";
+            return needed <= places ? null : T("lanLineup.not.enough.village.slots.for", ("team", Name(team)), ("available", places), ("needed", needed));
         }
 
         public LanLineup(LanTeam host, LanTeam guest = LanTeam.None, LanTeam computer = LanTeam.None,
@@ -130,7 +131,7 @@ namespace Grimbel.Map
         public int Count(LanTeam team) =>
             (Host == team ? 1 : 0) + (Guest == team ? 1 : 0) + (Computer == team ? 1 : 0);
         public bool Free => Guest == LanTeam.None && Computer == LanTeam.None;
-        public static string Name(LanTeam team) => team == LanTeam.Blue ? "Team Blau" : "Team Rot";
+        public static string Name(LanTeam team) => team == LanTeam.Blue ? T("lanLineup.blue.team") : T("lanLineup.red.team");
 
         public string Conflict(bool guestPresent, int capacity, bool requiresOpponent)
         {
@@ -138,12 +139,12 @@ namespace Grimbel.Map
                 Guest is not (LanTeam.None or LanTeam.Blue or LanTeam.Red) ||
                 Computer is not (LanTeam.None or LanTeam.Blue or LanTeam.Red) ||
                 !Partner.Valid || guestPresent != (Guest != LanTeam.None))
-                return "Belegung geändert. Öffne die Teams erneut.";
+                return T("lanLineup.roster.changed.reopen.teams");
             int blue = Count(LanTeam.Blue), red = Count(LanTeam.Red);
-            if (blue > capacity || red > capacity) return "Team voll. Gib zuerst einen Platz frei.";
+            if (blue > capacity || red > capacity) return T("lanLineup.team.full.free.a.slot");
             if (requiresOpponent)
-                return blue == 0 || red == 0 ? "Die Gegenseite fehlt. Besetze beide Teams." : null;
-            return blue != 0 && red != 0 ? "Koop braucht ein gemeinsames Team. Verschiebe alle auf eine Seite." : null;
+                return blue == 0 || red == 0 ? T("lanLineup.no.opponents.fill.both.teams") : null;
+            return blue != 0 && red != 0 ? T("lanLineup.co.op.requires.one.team") : null;
         }
     }
 }

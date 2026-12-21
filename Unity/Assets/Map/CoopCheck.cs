@@ -127,7 +127,7 @@ namespace Grimbel.Map
             Require(view.Game.IsHome && view.Game.Mission == null, "expected village");
             string empty = Fingerprint();
             if (!host) view.Place(WorkKind.Wall, wall); // Bypass the visitor UI.
-            yield return Until(() => session.Current.GuestResult == "Nur Ansicht", "visitor denied");
+            yield return Until(() => session.Current.GuestResult == "coop.read", "visitor denied");
             Require(Fingerprint() == empty, "visitor changed village");
             yield return VillagePoint("denied");
             if (host)
@@ -145,7 +145,7 @@ namespace Grimbel.Map
             // Only the host switches scenes. Compare the parked village to the guest's live village.
             string villagePlacement = view.Plants.Fingerprint();
             if (host) view.SwitchVillage();
-            yield return Until(() => session.Current.Event == "Gastgeber auf Mission", "park village");
+            yield return Until(() => session.Current.Event == "coop.away", "park village");
             if (!host) Require(village == JsonUtility.ToJson(view.Game.Capture()), "guest left village");
             yield return rendered;
             using (var sha = SHA256.Create())
@@ -188,7 +188,7 @@ namespace Grimbel.Map
             yield return Until(() => !session.Connected, "leave village");
             yield return Until(() => session.Connected, "rejoin village");
             if (!host) view.Place(WorkKind.Trench, extra);
-            yield return Until(() => session.Current.GuestResult == "Nur Ansicht", "rejoin denied");
+            yield return Until(() => session.Current.GuestResult == "coop.read", "rejoin denied");
             Require(village == JsonUtility.ToJson(view.Game.Capture()), "visitor wrote after reconnect");
             yield return VillagePoint("rejoined");
             if (host)
@@ -250,7 +250,7 @@ namespace Grimbel.Map
                     var builder=view.Hud.Builder;
                     if (step==MissionRules.FrostStep) Require(builder.Pose==5 && builder.Line!=null,"frost");
                     if (step==thaw-1)
-                        Require(run=="direct" ? builder.Pose==4 && builder.Line=="Das Eis taut! Runter da!" :
+                        Require(run=="direct" ? builder.Pose==4 && builder.LineKey=="builder.thaw.leave" :
                             builder.Pose==0 && builder.Line==null,"warning and reload");
                     var job = view.Board.Sections.Single();
                     var unit = game.Mission.Capture().Attackers.Single();
@@ -380,11 +380,11 @@ namespace Grimbel.Map
             view.Place(WorkKind.Wall, Gap);
             yield return Until(() => !string.IsNullOrEmpty(session.Current.HostResult) &&
                 !string.IsNullOrEmpty(session.Current.GuestResult), "collision");
-            Require(view.Game.Step == 0 && session.Current.HostResult == "angenommen" &&
-                session.Current.GuestResult.Contains("Feld belegt"), "same plot");
+            Require(view.Game.Step == 0 && session.Current.HostResult == "coop.accepted" &&
+                session.Current.GuestResult=="coop.occupied", "same plot");
             yield return Checkpoint("collision");
             if (!host) view.Place(WorkKind.TowerUpgrade, Tower);
-            yield return Until(() => session.Current.GuestResult.Contains("Material fehlt"), "materials");
+            yield return Until(() => session.Current.GuestResult=="coop.shortage", "materials");
             yield return Checkpoint("materials");
             Require(view.Hud.Builder.Pose==(host ? 2 : 3),"local order result");
             var duration = TimeSpan.FromTicks(SimulationTime.StepDuration.Ticks * 210);
@@ -394,7 +394,7 @@ namespace Grimbel.Map
                 view.Advance(duration);
                 view.SaveOrLoad(false);
             }
-            yield return Until(() => session.Current.Event == "Gespeichert", "save");
+            yield return Until(() => session.Current.Event == "coop.saved", "save");
             string saved = Fingerprint();
             Require(view.Board.Sections.Single().Progress is > 0 and < 600, "unfinished wall");
             yield return Checkpoint("saved");
@@ -410,7 +410,7 @@ namespace Grimbel.Map
             Require(host || view.Models.Audio.Plays==sounds,"guest audio replay");
             sounds=view.Models.Audio.Plays;
             if (host) view.SaveOrLoad(true);
-            yield return Until(() => session.Current.Event == "Geladen", "load");
+            yield return Until(() => session.Current.Event == "coop.loaded", "load");
             Require(saved == Fingerprint(), "save mismatch");
             yield return Checkpoint("loaded");
             Require(view.Models.Audio.Plays==sounds,"load audio replay");
