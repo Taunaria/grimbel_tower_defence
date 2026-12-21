@@ -101,8 +101,9 @@ namespace Grimbel.Map
             Primary(end ? "Neustart" : game.Paused ? game.Step==0 ? "Start" : "Weiter" : "Pause",
                 end ? "R" : "Leertaste",view.Toggle);
             var marked=bill==null ? new List<int>() : Enumerable.Range(view.CellSelected,view.Length).ToList();
+            // The standalone V5 fixture has no vegetation layer to mask.
             Markers(game,map,view.Kind==WorkKind.Terrain ? WorkKind.Trench : view.Kind,marked,
-                view.CellSelected,(_,i)=>GroundSession.Editable(i) || view.Kind!=WorkKind.Terrain,models,bill?.Route);
+                view.CellSelected,(_,i)=>GroundSession.Editable(i) || view.Kind!=WorkKind.Terrain,models,bill?.Route,plants:null);
         }
     }
 }

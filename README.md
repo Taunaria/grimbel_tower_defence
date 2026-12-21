@@ -186,6 +186,11 @@ zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
   Reservierung. LAN und Heimatdorf behalten ihre bisherigen Regeln.
 - Der automatische Playerlauf mit `-checkLastGap` prüft auch den Übergang
   über die Kachelgrenze bei (14,7), das Ufer und Abbrüche (`G7 PASS`).
+  Nach Graben, Erdwall, Rampe, Uferdurchstich und Planieren vergleicht
+  er für alle 352 Felder die Auswahl, die Trefferhöhe und die Wegkosten
+  vor und nach einem Kamerawechsel. Pro Schritt prüft er zusätzlich, ob
+  die Karte nach dem Laden dieselben Bytes und Wegkosten liefert.
+  Im Protokoll stehen fünf `T5`-Zeilen und am Ende `PlaytestCheck passed`.
   Die [frühere Vergleichsprobe](Tests/Ground/README.md) beschreibt den
   getrennten Test für Reparatur und Speichern.
 

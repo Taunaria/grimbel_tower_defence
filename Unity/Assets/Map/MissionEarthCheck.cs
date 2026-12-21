@@ -10,6 +10,46 @@ namespace Grimbel.Map
 {
     public sealed partial class PlaytestCheck
     {
+        // Check the published terrain, including unchanged tiles. A camera change
+        // may hide detail, but must never move a collider or change a route.
+        void CheckTerrainView(GapView land, string stage)
+        {
+            var state=JsonUtility.ToJson(view.Game.Capture());
+            var saved=land.Map.Save();
+            var loaded=LastGap.Load(saved);
+            Require(saved.SequenceEqual(loaded.Save()),stage+" map round trip");
+            var heights=new float[Count];
+            var costs=new int[4*Count];
+            int[] offsets={-1,1,-Width,Width};
+            void Sample(bool first)
+            {
+                for(int i=0;i<Count;i++)
+                {
+                    var ray=new Ray(new Vector3(i%Width+.5f,10,i/Width+.5f),Vector3.down);
+                    Require(land.Pick(ray)==i,stage+" pick "+i);
+                    Require(Physics.Raycast(ray,out var hit,12),stage+" collider "+i);
+                    if(first) heights[i]=hit.point.y;
+                    else Require(heights[i]==hit.point.y,stage+" height "+i);
+                    for(int d=0;d<offsets.Length;d++)
+                    {
+                        int j=i+offsets[d];
+                        Require(loaded.TravelCost(i,j)==land.Map.TravelCost(i,j),stage+" loaded path "+i);
+                        if((uint)j>=Count || Math.Abs(i%Width-j%Width)>1) continue;
+                        int cost=view.Game.Construction.TravelCost(i,j);
+                        if(first) costs[4*i+d]=cost;
+                        else Require(costs[4*i+d]==cost,stage+" path "+i);
+                    }
+                }
+            }
+            Sample(true);
+            view.FrameLook(20,.8f);
+            Sample(false);
+            view.Frame();
+            Require(state==JsonUtility.ToJson(view.Game.Capture()) && saved.SequenceEqual(land.Map.Save()),
+                stage+" camera changed simulation");
+            Debug.Log($"T5 {stage} tick={view.Game.Step} fields={Count} loadedCosts={4*Count}");
+        }
+
         IEnumerator CheckEarth()
         {
             var land=GetComponent<GapView>();
@@ -121,6 +161,7 @@ namespace Grimbel.Map
             Tick();
             Require(view.Board.Sections[0].State==WorkState.Walking && earth.Soil==0 && revision==0,"approach");
             yield return Until(4);
+            CheckTerrainView(land,"trench");
             Require(earth.Free==108 && strip.All(land.Map.IsTrench),"tile crossing");
             Require(view.PlaceEarth(Brush.Erdwall,Cell(16,7)) && earth.Reserved==18,"wall reserve");
             view.Begin();
@@ -128,9 +169,11 @@ namespace Grimbel.Map
             Require(view.Board.Sections.Last().State==WorkState.NeedsSupport && revision==4,"unguarded wall");
             Require(view.PlaceEarth(Brush.Stützmauer,Cell(16,7),Cell(15,7)),"support at trench");
             yield return Until(5);
+            CheckTerrainView(land,"wall");
             Require(earth.Free==90 && view.Game.Mission.NextCell(Cell(4,7),AttackerKind.Walker)==Cell(4,6),"detour");
             Require(view.PlaceEarth(Brush.Rampe,Cell(12,6)) && earth.Reserved==3,"ramp reserve");
             yield return Until(6);
+            CheckTerrainView(land,"ramp");
             Require(earth.Free==90 && earth.Reserved==0,"ramp balance");
             var dry=land.Map;
             Require(view.PlaceEarth(Brush.Graben,shore,shore-1,shore-2,shore-2+Width),"shore bend");
@@ -145,6 +188,7 @@ namespace Grimbel.Map
             view.Change(WorkAction.Prioritize);
             view.Change(WorkAction.Resume);
             yield return Until(10);
+            CheckTerrainView(land,"shore");
             Require(earth.Free==198 && land.Map.IsTrench(shore),"shore completion");
             Require(land.Map.HasPondWater(shore-2+Width),"dry pond branch");
             // Exercise the same presentation rollback as a rejected terrain commit.
@@ -186,6 +230,7 @@ namespace Grimbel.Map
                 for(int i=0;i<180 && land.Map.Revision==before;i++) view.Advance(SimulationTime.StepDuration);
                 Require(land.Map.Revision==before+1 && view.Earth.Reserved==0,"complete "+tool);
                 CheckTiles(cell);
+                if(tool==Brush.Planieren) CheckTerrainView(land,"level");
             }
             // The final smoothing quote depends on a neighbour. Change that
             // neighbour first while the smoothing order is paused.
