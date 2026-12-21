@@ -28,7 +28,7 @@ namespace Grimbel.Map
             PlayerPrefs.Save();
         }
 
-        bool menu,more;
+        bool more;
         Action menuItems,extraTools;
         readonly Action[] shortcuts=new Action[5];
         int keyboardSlot;
@@ -51,7 +51,7 @@ namespace Grimbel.Map
         Action accepted;
         string question;
         float left, dock;
-        public bool Modal => saveSession!=null || accepted!=null || book || menu || more;
+        public bool Modal => saveSession!=null || flow.Open || book || more;
         public WorkshopKeys Keys => keys;
         private readonly Camera camera;
         private readonly Canvas canvas;
@@ -204,7 +204,7 @@ namespace Grimbel.Map
         public bool Input(Vector3 mouse, bool pressed)
         {
             held=UnityEngine.Input.GetMouseButton(0);
-            if (pressed) { keyboardSlot=0; bookFocus=false; }
+            if (pressed) { keyboardSlot=0; gearFocus=bookFocus=false; }
             var previous=cursor;
             cursor=new Vector2(mouse.x/scale,height-mouse.y/scale);
 #if GRIMBEL_PLAYTEST
@@ -216,6 +216,17 @@ namespace Grimbel.Map
 #endif
             if (pressed || held || cursor!=previous || UnityEngine.Input.anyKey ||
                 UnityEngine.Input.mouseScrollDelta!=Vector2.zero) Builder.Wake(Now);
+            if (flow.Open && !book)
+            {
+                if (pressed)
+                    foreach (var target in menuTargets)
+                        if (target.area.Contains(cursor))
+                        {
+                            flow.Activate(target.id);
+                            break;
+                        }
+                return true;
+            }
             for (int i=buttons.Count-1;i>=0;i--)
                 if (buttons[i].area.Contains(cursor))
                 {
@@ -225,12 +236,28 @@ namespace Grimbel.Map
             return Modal || shields.Exists(r=>r.Contains(cursor));
         }
 
-        public void Ask(string title,Action action) { question=title; accepted=action; book=menu=more=false; }
-        public void Dismiss() { saveSession=null; loadEntry=null; accepted=null; book=menu=more=false; }
+        public void Ask(string title,Action action)
+        {
+            question=title;
+            accepted=action;
+            book=more=false;
+            PushMenu(MenuFlow.Page.Dialog,"cancel");
+        }
+
+        public void Dismiss()
+        {
+            saveSession=null;
+            loadEntry=null;
+            accepted=null;
+            book=more=false;
+            flow.Clear();
+            menuTargets.Clear();
+            buttons.Clear();
+        }
         public void Reset()
         {
             Dismiss();
-            bookFocus=false;
+            gearFocus=bookFocus=false;
             ResetMotion();
             ForgetReactions();
             keyboardSlot=0;
@@ -245,11 +272,21 @@ namespace Grimbel.Map
 #endif
         }
 
-        public bool ReadOverlay(Func<KeyCode,bool> down=null)
+        public bool ReadOverlay(Func<KeyCode,bool> down=null,Func<KeyCode,bool> modifier=null)
         {
             down ??= UnityEngine.Input.GetKeyDown;
             if (saveSession!=null) { SaveInput(down,UnityEngine.Input.inputString); return true; }
-            if (down(KeyCode.F3)) ToggleDiagnostic();
+            if (flow.Open && !book)
+            {
+                ReadMenu(down,modifier ?? UnityEngine.Input.GetKey);
+                return true;
+            }
+            if (!Modal && (down(KeyCode.O) || gearFocus && down(KeyCode.Return)))
+            {
+                OpenWorkshop();
+                return true;
+            }
+            if ((!Modal || book) && down(KeyCode.F3)) ToggleDiagnostic();
             if (book)
             {
                 ReadBook(down);
@@ -260,14 +297,9 @@ namespace Grimbel.Map
                 OpenBook();
                 return true;
             }
-            if (menu && bookFocus && down(KeyCode.Return))
-            {
-                OpenBook();
-                return true;
-            }
             if (!Modal)
             {
-                if (UnityEngine.Input.anyKeyDown) bookFocus=false;
+                if (UnityEngine.Input.anyKeyDown) gearFocus=bookFocus=false;
                 return false;
             }
             if (down(KeyCode.Escape)) Dismiss();
@@ -311,6 +343,8 @@ namespace Grimbel.Map
             buttons.Clear();
             // Hide underlying type as the canvas pools all text above the pictures.
             for (int i=0;i<texts;i++) labels[i].enabled=false;
+            // The workshop replaces the HUD. Do not leave empty signs around its edges.
+            if (flow.Open && !book) images=0;
             Box(0,0,width,height,new Color(0,0,0,.62f));
             if (saveSession!=null) { DrawSaves(); return; }
             if (book)
@@ -318,30 +352,12 @@ namespace Grimbel.Map
                 DrawBook();
                 return;
             }
+            if (flow.Open) { DrawMenu(); return; }
             float x=width/2-270,y=height/2-120;
-            if (menu) Panel(x,y-48,540,288);
-            else Panel(x,y,540,more ? 285 : 240);
-            if (menu || more)
-            {
-                if (menu)
-                {
-                    Button(x+31,y,68,43,"−",()=>ChangeLevel(-10));
-                    Label(x+99,y+8,342,EffectLevel==0 ? T("missionHud.effects.muted") : T("missionHud.effects", ("level", EffectLevel)),18,Paper,true,true);
-                    Button(x+441,y,68,43,"+",()=>ChangeLevel(10));
-                }
-                Label(x+24,y+(menu ? -36 : 12),490,more ? T("missionHud.more.earthworks") : T("missionHud.workshop.options"),23,Gold,true,true);
-                if (more) extraTools?.Invoke();
-                else menuItems?.Invoke();
-                if (menu) Option(6,Speech ? T("missionHud.quips.off") : T("missionHud.quips.on"),ToggleSpeech);
-                Button(menu ? x+275 : x+155,y+(more ? 230 : 185),230,41,T("missionHud.back.esc"),Dismiss);
-            }
-            else
-            {
-                Label(x+20,y+48,500,question,22,Paper,true,true);
-                Label(x+20,y+88,500,T("missionHud.this.takes.effect.immediately"),16,Soft,false,true);
-                Button(x+45,y+152,210,48,T("missionHud.cancel.esc"),Dismiss);
-                Button(x+285,y+152,210,48,T("missionHud.confirm"),()=>{ var action=accepted; Dismiss(); action(); },true);
-            }
+            Panel(x,y,540,285);
+            Label(x+24,y+12,490,T("missionHud.more.earthworks"),23,Gold,true,true);
+            extraTools?.Invoke();
+            Button(x+155,y+230,230,41,T("missionHud.back.esc"),Dismiss);
         }
 
         private static string Title(WorkKind kind) => kind switch

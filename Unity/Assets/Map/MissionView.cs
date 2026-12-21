@@ -698,14 +698,8 @@ namespace Grimbel.Map
             return true;
         }
 
-        public void Update()
+        void ReadViewKeys()
         {
-            if (NetworkScreen()) { models.Audio?.Reset(); return; }
-            if (session == null && !hud.Modal && Input.GetKeyDown(KeyCode.N))
-            {
-                OpenNetwork();
-                return;
-            }
             bool focus = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             bool outline = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
             if (Input.GetKeyDown(KeyCode.F6)) SelectLook(focus || outline ? Look.C : Look.A);
@@ -720,7 +714,18 @@ namespace Grimbel.Map
                 else SelectLook(Look.C,focus ? Focus.Strong : Focus.Sharp);
             }
             if (focus && Input.GetKeyDown(KeyCode.F10)) SelectLook(Look.C,Focus.Mask);
+        }
+
+        public void Update()
+        {
+            if (NetworkScreen()) { models.Audio?.Reset(); return; }
             bool modal=hud.ReadOverlay();
+            if (!modal) ReadViewKeys();
+            if (session == null && !modal && Input.GetKeyDown(KeyCode.N))
+            {
+                OpenNetwork();
+                return;
+            }
             if (Coop != null)
             {
                 if (!modal && Coop.Host && (Input.GetKeyDown(KeyCode.F5) || Input.GetKeyDown(KeyCode.F9)))

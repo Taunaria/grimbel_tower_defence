@@ -31,6 +31,29 @@ Vorrang vor der unterstützten Systemsprache. Sonst gilt Deutsch. Die
 Testsprachen enthalten keine Sprachaufnahmen. Für den künftigen
 Einstellungsdialog bleiben Untertitel und Audio getrennt.
 
+### Werkstattmenü und Schriftgröße
+
+In der Partie öffnet das Zahnrad oder **O** die Werkstatt. Mit **Tab** und
+**Umschalt+Tab** den mintfarbenen Fokus bewegen. **Enter**, **Leertaste**
+oder ein Klick aktivieren den Eintrag. Unter **Menüschrift** 100 % oder 125 %
+wählen. Gold markiert die Auswahl. **English** bzw. **Deutsch** wechselt
+die Sprache sofort, ohne Auswahl oder Fokus zu verschieben. **Vorschau**
+zeigt ein Beispiel. **Übernehmen** öffnet die Rückfrage mit dem Fokus auf
+**Abbrechen**. Bestätigen ändert die Schrift des Werkstattmenüs für die
+aktuelle Sitzung. Die übrigen Spielanzeigen behalten ihre bisherige Größe.
+
+**Escape** verlässt jeweils nur den obersten Dialog oder die aktuelle
+Menüebene. Im Spiel öffnet **Enter** die Werkstatt wieder, solange das
+Zahnrad fokussiert ist. Die Simulation folgt währenddessen den bisherigen
+Pausenregeln.
+
+Der Mac-Prüfbuild unterstützt `-checkLastGap -menuOnly` mit denselben
+Fenster- und Protokolloptionen wie der vollständige Prüflauf. Für 1280 × 720,
+1440 × 900 und 1920 × 1080 jeweils ein eigenes Protokollverzeichnis verwenden.
+Der Lauf prüft beide Sprachen, Rückwege, Dialogsperre, Fokus und Textgrenzen
+mit 100 % und 125 % sowie künstlich verlängerten Texten. Er schreibt
+`Menu-*.jpg` und `Workshop-*.jpg` in den Unterordner `LastGap`.
+
 ### Texte ergänzen
 
 1. Im Ordner `Unity/Assets/Resources/Language/` die UTF-8-Tabellen

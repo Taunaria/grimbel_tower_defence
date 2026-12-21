@@ -560,3 +560,14 @@ workshopKeys.wall	Tastenzuweisung	Mauer {x}/{y}
 workshopKeys.watchtower	Tastenzuweisung	Wachturm
 workshopKeys.workshop	Tastenzuweisung	Bauhütte
 terrain.invalid	Fehler bei der Geländevorschau	Geländeänderung nicht möglich
+menu.size	Werkstatt · Menüanzeige	Menüschrift
+menu.preview	Werkstatt · Menüanzeige	Vorschau
+menu.apply	Werkstatt · Menüanzeige	Übernehmen
+menu.percent	Werkstatt · Menüanzeige	{size} %
+menu.sampleTitle	Werkstatt · Menüanzeige	Schriftgröße · {size} %
+menu.hint	Werkstatt · Menüanzeige	Wähle die Schriftgröße für das Werkstattmenü. Tab bewegt den Fokus, Enter wählt aus.
+menu.sample	Werkstatt · Menüanzeige	Der Kessel wird angegriffen! Schließe die Lücke in der Mauer, bevor die nächste Welle kommt.
+menu.keep	Werkstatt · Menüanzeige	{size} % für das Werkstattmenü übernehmen?
+menu.scope	Werkstatt · Menüanzeige	Gilt für diese Partie.
+menu.quieter	Werkstatt · Menüanzeige	−
+menu.louder	Werkstatt · Menüanzeige	+

@@ -40,22 +40,15 @@ namespace Grimbel.Map
             Label(x+765,28,305,T("workshopBar.reserved.stone.wood", ("stone", local.Sum(s=>s.Reserved.Stone)), ("wood", local.Sum(s=>s.Reserved.Wood))),14,Soft,true,true);
             Paint(weather && game.Construction.CrossingState==Crossing.Ice ? Art.Frost : Art.Sonne,x+1100,9,41,41);
             var options=new Rect(x+1153,2,58,56);
-            buttons.Add((options,()=>menu=true));
+            buttons.Add((options,OpenWorkshop));
             Paint(options.Contains(cursor) ? Art.Auswahl : Art.Normal,options.x,2,56,56);
             Paint(Art.Optionen,options.x+11,13,34,34);
+            if (gearFocus && !Modal) FocusFrame(options);
             menuItems=()=>{
                 Option(5,Reduced ? T("workshopBar.enable.motion") : T("workshopBar.reduce.motion"),ToggleMotion);
                 Option(0,grid ? T("workshopBar.grid.off.g") : T("workshopBar.grid.on.g"),toggle);
                 if (!game.IsHome) Option(1,paths ? T("workshopBar.routes.off") : T("workshopBar.routes.on"),()=>paths=!paths);
             };
-        }
-
-        void Option(int slot,string label,Action action)
-        {
-            Button(width/2-239+244*(slot%2),height/2-74+45*(slot/2),234,43,label,()=>{
-                Dismiss();
-                action();
-            });
         }
 
         internal static long Deadline(GameSimulation game)
@@ -240,10 +233,7 @@ namespace Grimbel.Map
                 if (!guest) Button(left+510,10,212,37,T("workshopBar.to.mission.h"),view.SwitchVillage);
                 else
                 {
-                    menuItems+=()=>{
-                        if (bookFocus) FocusFrame(new Rect(width/2+2,height/2-77,240,49));
-                        Option(1,T("workshopBar.field.guide.f"),()=>OpenBook(true));
-                    };
+                    menuItems+=()=>Option(1,T("workshopBar.field.guide.f"),OpenBook);
                     Sign(left+365,dock+48,490,50);
                     Label(left+379,dock+60,462,T("workshopBar.q.e.rotate.wheel.to"),18,Paper,true,true);
                     Overlay(game,true);

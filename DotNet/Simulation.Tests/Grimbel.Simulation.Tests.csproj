@@ -5,6 +5,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Unity/Assets/Map/MenuFlow.cs" />
     <Compile Include="../../Unity/Assets/Map/LanguageCatalog.cs" />
     <EmbeddedResource Include="../../Unity/Assets/Resources/Language/*.txt" LogicalName="%(Filename)%(Extension)" WithCulture="false" />
     <Compile Include="../../Unity/Assets/Map/LanArchive.cs" />

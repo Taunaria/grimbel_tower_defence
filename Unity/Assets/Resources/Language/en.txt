@@ -560,3 +560,14 @@ workshopKeys.wall	Tastenzuweisung	Wall {x}/{y}
 workshopKeys.watchtower	Tastenzuweisung	Watchtower
 workshopKeys.workshop	Tastenzuweisung	Workshop
 terrain.invalid	Fehler bei der Geländevorschau	Cannot change terrain
+menu.size	Werkstatt · Menüanzeige	Menu text
+menu.preview	Werkstatt · Menüanzeige	Preview
+menu.apply	Werkstatt · Menüanzeige	Apply
+menu.percent	Werkstatt · Menüanzeige	{size}%
+menu.sampleTitle	Werkstatt · Menüanzeige	Text size · {size}%
+menu.hint	Werkstatt · Menüanzeige	Choose the workshop menu text size. Press Tab to move focus and Enter to select.
+menu.sample	Werkstatt · Menüanzeige	The cauldron is under attack! Close the gap in the wall before the next wave arrives.
+menu.keep	Werkstatt · Menüanzeige	Use {size}% for the workshop menu?
+menu.scope	Werkstatt · Menüanzeige	Applies to this session.
+menu.quieter	Werkstatt · Menüanzeige	−
+menu.louder	Werkstatt · Menüanzeige	+

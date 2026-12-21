@@ -16,7 +16,7 @@ namespace Grimbel.Map
         Materials stock;
         bool visitor => mode==BookMode.Home && reader==Reader.Guest;
         bool compact => scale<.95f || Words.Current.Expanded;
-        bool bookFocus,fromMenu,reversePage;
+        bool bookFocus,reversePage;
         Chapter chapter;
         int focus;
         int Chapters => mode is BookMode.Home or BookMode.Ground ? 1 : 2;
@@ -35,7 +35,7 @@ namespace Grimbel.Map
             if (mode==next && reader==role) return;
             mode=next;
             reader=role;
-            fromMenu=bookFocus=false;
+            bookFocus=false;
             RestoreChapter();
         }
 
@@ -47,11 +47,9 @@ namespace Grimbel.Map
             focus=Index;
         }
 
-        void OpenBook() => OpenBook(menu);
-        void OpenBook(bool viaMenu)
+        void OpenBook()
         {
-            fromMenu=viaMenu;
-            menu=bookFocus=false;
+            gearFocus=bookFocus=false;
             book=true;
             buttons.Clear();
             openedAt=Now;
@@ -62,7 +60,7 @@ namespace Grimbel.Map
         void CloseBook()
         {
             book=false;
-            menu=fromMenu;
+            menuTargets.Clear();
             bookFocus=true;
             buttons.Clear();
         }

@@ -89,7 +89,7 @@ namespace Grimbel.Map
                 Frame(0);
                 Click(1180,height-30);
                 Frame(.01);
-                Click(730,height/2-36);
+                hud.ClickMenu("option5");
                 Frame(.02);
                 Require(!hud.Modal && hud.Reduced==reduced,"workshop setting");
                 Click(344,114); // inside top left of first tile
@@ -137,9 +137,9 @@ namespace Grimbel.Map
             float height=Screen.height/Mathf.Min(Screen.width/1220f,Screen.height/720f);
             Click(1180,height-30);
             view.Frame();
-            Click(405,height/2+99);
+            hud.ClickMenu("down");
             Require(hud.Modal && hud.EffectLevel==0,"mute");
-            Click(815,height/2+99);
+            hud.ClickMenu("up");
             Require(hud.Modal && hud.EffectLevel==10,"unmute");
             hud.Dismiss();
             void Steps(int count)
@@ -212,6 +212,12 @@ namespace Grimbel.Map
                 yield break;
             }
 
+            yield return CheckMenu(initial);
+            if (Environment.GetCommandLineArgs().Contains("-menuOnly"))
+            {
+                Application.Quit(0);
+                yield break;
+            }
 #if GTD_G7
             yield return CheckEarth();
 #endif
@@ -360,7 +366,7 @@ namespace Grimbel.Map
                 Click(1100, 72);
                 yield return rendered;
                 Require(view.Hud.Modal && view.Game.Mission.Finished,"restart guard");
-                Click(730,Screen.height/(2*Mathf.Min(Screen.width/1220f,Screen.height/720f))-55);
+                view.Hud.ClickMenu("confirm");
                 yield return rendered;
                 Require(JsonUtility.ToJson(view.Game.Capture()) == initial &&
                     !view.Models.Gate.activeSelf && !view.Models.Upgrade.activeSelf, kind + " restart");
@@ -370,17 +376,20 @@ namespace Grimbel.Map
             float screenHeight=Screen.height/Mathf.Min(Screen.width/1220f,Screen.height/720f);
             Click(1180,screenHeight-30);
             yield return rendered;
-            Click(490,screenHeight/2-36);
+            view.Hud.ClickMenu("option4");
             yield return rendered;
             Require(view.Hud.Modal,"ground guard");
-            Click(490,screenHeight/2-55);
+            view.Hud.ClickMenu("cancel");
             yield return rendered;
-            Require(!view.Hud.Modal && initial==JsonUtility.ToJson(view.Game.Capture()),"cancel ground");
+            Require(view.Hud.Modal && initial==JsonUtility.ToJson(view.Game.Capture()),"cancel ground");
+            view.Hud.ClickMenu("back");
+            yield return rendered;
+            Require(!view.Hud.Modal,"ground menu return");
             Click(1180,screenHeight-30);
             yield return rendered;
-            Click(490,screenHeight/2-36);
+            view.Hud.ClickMenu("option4");
             yield return rendered;
-            Click(730,screenHeight/2-55);
+            view.Hud.ClickMenu("confirm");
             var land=GetComponent<GapView>();
             float deadline=Time.realtimeSinceStartup+45;
             while (land.Ground==null || !land.Ground.Ready)

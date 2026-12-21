@@ -343,7 +343,7 @@ namespace Grimbel.Map
                 float scale=Mathf.Min(Screen.width/1220f,Screen.height/720f);
                 view.HandleHud(new Vector3(Screen.width/2f+570*scale,Screen.height-30*scale),true);
                 yield return rendered;
-                view.HandleHud(new Vector3(Screen.width/2f+120*scale,Screen.height/2f+54*scale),true);
+                hud.ClickMenu("option1");
             }
             else hud.BookKey(KeyCode.F1);
             yield return rendered;

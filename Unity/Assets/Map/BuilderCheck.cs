@@ -114,7 +114,7 @@ namespace Grimbel.Map
             hud.TestTime=450;
             yield return rendered;
             Require(hud.Modal && builder.Pose==0,"menu sleep");
-            Click(490,height/2-80);
+            hud.ClickMenu("option6");
             yield return rendered;
             Require(!hud.Speech && !hud.Reduced && !hud.Modal,"independent speech setting");
             hud.Speech=true;
