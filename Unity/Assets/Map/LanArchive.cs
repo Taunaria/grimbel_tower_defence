@@ -74,7 +74,7 @@ namespace Grimbel.Map
             NewParty();
         }
 
-        public void NewParty()
+        LanSeat[] Roster(LanLineup lineup)
         {
             var list = new List<LanSeat>();
             void Add(CoopSeat role, LanTeam team, string name, string profile)
@@ -88,7 +88,12 @@ namespace Grimbel.Map
             Add(CoopSeat.Host, lineup.Host, room.HostName, room.LocalProfile);
             Add(CoopSeat.Guest, lineup.Guest, room.GuestName, room.GuestProfile);
             Add(CoopSeat.Partner, lineup.Computer, lineup.Partner.Name, "AI");
-            seats = list.ToArray();
+            return list.ToArray();
+        }
+
+        public void NewParty()
+        {
+            seats = Roster(lineup);
             binding = null;
             Party = Guid.NewGuid().ToString("N");
             lastAuto = lastPath = null;
@@ -134,6 +139,10 @@ namespace Grimbel.Map
                 ("party", Party.Substring(0,6)), ("number", Number));
             public long Number, Time;
             public string Id;
+            internal string Title, ErrorKey, Checksum;
+            internal LanOptions Rules;
+            internal LanLineup Lineup;
+            internal long Step;
             internal string Binding, PreviousName, PreviousProfile, CandidateName, CandidateProfile;
             public bool NeedsConfirmation => PreviousProfile != CandidateProfile;
         }
@@ -141,33 +150,65 @@ namespace Grimbel.Map
         public static bool FileError(Exception e) => e is IOException or UnauthorizedAccessException
             or InvalidDataException or ArgumentException or FormatException or OverflowException;
 
-        LanSave Read(string path, out GameSimulation game)
+        LanSave Read(string path, out GameSimulation game, Entry preview = null, string checksum = null)
         {
             string text = File.ReadAllText(path, Encoding.UTF8);
             int split = text.IndexOf('\n');
             if (split != 44 || Hash(Encoding.UTF8.GetBytes(text.Substring(split+1))) != text.Substring(0,split))
                 throw new InvalidDataException("Beschädigter Spielstand");
+            if (checksum != null && text.Substring(0,split) != checksum) throw new InvalidDataException();
             var save = decode(text.Substring(split+1));
             if (save == null || save.Schema != Schema || save.GameVersion != version ||
-                save.Options != options || save.Strength != lineup.Partner.Strength || save.Style != lineup.Partner.Style ||
-                save.Seats?.Length != seats.Length || !Guid.TryParseExact(save.Id,"N",out _) ||
+                save.Snapshot?.Version != SimulationSnapshot.CurrentVersion ||
+                save.Snapshot.RuleVersion != LastGapMission.Version)
+                throw new InvalidDataException("resume.version");
+            if (!LanOptions.TryRead(save.Options, out var rules) || save.Snapshot.MapId != LastGap.Id)
+                throw new InvalidDataException("resume.map");
+            var roster = seats;
+            var layout = lineup;
+            if (preview != null)
+            {
+                if (!room.HasMap(rules)) throw new InvalidDataException("resume.map");
+                if (!LanRoom.Valid(save.Title) || save.Seats == null || save.Seats.Length is < 2 or > 3 ||
+                    save.Seats.Any(s=>s==null)) throw new InvalidDataException();
+                var team = save.Seats[0].Team;
+                var guest = Array.Find(save.Seats,s=>s.Role==CoopSeat.Guest);
+                var bot = Array.Find(save.Seats,s=>s.Role==CoopSeat.Partner);
+                layout = new LanLineup(team,guest?.Team ?? LanTeam.None,bot?.Team ?? LanTeam.None,
+                    new CoopPartner(save.Strength,save.Style));
+                var second = save.Snapshot.Allies;
+                if (save.Snapshot.Construction?.Separate == true)
+                    layout = second == CoopOrders.DefaultAllies && layout.Count(team)==2
+                        ? layout.WithVillage(team,VillageMode.Separate)
+                        : layout.WithAssignment(new VillageAssignment(layout.Members & ~second,second));
+                if (rules.Definition.Conflict(layout,guest!=null)!=null) throw new InvalidDataException();
+                roster = Roster(layout);
+                preview.Rules = rules;
+                preview.Lineup = layout;
+                preview.Step = save.Snapshot.Step;
+                preview.Title = save.Title;
+                preview.Checksum = text.Substring(0,split);
+            }
+            if ((preview == null && save.Options != options) ||
+                save.Strength != layout.Partner.Strength || save.Style != layout.Partner.Style ||
+                save.Seats?.Length != roster.Length || !Guid.TryParseExact(save.Id,"N",out _) ||
                 !Guid.TryParseExact(save.Party,"N",out _) || save.Number <= 0 ||
+                save.UtcTicks <= 0 || save.UtcTicks > DateTime.MaxValue.Ticks ||
                 string.IsNullOrWhiteSpace(save.Name) || save.Name.Length > 24 ||
-                !LanOptions.TryRead(save.Options, out var rules) ||
-                save.Snapshot?.Mission?.Rules?.BuildSeconds != rules.BuildSeconds ||
-                save.Snapshot.Mission.Rules.ThawStep != 0 || save.Snapshot.Allies != lineup.Allies ||
-                save.Snapshot.Construction?.Separate != lineup.Separate)
+                save.Snapshot.Mission?.Rules?.BuildSeconds != rules.BuildSeconds ||
+                save.Snapshot.Mission.Rules.ThawStep != 0 || save.Snapshot.Allies != layout.Allies ||
+                save.Snapshot.Construction?.Separate != layout.Separate)
                 throw new InvalidDataException("Version, Karte oder Regeln passen nicht");
-            for (int i=0; i<seats.Length; i++)
+            for (int i=0; i<roster.Length; i++)
             {
                 var slot = save.Seats[i];
-                if (slot == null || slot.Role != seats[i].Role || slot.Team != seats[i].Team ||
-                    slot.Village != seats[i].Village || slot.Rights != seats[i].Rights ||
+                if (slot == null || slot.Role != roster[i].Role || slot.Team != roster[i].Team ||
+                    slot.Village != roster[i].Village || slot.Rights != roster[i].Rights ||
                     !string.IsNullOrEmpty(slot.Substitute) ||
                     (slot.Role == CoopSeat.Guest
                         ? !ProfileId(slot.Owner) || !ProfileId(slot.Manager) || slot.Owner == room.LocalProfile ||
                           slot.Manager == room.LocalProfile || !LanRoom.Valid(slot.Name)
-                        : slot.Owner != seats[i].Owner || slot.Manager != seats[i].Manager))
+                        : slot.Owner != roster[i].Owner || slot.Manager != roster[i].Manager))
                     throw new InvalidDataException("Andere Besetzung oder Dorfwahl");
             }
             game = GameSimulation.Restore(save.Snapshot, LastGapMission.Version);
@@ -240,7 +281,7 @@ namespace Grimbel.Map
 
         // Try each candidate independently. A torn or newer file cannot hide the
         // previous good save. Never fall back silently or load by display name.
-        List<Entry> Scan(string directory, out int skipped)
+        List<Entry> Scan(string directory, out int skipped, bool browse = false)
         {
             var found = new List<Entry>();
             skipped = 0;
@@ -248,21 +289,45 @@ namespace Grimbel.Map
             {
                 try
                 {
-                    var s = Read(path, out _);
+                    var entry = new Entry();
+                    var s = Read(path, out _, browse ? entry : null);
                     if (s.Party != Path.GetFileName(directory)) throw new InvalidDataException();
                     var current = Resolve(s);
                     var guest = Array.Find(s.Seats,seat => seat.Role == CoopSeat.Guest);
-                    found.Add(new Entry { Binding=current, PreviousName=guest?.Name, PreviousProfile=guest?.Manager,
-                        CandidateName=room.GuestName, CandidateProfile=guest == null ? null : room.GuestProfile,
-                        Path=path, Party=s.Party, Number=s.Number, Id=s.Id, Time=s.UtcTicks,
-                        Name=s.Name, Reason=s.Reason, Wave=s.Snapshot.Mission.Wave });
+                    entry.Binding = current;
+                    entry.PreviousName = guest?.Name;
+                    entry.PreviousProfile = guest?.Manager;
+                    entry.CandidateName = room.GuestName;
+                    entry.CandidateProfile = guest == null ? null : room.GuestProfile;
+                    entry.Path = path;
+                    entry.Party = s.Party;
+                    entry.Number = s.Number;
+                    entry.Id = s.Id;
+                    entry.Time = s.UtcTicks;
+                    entry.Name = s.Name;
+                    entry.Reason = s.Reason;
+                    entry.Wave = s.Snapshot.Mission.Wave;
+                    found.Add(entry);
                 }
-                catch (Exception ex) when (FileError(ex)) { skipped++; }
+                catch (Exception ex) when (FileError(ex))
+                {
+                    skipped++;
+                    if (browse) found.Add(new Entry { Party=Path.GetFileName(directory), Path=path,
+                        ErrorKey=ex is InvalidDataException && ex.Message is ("resume.version" or "resume.map")
+                            ? ex.Message : "resume.invalid" });
+                }
             }
             return found;
         }
 
-        public Entry[] Choices(out int skipped, string preferred = null)
+        // One group per party, newest valid save first. Keep unreadable rows visible.
+        internal Entry[][] Parties() => ListEntries(out _,null,true)
+            .GroupBy(e=>e.Party).Select(group=>group.ToArray()).ToArray();
+
+        public Entry[] Choices(out int skipped, string preferred = null) =>
+            ListEntries(out skipped,preferred ?? Party,false);
+
+        Entry[] ListEntries(out int skipped, string preferred, bool browse)
         {
             skipped = 0;
             var list = new List<Entry>();
@@ -270,16 +335,25 @@ namespace Grimbel.Map
                 foreach (string directory in Directory.EnumerateDirectories(root))
                 {
                     if (!Guid.TryParseExact(Path.GetFileName(directory),"N",out _)) continue;
-                    list.AddRange(Scan(directory, out int bad));
+                    list.AddRange(Scan(directory, out int bad,browse));
                     skipped += bad;
                 }
-            return list.OrderByDescending(e => e.Party == (preferred ?? Party))
+            return list.OrderByDescending(e => e.Party == preferred)
                 .ThenByDescending(e => e.Time).ThenByDescending(e => e.Number).ToArray();
+        }
+
+        internal LanArchive ForLobby() => new(root,version,room,encode,decode,write);
+
+        internal void CheckSelection(Entry entry)
+        {
+            var save = Read(entry.Path,out _,checksum:entry.Checksum);
+            if (save.Id != entry.Id || save.Party != entry.Party || Resolve(save) != entry.Binding)
+                throw new InvalidDataException();
         }
 
         public LanSave Load(Entry entry, out GameSimulation game, bool confirmReplacement = false)
         {
-            var saved = Read(entry.Path, out var restored);
+            var saved = Read(entry.Path, out var restored,checksum:entry.Checksum);
             if (saved.Id != entry.Id || saved.Party != entry.Party)
                 throw new InvalidDataException("Spielstand wurde ersetzt");
             var current = Resolve(saved);

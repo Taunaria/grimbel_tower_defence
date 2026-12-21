@@ -582,3 +582,22 @@ profile.confirm	LAN · Profil	Reassign and load
 profile.failed	LAN · Profil	Change failed. Check storage and connection.
 profile.local	LAN · Profil	My profile · {id}
 profile.preparing	LAN · Profil	Preparing local profile …
+resume.title	LAN · Resume	Resume game
+resume.older	LAN · Resume	Earlier saves
+resume.lobby	LAN · Resume	Open lobby
+resume.latest	LAN · Resume	Latest valid
+resume.choose	LAN · Resume	Choose a game
+resume.empty	LAN · Resume	No LAN saves yet.
+resume.invalid	LAN · Resume	Cannot read save or player assignment.
+resume.version	LAN · Resume	Incompatible version. Cannot load this save.
+resume.map	LAN · Resume	Map missing or incompatible with this save.
+resume.changed	LAN · Resume	Save or assignment changed. Choose again.
+resume.warning	LAN · Resume	Some saves are unavailable. See Earlier saves for details.
+resume.party	LAN · Resume	Game {id}
+resume.info	LAN · Resume	{map} · {mode} · Wave {wave}
+resume.time	LAN · Resume	{time:G} · Played {duration} · #{number}
+resume.present	LAN · Resume	{here} of {total} present
+resume.reserved	LAN · Resume	Reserved
+resume.denied	LAN · Resume	This seat is reserved for another profile.
+resume.absent	LAN · Resume	Away, reserved
+resume.wave	LAN · Resume	Co-op · {team} · Wave {wave}

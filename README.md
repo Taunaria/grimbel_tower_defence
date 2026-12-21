@@ -543,12 +543,21 @@ Stand. Mit **F9** und den Pfeiltasten einen Stand wählen, mit **Enter** für
 beide laden. **Esc** bricht ab. Die Befehle stehen auch am Zahnrad.
 Beim Laden geht der ungesicherte Fortschritt der laufenden Partie verloren.
 
-Nach einem Neustart zuerst wieder eine LAN-Partie mit derselben Karte,
-Aufbauzeit, Team- und Dorfaufteilung sowie denselben KI-Einstellungen
-starten. Der Gastgeber lädt dann mit F9. Die Liste zeigt passende Stände
-mit Welle, Datum, kurzer Partiekennung und laufender Nummer. Stände der
-aktuellen Partie kommen zuerst. Nur mit vertrauten Teilnehmern im LAN
-spielen. Beide benötigen einen Build mit derselben LAN-Profilprüfung.
+Nach einem Neustart im Netzwerkmenü **Partie fortsetzen** wählen.
+Pro Partie ist der letzte gültige Stand markiert. **Ältere Spielstände**
+zeigt die einzelnen Sicherungen der gewählten Partie. Tab oder Pfeiltasten
+bewegen den Fokus, Enter wählt die Zeile oder betätigt eine Schaltfläche.
+**Zur Lobby** übernimmt Karte, Regeln und Dörfer. Mit Esc zurückgehen.
+Beschädigte, inkompatible oder nicht zuordenbare Stände lassen sich nicht
+öffnen. Vor dem Start wird der gewählte Stand erneut geprüft.
+
+Der ursprüngliche Gastgeber öffnet die Lobby. Der Gast wählt unter
+**Spiel beitreten** die reservierte Partie und meldet sich mit dem
+zugeordneten Profil an. Erst nach erneuter Bereitschaft des Gastes
+kann der Gastgeber mit **Partie fortsetzen** die Spielzeit weiterlaufen
+lassen. Ein vorhandener KI-Mitspieler ersetzt keinen fehlenden Gast.
+Nur mit vertrauten Teilnehmern im LAN spielen. Beide benötigen einen
+Build mit der Fortsetzungslobby.
 
 Beim ersten Beitritt oder Öffnen einer Lobby entsteht unter
 `Application.persistentDataPath` das persönliche `LanProfile.key`. Diese
@@ -590,7 +599,10 @@ Der erste Durchgang speichert bei laufender Welle und unfertiger Mauer
 und spielt weiter. Nach Ende beider Prozesse lädt der zweite Durchgang
 genau den benannten Stand. `LAN restart passed` erfordert identische
 Protokolle von Gastgeber und Gast für die Schritte 460 bis 520 in beiden
-Durchgängen. Mit `--profiles` anstelle von `--saves` folgen zwei weitere
+Durchgängen. Mit `--continue` anstelle von `--saves` verwendet der zweite
+Durchgang die Spielstandauswahl und LAN-Suche, prüft die erneute Bereitschaft
+und vergleicht die manuelle Sicherung anschließend bytegenau per SHA-256.
+Mit `--profiles` anstelle von `--saves` folgen zwei weitere
 Durchgänge mit neuem Gastprofil. Der erste prüft Abbruch und Bestätigung,
 der zweite lädt denselben alten Stand ohne erneute Rückfrage. Ohne Option
 läuft die bisherige LAN-Prüfung. Die Testprofile im Ausgabeordner sind

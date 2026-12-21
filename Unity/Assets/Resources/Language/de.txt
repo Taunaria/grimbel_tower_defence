@@ -582,3 +582,22 @@ profile.confirm	LAN · Profil	Neu zuordnen und laden
 profile.failed	LAN · Profil	Wechsel fehlgeschlagen. Speicher und Verbindung prüfen.
 profile.local	LAN · Profil	Mein Profil · {id}
 profile.preparing	LAN · Profil	Lokales Profil wird vorbereitet …
+resume.title	LAN · Fortsetzen	Partie fortsetzen
+resume.older	LAN · Fortsetzen	Ältere Spielstände
+resume.lobby	LAN · Fortsetzen	Zur Lobby
+resume.latest	LAN · Fortsetzen	Zuletzt gültig
+resume.choose	LAN · Fortsetzen	Partie auswählen
+resume.empty	LAN · Fortsetzen	Noch keine LAN-Spielstände vorhanden.
+resume.invalid	LAN · Fortsetzen	Spielstand oder Profilzuordnung nicht lesbar.
+resume.version	LAN · Fortsetzen	Andere Version. Dieser Stand kann nicht geladen werden.
+resume.map	LAN · Fortsetzen	Karte fehlt oder passt nicht zum Spielstand.
+resume.changed	LAN · Fortsetzen	Spielstand oder Zuordnung geändert. Bitte neu auswählen.
+resume.warning	LAN · Fortsetzen	Einige Stände sind nicht verfügbar. Details unter „Ältere Spielstände“.
+resume.party	LAN · Fortsetzen	Partie {id}
+resume.info	LAN · Fortsetzen	{map} · {mode} · Welle {wave}
+resume.time	LAN · Fortsetzen	{time:G} · Spielzeit {duration} · #{number}
+resume.present	LAN · Fortsetzen	{here} von {total} anwesend
+resume.reserved	LAN · Fortsetzen	Reserviert
+resume.denied	LAN · Fortsetzen	Dieser Platz ist für ein anderes Profil reserviert.
+resume.absent	LAN · Fortsetzen	Abwesend, reserviert
+resume.wave	LAN · Fortsetzen	Koop · {team} · Welle {wave}

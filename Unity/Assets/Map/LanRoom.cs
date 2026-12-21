@@ -10,7 +10,7 @@ using Grimbel.Simulation;
 
 namespace Grimbel.Map
 {
-    internal enum LanPage { Menu, Search, Address, Connecting, Lobby, Playing, Lost }
+    internal enum LanPage { Menu, Saves, Search, Address, Connecting, Lobby, Playing, Lost }
 
     // Only this layer knows how to discover and admit players. A session gets game frames
     // only after admission and an explicit host start. No gameplay commands are replayed.
@@ -44,7 +44,7 @@ namespace Grimbel.Map
 
         public bool Draw(LanOptions draft, int expectedRevision, double now)
         {
-            if (!Host || Page != LanPage.Lobby || Revision != expectedRevision || now < nextDraw ||
+            if (Resuming || !Host || Page != LanPage.Lobby || Revision != expectedRevision || now < nextDraw ||
                 !draft.Valid || draft.RequiresOpponent != Options.RequiresOpponent) return false;
             var map = LanDraw.Pick(Compatible(draft), lastPlayed, Preview?.Definition.Id, next);
             if (map == null) return false;
@@ -67,8 +67,18 @@ namespace Grimbel.Map
         public bool Ready { get; private set; }
         public bool Started { get; private set; }
         public bool WithPartner => Host && Lineup.Computer != LanTeam.None;
-        bool SoloPartner => WithPartner && GuestName == null;
-        bool GuestSlot => Lineup.Guest == LanTeam.None && Lineup.Count(Lineup.Host) < Options.Seats;
+        bool SoloPartner => WithPartner && Lineup.Guest == LanTeam.None;
+        internal bool HasMap(LanOptions rules) => catalog.Contains(rules.Definition) && rules.Conflict(localMap,null)==null;
+        internal LanArchive.Entry[][] Parties { get; private set; }
+        internal LanArchive ResumeArchive { get; private set; }
+        internal LanSave Saved { get; private set; }
+        internal GameSimulation Restored { get; private set; }
+        internal int? ResumeWave { get; private set; }
+        internal bool Resuming => ResumeWave.HasValue;
+        internal bool GuestHere => admitted && GuestProfile != null;
+        LanArchive.Entry selected;
+        LanArchive browser;
+        bool GuestSlot => Resuming ? Lineup.Guest != LanTeam.None : Lineup.Guest == LanTeam.None && Lineup.Count(Lineup.Host) < Options.Seats;
         public bool Online => (admitted || SoloPartner) && Page == LanPage.Playing;
         public bool CanStart => Host && Page == LanPage.Lobby && MapConflict == null &&
             TeamConflict(Lineup) == null && (SoloPartner || admitted && Ready);
@@ -87,7 +97,7 @@ namespace Grimbel.Map
         LanProfile profile;
         internal string LocalProfile => profile?.Id;
         internal string GuestProfile { get; private set; }
-        internal bool GuestPresent => Host && admitted && GuestProfile != null;
+        internal bool GuestPresent => Host && GuestHere;
         bool admitted, rejecting;
         LanLineup? beforeLeave;
         double deadline, heartbeat;
@@ -110,7 +120,7 @@ namespace Grimbel.Map
 
         public bool Confirm(LanOptions options, int expectedRevision, double now)
         {
-            if (!Host || Page != LanPage.Lobby || expectedRevision != Revision ||
+            if (Resuming || !Host || Page != LanPage.Lobby || expectedRevision != Revision ||
                 !catalog.Contains(options.Definition) || options.RequiresOpponent != Options.RequiresOpponent ||
                 Conflict(options) != null || options.Definition.Conflict(Lineup, GuestName != null) != null ||
                 Preview.HasValue && !Preview.Value.Equals(options)) return false;
@@ -124,7 +134,7 @@ namespace Grimbel.Map
 
         public bool ConfirmTeams(LanLineup lineup, int expectedRevision, double now)
         {
-            if (!Host || Page != LanPage.Lobby || expectedRevision != Revision || MapConflict != null || TeamConflict(lineup) != null)
+            if (Resuming || !Host || Page != LanPage.Lobby || expectedRevision != Revision || MapConflict != null || TeamConflict(lineup) != null)
                 return false;
             if (Lineup.Equals(lineup)) return true;
             Lineup = lineup;
@@ -154,6 +164,12 @@ namespace Grimbel.Map
                 return;
             }
             LeaveFailed = false;
+            Parties = null;
+            selected = null;
+            browser = ResumeArchive = null;
+            Saved = null;
+            Restored = null;
+            ResumeWave = null;
             Dispose();
             Host = Ready = Started = admitted = rejecting = false;
             GuestProfile = join = challenge = id = control = ErrorKey = HostName = GuestName = peerMap = null;
@@ -198,23 +214,71 @@ namespace Grimbel.Map
             }
         }
 
+        internal void Browse(LanArchive archive)
+        {
+            Menu();
+            if (Started || !EnsureProfile()) return;
+            browser = archive;
+            Page = LanPage.Saves;
+            try { Parties = browser.Parties(); }
+            catch (Exception ex) when (LanArchive.FileError(ex))
+            {
+                Parties = Array.Empty<LanArchive.Entry[]>();
+                ErrorKey = "resume.invalid";
+            }
+        }
+
+        internal void BackToSaves() => Browse(browser);
+
+        internal void Resume(LanArchive.Entry entry)
+        {
+            if (Page != LanPage.Saves || entry?.Checksum == null || entry.ErrorKey != null ||
+                !Parties.Any(group=>group.Contains(entry))) return;
+            Title = entry.Title;
+            Options = entry.Rules;
+            Lineup = entry.Lineup;
+            GuestName = entry.PreviousName;
+            selected = entry;
+            ResumeWave = entry.Wave;
+            // The archive used during play must be bound to the saved rules and roster.
+            ResumeArchive = browser.ForLobby();
+            try { ResumeArchive.CheckSelection(entry); }
+            catch (Exception ex) when (LanArchive.FileError(ex))
+            {
+                BackToSaves();
+                ErrorKey = "resume.changed";
+                return;
+            }
+            Listen();
+        }
+
         public void Open()
         {
             Menu();
-            if (!EnsureProfile()) return;
+            if (Started || !EnsureProfile()) return;
+            Listen();
+        }
+
+        void Listen()
+        {
+            ErrorKey = null;
             Host = true;
             HostName = Alias ?? Words.T("lanRoom.default.host");
-            Title = HostName.Length <= 13 ? Words.T("lanRoom.title", ("host", HostName)) : Words.T("lanRoom.default.title");
+            if (!Resuming)
+                Title = HostName.Length <= 13 ? Words.T("lanRoom.title", ("host", HostName)) : Words.T("lanRoom.default.title");
             id = Guid.NewGuid().ToString("N");
             Discovery = new LanDiscovery(true);
             try
             {
                 link = new CoopLink(true, Discovery.Local);
-                LanOptions.TryRead(recall?.Invoke(), out var options, catalog);
-                Options = options;
+                if (!Resuming)
+                {
+                    LanOptions.TryRead(recall?.Invoke(), out var options, catalog);
+                    Options = options;
+                    remember?.Invoke(Options.Encode());
+                }
                 Revision = 1;
                 Page = LanPage.Lobby;
-                remember?.Invoke(Options.Encode());
             }
             catch (SocketException)
             {
@@ -225,7 +289,7 @@ namespace Grimbel.Map
 
         public void Rename(string title)
         {
-            if (Host && Page == LanPage.Lobby && Valid(title))
+            if (!Resuming && Host && Page == LanPage.Lobby && Valid(title))
             {
                 Title = title.Trim();
                 if (admitted) control = Status();
@@ -279,7 +343,7 @@ namespace Grimbel.Map
         string Status()
         {
             string bot = WithPartner ? $"{(int)Lineup.Partner.Strength},{(int)Lineup.Partner.Style}" : "";
-            return $"ROOM|{id}|{GuestProfile}|{Title}|{HostName}|{GuestName}|{(Ready ? 1 : 0)}|{Revision}|{Options.Encode()}|{localMap}|{Lineup.Host}|{Lineup.Village(Lineup.Host)}|{Preview?.Encode()}|{(int)Lineup.Allies}|{bot}";
+            return $"ROOM|{id}|{GuestProfile}|{Title}|{HostName}|{GuestName}|{(Ready ? 1 : 0)}|{Revision}|{Options.Encode()}|{localMap}|{Lineup.Host}|{Lineup.Village(Lineup.Host)}|{Preview?.Encode()}|{(int)Lineup.Allies}|{bot}" + (Resuming ? "|" + ResumeWave.Value.ToString(CultureInfo.InvariantCulture) : "");
         }
 
         public void Toggle(int displayedRevision)
@@ -291,6 +355,22 @@ namespace Grimbel.Map
         public void Start()
         {
             if (!CanStart) return;
+            if (Resuming)
+            {
+                selected.CandidateName = GuestName;
+                selected.CandidateProfile = GuestProfile;
+                try
+                {
+                    Saved = ResumeArchive.Load(selected,out var game);
+                    Restored = game;
+                }
+                catch (Exception ex) when (LanArchive.FileError(ex))
+                {
+                    BackToSaves();
+                    ErrorKey = "resume.changed";
+                    return;
+                }
+            }
             lastPlayed = Options.Definition.Id;
             rememberPlayed?.Invoke(lastPlayed);
             Preview = null;
@@ -331,6 +411,7 @@ namespace Grimbel.Map
                 control = "CHALLENGE|" + challenge;
                 return;
             }
+            else if (!Started && Resuming && verified != selected.PreviousProfile) control = "RESERVED";
             else if (verified == LocalProfile || Started && verified != GuestProfile) control = "FULL";
             else if (Started && Options.Conflict(localMap, f[5]) != null) control = "VERSION";
             else
@@ -347,8 +428,9 @@ namespace Grimbel.Map
                 {
                     GuestName = f[4];
                     Preview = null;
-                    Lineup = beforeLeave.HasValue && verified == GuestProfile ? beforeLeave.Value :
-                        Lineup.WithRoster(Lineup.Host, Lineup.Computer, Lineup.Partner);
+                    if (!Resuming)
+                        Lineup = beforeLeave.HasValue && verified == GuestProfile ? beforeLeave.Value :
+                            Lineup.WithRoster(Lineup.Host, Lineup.Computer, Lineup.Partner);
                     beforeLeave = null;
                     Revision++; // A newly occupied slot is a new lineup, even with the same name.
                     GuestProfile = verified;
@@ -363,9 +445,9 @@ namespace Grimbel.Map
 
         void Receive(string frame, double now, Action<string> game)
         {
-            if (!Host && frame is "FULL" or "VERSION" or "GONE")
+            if (!Host && frame is "FULL" or "VERSION" or "GONE" or "RESERVED")
             {
-                Disconnect(frame == "FULL" ? Full : frame == "VERSION" ? Incompatible : Missing);
+                Disconnect(frame == "RESERVED" ? "resume.denied" : frame == "FULL" ? Full : frame == "VERSION" ? Incompatible : Missing);
                 return;
             }
             if (!Host && Page == LanPage.Connecting && join != null &&
@@ -400,7 +482,16 @@ namespace Grimbel.Map
             if (!Host && !Started && frame.StartsWith("ROOM|", StringComparison.Ordinal))
             {
                 var f = frame.Split('|');
-                if (f.Length != 15 || f[11] is not ("Shared" or "Separate" or "Custom") || f[10] is not ("Blue" or "Red") ||
+                int? wave = null;
+                if (f.Length == 16)
+                {
+                    if (!int.TryParse(f[15],NumberStyles.None,CultureInfo.InvariantCulture,out int value) ||
+                        f[12] != "") throw new InvalidDataException();
+                    wave = value;
+                }
+                if (Revision > 0 && wave != ResumeWave) throw new InvalidDataException();
+                ResumeWave = wave;
+                if (f.Length is not (15 or 16) || f[11] is not ("Shared" or "Separate" or "Custom") || f[10] is not ("Blue" or "Red") ||
                     f[9].Length > 64 || !int.TryParse(f[7], NumberStyles.None, CultureInfo.InvariantCulture, out int revision) ||
                     revision <= 0 || revision < Revision || !LanOptions.TryRead(f[8], out var options, catalog) ||
                     (revision == Revision && !Options.Equals(options)) || !Guid.TryParseExact(f[1], "N", out _) ||
@@ -462,6 +553,14 @@ namespace Grimbel.Map
             {
                 if (!Started)
                 {
+                    if (Resuming)
+                    {
+                        GuestName = selected.PreviousName;
+                        GuestProfile = peerMap = null;
+                        Revision++;
+                        Page = LanPage.Lobby;
+                        return;
+                    }
                     if (GuestName != null)
                     {
                         beforeLeave = Lineup;
@@ -491,7 +590,7 @@ namespace Grimbel.Map
                 Discovery.Tick(now);
                 return;
             }
-            if (Host) Discovery.Tick(now, !Started && !admitted && GuestSlot ? $"GTD|{Version}|{id}|{Title}|{HostName}" : null);
+            if (Host) Discovery.Tick(now, !Started && !admitted && GuestSlot ? $"GTD|{Version}|{id}|{Title}|{HostName}" + (Resuming ? "|reserved" : "") : null);
             if (link == null || (!Host && Page == LanPage.Lost)) return;
             try
             {

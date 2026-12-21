@@ -586,38 +586,95 @@ namespace Grimbel.Map
             yield return rendered;
         }
 
+        IEnumerator ContinueFromMenu(bool host)
+        {
+            if (host)
+            {
+                yield return Shot("resume-menu");
+                Hud.CheckLabels();
+                for (int pass=0;pass<2;pass++)
+                {
+                    yield return Enter("resume");
+                    Hud.CheckLabels();
+                    yield return Shot("parties");
+                    yield return Enter("older");
+                    Hud.CheckLabels();
+                    yield return Shot("history");
+                    Require(Hud.VisibleResult("Mauer am Kessel"),"manual save missing");
+                    yield return Enter("pick1");
+                    yield return Enter("resumeLobby");
+                    Require(room.Resuming && !room.CanStart && !room.GuestPresent,"empty reservation");
+                    if (pass==0)
+                    {
+                        yield return Enter("back");
+                        yield return Enter("back");
+                    }
+                }
+                yield return Shot("reserved");
+                Hud.CheckLabels();
+                Require(Hud.VisibleResult(T("resume.absent")) && room.Restored==null,"premature restore");
+            }
+            yield return Barrier("continue-search");
+            if (!host)
+            {
+                yield return Enter("search");
+                yield return Until(()=>room.Discovery.Games.Any(g=>g.Reserved),"reserved discovery");
+                yield return Shot("reserved-search");
+                Hud.CheckLabels();
+                yield return Enter(room.Discovery.Games.First(g=>g.Reserved).Id);
+            }
+            yield return Until(()=>room.Page==LanPage.Lobby && room.GuestHere,"returning player");
+            yield return Shot("present");
+            Hud.CheckLabels();
+            Require(room.Resuming && !room.Ready && !room.CanStart && view.Coop==null,"started on join");
+            yield return Barrier("continue-present");
+            if (!host) yield return Enter("primary");
+            yield return Until(()=>room.Ready,"fresh readiness");
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Shot("continue-ready");
+            Hud.CheckLabels();
+            Require(view.Coop==null && room.Restored==null && !room.Started,"advanced while waiting");
+            yield return Barrier("continue-ready");
+            if (host) yield return Enter("primary");
+        }
+
         IEnumerator CheckRestart(bool host,bool resume)
         {
             var args=Environment.GetCommandLineArgs();
             bool replace=args.Contains("-replaceProfile") && !args.Contains("-rebound");
             string tag=replace ? "replace" : args.Contains("-rebound") ? "rebound" : resume ? "resume" : "reference";
+            bool fromMenu=args.Contains("-continueLan");
             room.SetAlias(resume ? "Robin" : "Kim");
-            if (host) room.Open();
-            yield return Barrier(tag+"open");
-            if (!host)
+            if (fromMenu) yield return ContinueFromMenu(host);
+            else
             {
-                room.Search(Time.unscaledTimeAsDouble);
-                room.Join("127.0.0.1",Time.unscaledTimeAsDouble);
-            }
-            yield return Until(()=>room.Page==LanPage.Lobby && room.GuestName!=null,"lobby");
-            if (!host)
-            {
-                if (replace)
+                if (host) room.Open();
+                yield return Barrier(tag+"open");
+                if (!host)
                 {
-                    Hud.NetworkClick("details");
-                    yield return Shot("profile-details");
-                    Hud.CheckLabels();
-                    Require(Hud.VisibleResult(room.LocalProfile.Substring(0,10)),"missing profile identifier");
-                    Hud.NetworkClick("details");
+                    room.Search(Time.unscaledTimeAsDouble);
+                    room.Join("127.0.0.1",Time.unscaledTimeAsDouble);
                 }
-                room.Toggle(room.Revision);
+                yield return Until(()=>room.Page==LanPage.Lobby && room.GuestName!=null,"lobby");
+                if (!host)
+                {
+                    if (replace)
+                    {
+                        Hud.NetworkClick("details");
+                        yield return Shot("profile-details");
+                        Hud.CheckLabels();
+                        Require(Hud.VisibleResult(room.LocalProfile.Substring(0,10)),"missing profile identifier");
+                        Hud.NetworkClick("details");
+                    }
+                    room.Toggle(room.Revision);
+                }
+                yield return Until(()=>room.Ready,"ready");
+                if (host) room.Start();
             }
-            yield return Until(()=>room.Ready,"ready");
-            if (host) room.Start();
             yield return Until(()=>view.Coop?.Connected==true,"connected");
             yield return Barrier(tag+"start");
             Require((view.Coop.Archive!=null)==host,"guest archive");
-            if (host)
+            if (host && !fromMenu)
             {
                 if (!resume)
                 {
@@ -665,6 +722,12 @@ namespace Grimbel.Map
                 Require(!Hud.Modal && view.Coop.SaveError==null,"save or load failed");
             }
             yield return Until(()=>view.Game.Step==460,"wave checkpoint");
+            if (fromMenu)
+            {
+                Require(view.Game.Mission.Wave==room.ResumeWave && view.Game.MapId==LastGap.Id &&
+                    view.Game.Allies==room.Lineup.Allies,"restored mission mismatch");
+                Debug.Log($"LanCheck N3 {role} step={view.Game.Step} wave={room.ResumeWave} map={view.Game.MapId} villages={view.Game.Allies}");
+            }
             var wall=view.Board.Sections.Single();
             Require(view.Game.Mission.Phase==MissionPhase.Attack && wall.Progress>0 &&
                 wall.Progress<wall.Order.WorkSteps && wall.Reserved.Stone>0,"partial wall");

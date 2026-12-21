@@ -68,15 +68,21 @@ namespace Grimbel.Map
             Room = room;
             Host = room.Host;
             if (!Host) return;
+            Archive = room.ResumeArchive ?? OpenArchive(room);
+            if (room.Resuming) SetLoaded(room.Saved);
+            room.BeforeLeave = SaveOnExit;
+            Application.wantsToQuit += SaveOnExit;
+        }
+
+        internal static LanArchive OpenArchive(LanRoom room)
+        {
             string root = Application.persistentDataPath;
 #if GRIMBEL_PLAYTEST
             if (Environment.GetCommandLineArgs().Contains("-checkLan"))
                 root = Path.GetDirectoryName(Application.consoleLogPath);
 #endif
-            Archive = new LanArchive(Path.Combine(root,"Lan"), Application.version, room,
+            return new LanArchive(Path.Combine(root,"Lan"), Application.version, room,
                 save => JsonUtility.ToJson(save), JsonUtility.FromJson<LanSave>);
-            room.BeforeLeave = SaveOnExit;
-            Application.wantsToQuit += SaveOnExit;
         }
 
         internal readonly LanArchive Archive;
@@ -118,12 +124,17 @@ namespace Grimbel.Map
                 Debug.LogWarning(SaveError+" · "+ex.Message);
                 return false;
             }
+            SetLoaded(save);
+            replace(Current, game);
+            return true;
+        }
+
+        void SetLoaded(LanSave save)
+        {
             Current = new State { Epoch=Guid.NewGuid().ToString("N"), Snapshot=save.Snapshot,
                 Walking=save.Walking, Shot=save.Shot, Event="coop.loaded" };
             dirty = true;
             SaveErrorKey = ErrorKey = null;
-            replace(Current, game);
-            return true;
         }
 
         public void Reset(GameSimulation game)

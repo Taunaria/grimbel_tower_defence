@@ -29,6 +29,7 @@ namespace Grimbel.Map
             public string Id, Title, Host, Version;
             public IPAddress Address;
             public double Seen;
+            public bool Reserved;
         }
 
         public readonly List<Entry> Games = new();
@@ -83,7 +84,7 @@ namespace Grimbel.Map
         public void Observe(string message, IPAddress source, double now)
         {
             var fields = message.Split('|');
-            if (fields.Length != 5 || fields[0] != "GTD" || fields[1].Length > 80 ||
+            if (fields.Length != 5 && (fields.Length != 6 || fields[5] != "reserved") || fields[0] != "GTD" || fields[1].Length > 80 ||
                 !Guid.TryParseExact(fields[2], "N", out _) || !LanRoom.Valid(fields[3]) ||
                 !LanRoom.Valid(fields[4]) || !Local(source)) return;
             var entry = Games.Find(g => g.Id == fields[2]);
@@ -96,6 +97,7 @@ namespace Grimbel.Map
                 Discoveries++;
             }
             entry.Seen = now;
+            entry.Reserved = fields.Length == 6;
             entry.Version = fields[1];
             entry.Title = fields[3];
             entry.Host = fields[4];

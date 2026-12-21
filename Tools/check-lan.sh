@@ -22,9 +22,16 @@ run_pair() {
     return "$result"
 }
 
-if [[ ${2:-} == --saves || ${2:-} == --profiles ]]; then
+if [[ ${2:-} == --continue || ${2:-} == --saves || ${2:-} == --profiles ]]; then
     run_pair reference- -checkLanSave
-    run_pair resume- -checkLanSave -resumeSave
+    if [[ ${2:-} == --continue ]]; then
+        manual=$(find "$output/Lan" -name '*.gtd' ! -name 'auto-*')
+        shasum -a 256 "$manual" > "$output/manual.sha256"
+        run_pair resume- -checkLanSave -resumeSave -continueLan
+        shasum -a 256 -c "$output/manual.sha256"
+    else
+        run_pair resume- -checkLanSave -resumeSave
+    fi
     modes=(reference resume)
     if [[ ${2:-} == --profiles ]]; then
         run_pair replace- -checkLanSave -resumeSave -replaceProfile

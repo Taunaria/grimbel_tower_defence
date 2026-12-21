@@ -690,8 +690,26 @@ namespace Grimbel.Map
                     solo = Game;
                     soloState = (sequence, nextId, priority, elapsedTicks, walkingSteps);
                     session = new CoopSession(Network);
-                    Game = null;
-                    Restart();
+                    if (Network.Resuming && Network.Host)
+                    {
+                        DisplayGame(Network.Restored);
+                        Adopt(session.Current,Network.Restored);
+                    }
+                    else if (!Network.Resuming)
+                    {
+                        Game = null;
+                        Restart();
+                    }
+                    return true;
+                }
+                // A returning guest waits for the host snapshot before showing the mission.
+                if (Network.Resuming && !Network.Host && session.Current.Snapshot == null)
+                {
+                    session.Pump(Game,(_,restored)=>
+                    {
+                        DisplayGame(restored);
+                        Adopt(session.Current,restored);
+                    });
                     return true;
                 }
                 return false;

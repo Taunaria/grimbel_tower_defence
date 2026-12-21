@@ -25,6 +25,8 @@ namespace Grimbel.Map
         CoopSeat selectedPlayer, selectedManager;
         int draftRevision;
         int offset;
+        int partyIndex, saveIndex;
+        bool history;
         float unit, ox, oy;
         double clock;
 
@@ -104,6 +106,8 @@ namespace Grimbel.Map
             switch (room.Page)
             {
                 case LanPage.Menu: lastPage=null; close(); break;
+                case LanPage.Lobby when room.Host && room.Resuming: room.BackToSaves(); break;
+                case LanPage.Saves when history: history=false; active="older"; break;
                 case LanPage.Address:
                 case LanPage.Connecting:
                 case LanPage.Lost when !room.Host: room.Search(Now); break;
@@ -207,6 +211,7 @@ namespace Grimbel.Map
                 details=false;
                 offset=0;
                 lastPage=room.Page;
+                if (room.Page==LanPage.Saves) { partyIndex=saveIndex=0; history=false; }
                 if (room.Page==LanPage.Address) { edit="ip"; draft=room.Address; }
             }
             unit=Mathf.Min(width/960,height/540);
@@ -243,10 +248,15 @@ namespace Grimbel.Map
                         if (edit==null) { edit="alias"; draft=""; }
                         else { room.SetAlias(draft); edit=null; }
                     }
+                    Command("resume",T("resume.title"),281,472,320,61,
+                        ()=>room.Browse(CoopSession.OpenArchive(room)),Art.Start,22);
                     Command("alias",edit=="alias" ? draft+"|" : room.Alias ?? T("networkHud.change.player.name"),
                         711,478,235,54,Alias,Art.Schild,17);
                     Command("back",T("networkHud.back"),14,478,157,54,Return);
-                    if (room.Error!=null) Command("",room.Error,174,478,532,54,null);
+                    if (room.Error!=null) Command("",room.Error,174,292,612,54,null);
+                    break;
+                case LanPage.Saves:
+                    SavedParties(room,Return);
                     break;
                 case LanPage.Search:
                     Search(room,Return);
@@ -267,7 +277,8 @@ namespace Grimbel.Map
                     Heading(room.Host ? T("networkHud.network.game") : T("networkHud.join.game"),248,20,421,105);
                     ArtPart("Search",new Rect(323,438,275,49),Area(112,160,737,337));
                     Plate(Art.Tafel,99,140,770,375);
-                    if (room.Page==LanPage.Address)
+                    if (room.Page==LanPage.Saves) { partyIndex=saveIndex=0; history=false; }
+                if (room.Page==LanPage.Address)
                     {
                         TypeAt(150,185,665,T("networkHud.address.from.connection.details"),26,Paper,true);
                         Plate(Art.Pergament,245,237,480,72);
@@ -335,7 +346,8 @@ namespace Grimbel.Map
                 ArtPart("Search",new Rect(150,214,150,87),Area(151,y+13,150,87));
                 TypeAt(313,y+24,272,g.Title,23,Ink,false,false);
                 TypeAt(313,y+59,282,g.Host+" · "+LanOptions.MapName,16,Ink,false,false);
-                TypeAt(593,y+43,63,"1/2",21,Ink);
+                if (g.Reserved) TypeAt(597,y+43,75,T("resume.reserved"),16,Ink);
+                else TypeAt(593,y+43,63,"1/2",21,Ink);
                 Command(g.Id,T("networkHud.join"),669,y+25,153,62,()=>room.Join(g.Address.ToString(),Now,g),Art.Aktion,18);
             }
             if (games.Count>2)
@@ -751,6 +763,90 @@ namespace Grimbel.Map
                 },Art.Start,24);
         }
 
+        void SavedParties(LanRoom room,Action back)
+        {
+            Ambient("Search");
+            Heading(history ? T("resume.older") : T("resume.title"),224,20,512,104);
+            ArtPart("Search",new Rect(323,438,275,49),Area(124,162,712,325));
+            var parties=room.Parties;
+            if (parties.Length==0)
+            {
+                TypeAt(137,266,686,room.Error ?? T("resume.empty"),24,Paper,true);
+                Command("back",T("networkHud.back"),363,415,234,64,back);
+                return;
+            }
+            var group=parties[partyIndex];
+            int count=history ? group.Length : parties.Length;
+            int index=history ? saveIndex : partyIndex;
+            void Select(int i)
+            {
+                if (history) saveIndex=i;
+                else { partyIndex=i; saveIndex=0; }
+                active="pick"+i;
+            }
+            int first=index/2*2;
+            TypeAt(144,164,672,room.Error ?? (history ? group[0].Title ?? T("resume.invalid") :
+                parties.Any(g=>g.Any(e=>e.ErrorKey!=null)) ? T("resume.warning") : T("resume.choose")),18,Gold);
+            for (int i=first;i<Math.Min(count,first+2);i++)
+            {
+                int row=i;
+                var entry=history ? group[i] : parties[i][0];
+                float y=188+(i-first)*117;
+                Plate(Art.Pergament,121,y,718,116);
+                if (entry.ErrorKey!=null)
+                {
+                    TypeAt(155,y+24,644,T(entry.ErrorKey),21,Ink,true);
+                    TypeAt(155,y+60,644,T("resume.party",("id",entry.Party.Substring(0,6))),18,Ink);
+                }
+                else
+                {
+                    ArtPart("Search",new Rect(150,214,150,87),Area(141,y+15,145,85));
+                    string name=entry.Reason==SaveReason.Manual ? entry.Name : T("save.auto");
+                    TypeAt(301,y+14,355,history ? name : entry.Title,22,Ink,true,false);
+                    if (!history || i==0) TypeAt(657,y+19,155,T("resume.latest"),16,Ink,true);
+                    TypeAt(301,y+45,515,T("resume.info",("map",entry.Rules.Map),("mode",entry.Lineup.Mode),
+                        ("wave",entry.Wave)),17,Ink,false,false);
+                    long seconds=entry.Step/SimulationTime.StepsPerSecond;
+                    TypeAt(301,y+72,515,T("resume.time",("time",new DateTime(entry.Time,DateTimeKind.Utc).ToLocalTime()),
+                        ("duration",$"{seconds/3600}:{seconds/60%60:00}:{seconds%60:00}"),("number",entry.Number)),17,Ink,false,false);
+                }
+                if (i==index && entry.ErrorKey==null) Plate(Art.Sonne,116,y+3,39,39);
+                Hit("pick"+i,Area(121,y,718,116),()=>Select(row));
+            }
+            if (first>0) Command("prev","‹",58,267,59,68,()=>Select(first-2));
+            if (first+2<count) Command("next","›",843,267,59,68,()=>Select(first+2));
+            var chosen=group[history ? saveIndex : 0];
+            if (chosen.ErrorKey==null)
+                Command("resumeLobby",T("resume.lobby"),573,422,264,65,()=>room.Resume(chosen),Art.Start,22);
+            if (!history && group.Length>1)
+                Command("older",T("resume.older"),313,426,258,58,()=>{ history=true; Select(0); },Art.Aktion,18);
+            else TypeAt(315,444,250,$"{index+1} / {count}",19,Gold);
+            Command("back",T("networkHud.back"),122,426,185,58,back);
+        }
+
+        void ResumeRoster(LanRoom room)
+        {
+            bool guest=room.Lineup.Guest!=LanTeam.None;
+            ArtPart("Search",new Rect(323,438,275,49),Area(576,115,283,269));
+            TypeAt(580,126,275,T("resume.present",("here",room.GuestHere ? 2 : 1),("total",guest ? 2 : 1)),22,Paper,true);
+            void Seat(CoopSeat role,float y,string name,string state,bool ready)
+            {
+                string village=(room.Lineup.Allies & role)==0 ? T("networkHud.miefburg") : T("networkHud.mushroom.village");
+                Plate(Art.Pergament,574,y,290,74);
+                Plate(ready ? Art.Sonne : Art.Sanduhr,580,y+18,36,36);
+                TypeAt(614,y+10,236,name,18,Ink,true);
+                TypeAt(601,y+38,252,state+" · "+village,16,Ink);
+            }
+            Seat(CoopSeat.Host,156,room.HostName,T("networkHud.host"),true);
+            if (guest) Seat(CoopSeat.Guest,232,room.GuestName,!room.GuestHere ? T("resume.absent") :
+                room.Ready ? T("networkHud.guest.ready") : T("networkHud.guest.waiting"),room.Ready);
+            if (room.Lineup.Computer!=LanTeam.None)
+                Seat(CoopSeat.Partner,guest ? 308 : 232,room.Lineup.Partner.Name,T("role.ai"),true);
+            if (!details)
+                Command("",room.MapConflict ?? T("resume.wave",("team",LanLineup.Name(room.Lineup.Host)),
+                    ("wave",room.ResumeWave.Value)),229,243,334,54,null,Art.Schild,19);
+        }
+
         void Lobby(LanRoom room,Action back)
         {
             Ambient("Lobby");
@@ -764,11 +860,11 @@ namespace Grimbel.Map
                 Command("",T("networkHud.map.unavailable"),565,397,297,83,null,Art.Schild,20);
             else if (room.Host && !room.CanStart)
                 Command("",occupied ? T("networkHud.waiting.for", ("player", room.GuestName)) : T("networkHud.waiting.for.players"),565,397,297,83,null,Art.Schild,18);
-            else Command("primary",room.Host ? T("networkHud.start.game") : room.Ready ? T("networkHud.unready") : T("networkHud.ready"),
+            else Command("primary",room.Host ? (room.Resuming ? T("resume.title") : T("networkHud.start.game")) : room.Ready ? T("networkHud.unready") : T("networkHud.ready"),
                 565,397,297,83,room.Host ? room.Start : ()=>room.Toggle(revision),Art.Start,26);
 
             Command("details",details ? T("networkHud.close.details") : T("networkHud.connection.details"),19,27,210,54,()=>details=!details,Art.Schild,17);
-            if (room.Host)
+            if (room.Host && !room.Resuming)
             {
                 void Rename()
                 {
@@ -785,7 +881,7 @@ namespace Grimbel.Map
             TypeAt(240,333,312,options.Goal,16,Ink);
             string villageMode=room.Lineup.Custom ? T("networkHud.village.assignment") : room.Lineup.Separate ? T("networkHud.separate.villages") : T("networkHud.shared.village");
             TypeAt(242,354,308,T("networkHud.lobby.summary", ("mode", villageMode), ("seconds", options.BuildSeconds), ("weather", options.Weather)),16,Ink);
-            if (!details && edit==null)
+            if (!room.Resuming && !details && edit==null)
             {
                 void OpenOptions(bool rules)
                 {
@@ -807,6 +903,35 @@ namespace Grimbel.Map
                 else if (room.Preview is LanOptions preview)
                     Command("",T("networkHud.preview.s", ("map", preview.Map), ("seconds", preview.BuildSeconds)),105,159,452,61,null,Art.Schild,18);
             }
+            if (room.Resuming) ResumeRoster(room);
+            else LobbyRoster(room,occupied,bot,team,options);
+            if (details)
+            {
+                Plate(Art.Schild,105,152,451,134);
+                TypeAt(126,169,406,T("networkHud.local.address"),18,Gold);
+                TypeAt(120,199,418,room.Host ? room.Discovery.Address : room.Address,20,Paper);
+                TypeAt(120,234,418,T("profile.local",("id",room.LocalProfile.Substring(0,10))),18,Paper);
+            }
+            if (!Reduced)
+            {
+                int count=room.Ready ? 9 : 3;
+                for (int i=0;i<count;i++)
+                {
+                    float phase=((float)clock*(room.Ready ? 1.4f : .45f)+i*.382f)%1;
+                    float radius=3+5*Mathf.Sin(phase*Mathf.PI);
+                    float x=466+Mathf.Sin(i*12.23f+phase*3)*25;
+                    float y=427-phase*(room.Ready ? 51 : 31);
+                    Glow(x,y,radius*1.35f,new Color32(199,255,36,255));
+                    Glow(x-radius*.25f,y-radius*.25f,radius*.65f,Paper);
+                }
+            }
+            if (room.Host && !room.GuestHere && room.Discovery.Warning!=null && !details)
+                Command("",room.Discovery.Warning,108,112,443,41,null,Art.Schild,15);
+            Command("back",edit=="name" ? T("networkHud.cancel") : details ? T("networkHud.back") : T("networkHud.leave.lobby"),106,404,247,70,back);
+        }
+
+        void LobbyRoster(LanRoom room,bool occupied,bool bot,LanTeam team,LanOptions options)
+        {
             ArtPart("Search",new Rect(323,438,275,49),Area(580,116,275,43));
             Badge(team,589,115,44);
             TypeAt(632,123,217,T("networkHud.lobby.team", ("team", LanLineup.Name(team)), ("members", room.Lineup.Count(team)), ("seats", options.Seats)),24,Paper,true);
@@ -849,29 +974,6 @@ namespace Grimbel.Map
             }
             Plate(Art.Schild,578,346,284,41);
             TypeAt(587,357,266,options.Opposition,17,Paper);
-            if (details)
-            {
-                Plate(Art.Schild,105,152,451,134);
-                TypeAt(126,169,406,T("networkHud.local.address"),18,Gold);
-                TypeAt(120,199,418,room.Host ? room.Discovery.Address : room.Address,20,Paper);
-                TypeAt(120,234,418,T("profile.local",("id",room.LocalProfile.Substring(0,10))),18,Paper);
-            }
-            if (!Reduced)
-            {
-                int count=room.Ready ? 9 : 3;
-                for (int i=0;i<count;i++)
-                {
-                    float phase=((float)clock*(room.Ready ? 1.4f : .45f)+i*.382f)%1;
-                    float radius=3+5*Mathf.Sin(phase*Mathf.PI);
-                    float x=466+Mathf.Sin(i*12.23f+phase*3)*25;
-                    float y=427-phase*(room.Ready ? 51 : 31);
-                    Glow(x,y,radius*1.35f,new Color32(199,255,36,255));
-                    Glow(x-radius*.25f,y-radius*.25f,radius*.65f,Paper);
-                }
-            }
-            if (room.Host && room.GuestName==null && room.Discovery.Warning!=null && !details)
-                Command("",room.Discovery.Warning,108,112,443,41,null,Art.Schild,15);
-            Command("back",edit=="name" ? T("networkHud.cancel") : details ? T("networkHud.back") : T("networkHud.leave.lobby"),106,404,247,70,back);
         }
     }
 }
