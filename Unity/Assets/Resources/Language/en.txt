@@ -571,3 +571,14 @@ menu.keep	Werkstatt · Menüanzeige	Use {size}% for the workshop menu?
 menu.scope	Werkstatt · Menüanzeige	Applies to this session.
 menu.quieter	Werkstatt · Menüanzeige	−
 menu.louder	Werkstatt · Menüanzeige	+
+profile.unavailable	LAN · Profil	Cannot open LAN profile. Check file access.
+profile.absent	LAN · Profil	Seat reserved for {name}
+profile.replace	LAN · Profil	Change guest profile · Game {party}
+profile.reserved	LAN · Profil	Reserved for {name} · {id}
+profile.new	LAN · Profil	New profile for {name} · {id}
+profile.scope	LAN · Profil	The previous guest loses access to all saves of this game.
+profile.keys	LAN · Profil	Tab changes selection · Enter confirms · Esc cancels
+profile.confirm	LAN · Profil	Reassign and load
+profile.failed	LAN · Profil	Change failed. Check storage and connection.
+profile.local	LAN · Profil	My profile · {id}
+profile.preparing	LAN · Profil	Preparing local profile …

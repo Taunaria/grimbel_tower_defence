@@ -105,12 +105,13 @@ namespace Grimbel.Map
         internal bool BeforeControlChange() => Store(SaveReason.Control);
         bool SaveOnExit() => Current.Snapshot == null || Store(SaveReason.Exit);
 
-        internal bool Load(LanArchive.Entry entry, Action<State,GameSimulation> replace)
+        internal bool Load(LanArchive.Entry entry, Action<State,GameSimulation> replace, bool confirmReplacement)
         {
             if (Archive == null) return false;
             LanSave save;
             GameSimulation game;
-            try { save = Archive.Load(entry, out game); }
+            if (confirmReplacement && !BeforeControlChange()) return false;
+            try { save = Archive.Load(entry, out game, confirmReplacement); }
             catch (Exception ex) when (LanArchive.FileError(ex))
             {
                 SaveErrorKey = "coopSession.load.failed.f.for.older";
@@ -143,6 +144,8 @@ namespace Grimbel.Map
 
         private void Decide(GameSimulation game, string author, CoopRequest request)
         {
+            if (Archive != null && !Archive.CanOrder(author == CoopOrders.Host ? CoopSeat.Host : CoopSeat.Guest))
+                return;
             var result = CoopOrders.Submit(game, Current.Epoch, author, request);
             string message = result switch
             {

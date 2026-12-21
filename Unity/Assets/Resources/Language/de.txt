@@ -571,3 +571,14 @@ menu.keep	Werkstatt · Menüanzeige	{size} % für das Werkstattmenü übernehmen
 menu.scope	Werkstatt · Menüanzeige	Gilt für diese Partie.
 menu.quieter	Werkstatt · Menüanzeige	−
 menu.louder	Werkstatt · Menüanzeige	+
+profile.unavailable	LAN · Profil	LAN-Profil nicht lesbar. Dateizugriff prüfen.
+profile.absent	LAN · Profil	Platz reserviert für {name}
+profile.replace	LAN · Profil	Gastprofil wechseln · Partie {party}
+profile.reserved	LAN · Profil	Reserviert für {name} · {id}
+profile.new	LAN · Profil	Neues Profil von {name} · {id}
+profile.scope	LAN · Profil	Der bisherige Gast verliert den Zugang zu allen Ständen dieser Partie.
+profile.keys	LAN · Profil	Tab wechselt die Auswahl · Enter bestätigt · Esc bricht ab
+profile.confirm	LAN · Profil	Neu zuordnen und laden
+profile.failed	LAN · Profil	Wechsel fehlgeschlagen. Speicher und Verbindung prüfen.
+profile.local	LAN · Profil	Mein Profil · {id}
+profile.preparing	LAN · Profil	Lokales Profil wird vorbereitet …

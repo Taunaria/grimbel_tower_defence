@@ -2,6 +2,8 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
 using System.Net;
 using System.Net.Sockets;
 using Grimbel.Simulation;
@@ -80,7 +82,12 @@ namespace Grimbel.Map
         public double SearchSince { get; private set; }
         public double ChangedAt { get; private set; } = double.NegativeInfinity;
         public string Address { get; private set; } = "";
-        string id, ticket, control;
+        string id, control, join, challenge;
+        readonly string profilePath;
+        LanProfile profile;
+        internal string LocalProfile => profile?.Id;
+        internal string GuestProfile { get; private set; }
+        internal bool GuestPresent => Host && admitted && GuestProfile != null;
         bool admitted, rejecting;
         LanLineup? beforeLeave;
         double deadline, heartbeat;
@@ -88,9 +95,10 @@ namespace Grimbel.Map
 
         public LanRoom(string version, Func<string> recall = null, Action<string> remember = null,
             string installedMap = LanOptions.LastGapId, LanMap[] catalog = null, Func<int,int> next = null,
-            string lastPlayed = null, Action<string> rememberPlayed = null)
+            string lastPlayed = null, Action<string> rememberPlayed = null, string profilePath = null)
         {
-            Version = "8-" + version;
+            this.profilePath = profilePath;
+            Version = "8-profile-" + version;
             this.catalog = catalog ?? LanMap.Playable;
             this.next = next ?? new Random().Next;
             this.lastPlayed = lastPlayed;
@@ -148,7 +156,7 @@ namespace Grimbel.Map
             LeaveFailed = false;
             Dispose();
             Host = Ready = Started = admitted = rejecting = false;
-            ticket = id = control = ErrorKey = HostName = GuestName = peerMap = null;
+            GuestProfile = join = challenge = id = control = ErrorKey = HostName = GuestName = peerMap = null;
             ChangedAt = double.NegativeInfinity;
             Options = LanOptions.Default;
             Lineup = new LanLineup(LanTeam.Blue).WithVillage(LanTeam.Blue, Options.Recommended);
@@ -164,9 +172,36 @@ namespace Grimbel.Map
             if (Page == LanPage.Menu && Valid(value)) Alias = value.Trim();
         }
 
+        Task<LanProfile> preparation;
+        internal bool PreparingProfile => preparation != null;
+
+        // Unity's initial key generation can take longer than a TCP admission.
+        // Do it off the render thread, before the user can open a socket.
+        internal void PrepareProfile()
+        {
+            if (profile == null && preparation == null)
+                preparation = Task.Run(() => new LanProfile(profilePath));
+        }
+
+        bool EnsureProfile()
+        {
+            try
+            {
+                profile ??= preparation == null ? new LanProfile(profilePath) : preparation.GetAwaiter().GetResult();
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                or CryptographicException or ArgumentException)
+            {
+                ErrorKey = "profile.unavailable";
+                return false;
+            }
+        }
+
         public void Open()
         {
             Menu();
+            if (!EnsureProfile()) return;
             Host = true;
             HostName = Alias ?? Words.T("lanRoom.default.host");
             Title = HostName.Length <= 13 ? Words.T("lanRoom.title", ("host", HostName)) : Words.T("lanRoom.default.title");
@@ -221,7 +256,6 @@ namespace Grimbel.Map
             }
             Address = address;
             id = entry?.Id;
-            ticket = null;
             Reconnect(now);
         }
 
@@ -229,6 +263,7 @@ namespace Grimbel.Map
         {
             if (Host) return;
             ErrorKey = null;
+            if (!EnsureProfile()) { Page = LanPage.Lost; return; }
             Page = LanPage.Connecting;
             deadline = now + 6;
             link?.Dispose();
@@ -236,7 +271,7 @@ namespace Grimbel.Map
             {
                 link = new CoopLink(false, Discovery.Local);
                 link.Dial(IPAddress.Parse(Address));
-                control = $"JOIN|{Version}|{id}|{ticket}|{Alias ?? Words.T("lanRoom.default.guest")}|{localMap}";
+                control = join = $"JOIN|{Version}|{id}|{profile.PublicKey}|{Alias ?? Words.T("lanRoom.default.guest")}|{localMap}";
             }
             catch (SocketException) { Disconnect(Missing); }
         }
@@ -244,7 +279,7 @@ namespace Grimbel.Map
         string Status()
         {
             string bot = WithPartner ? $"{(int)Lineup.Partner.Strength},{(int)Lineup.Partner.Style}" : "";
-            return $"ROOM|{id}|{ticket}|{Title}|{HostName}|{GuestName}|{(Ready ? 1 : 0)}|{Revision}|{Options.Encode()}|{localMap}|{Lineup.Host}|{Lineup.Village(Lineup.Host)}|{Preview?.Encode()}|{(int)Lineup.Allies}|{bot}";
+            return $"ROOM|{id}|{GuestProfile}|{Title}|{HostName}|{GuestName}|{(Ready ? 1 : 0)}|{Revision}|{Options.Encode()}|{localMap}|{Lineup.Host}|{Lineup.Village(Lineup.Host)}|{Preview?.Encode()}|{(int)Lineup.Allies}|{bot}";
         }
 
         public void Toggle(int displayedRevision)
@@ -274,12 +309,29 @@ namespace Grimbel.Map
 
         void Admit(string frame, double now)
         {
+            string verified = null;
+            if (challenge != null)
+            {
+                if (!frame.StartsWith("PROOF|",StringComparison.Ordinal) || frame.Length != 350)
+                    throw new InvalidDataException();
+                verified = LanProfile.Verify(join.Split('|')[3],challenge,join,frame.Substring(6));
+                frame = join;
+                join = challenge = null;
+            }
             var f = frame.Split('|');
             if (f.Length < 2 || f[0] != "JOIN") throw new InvalidDataException();
             if (f[1] != Version) control = "VERSION";
-            else if (f.Length != 6 || !Valid(f[4]) || f[5].Length > 64) throw new InvalidDataException();
+            else if (f.Length != 6 || f[3].Length != 344 || !Valid(f[4]) || f[5].Length > 64) throw new InvalidDataException();
             else if (f[2] != "" && f[2] != id) control = "GONE";
-            else if (Started ? f[3] != ticket : !GuestSlot) control = "FULL";
+            else if (!Started && !GuestSlot) control = "FULL";
+            else if (verified == null)
+            {
+                join = frame;
+                challenge = LanProfile.Nonce();
+                control = "CHALLENGE|" + challenge;
+                return;
+            }
+            else if (verified == LocalProfile || Started && verified != GuestProfile) control = "FULL";
             else if (Started && Options.Conflict(localMap, f[5]) != null) control = "VERSION";
             else
             {
@@ -295,11 +347,11 @@ namespace Grimbel.Map
                 {
                     GuestName = f[4];
                     Preview = null;
-                    Lineup = beforeLeave.HasValue && f[3] == ticket ? beforeLeave.Value :
+                    Lineup = beforeLeave.HasValue && verified == GuestProfile ? beforeLeave.Value :
                         Lineup.WithRoster(Lineup.Host, Lineup.Computer, Lineup.Partner);
                     beforeLeave = null;
                     Revision++; // A newly occupied slot is a new lineup, even with the same name.
-                    ticket = Guid.NewGuid().ToString("N");
+                    GuestProfile = verified;
                     SetReady(false, now);
                     control = Status();
                 }
@@ -316,9 +368,16 @@ namespace Grimbel.Map
                 Disconnect(frame == "FULL" ? Full : frame == "VERSION" ? Incompatible : Missing);
                 return;
             }
+            if (!Host && Page == LanPage.Connecting && join != null &&
+                frame.StartsWith("CHALLENGE|",StringComparison.Ordinal) && frame.Length == 54)
+            {
+                control = "PROOF|" + profile.Sign(frame.Substring(10),join);
+                join = null;
+                return;
+            }
             if (Host && !admitted) { Admit(frame, now); return; }
             if (frame == "PING" && admitted) return;
-            if (!Host && frame == "PLAY" && (admitted || ticket != null) && MapConflict == null)
+            if (!Host && frame == "PLAY" && (admitted || Started && join == null) && MapConflict == null)
             {
                 Started = admitted = true;
                 Page = LanPage.Playing;
@@ -345,11 +404,11 @@ namespace Grimbel.Map
                     f[9].Length > 64 || !int.TryParse(f[7], NumberStyles.None, CultureInfo.InvariantCulture, out int revision) ||
                     revision <= 0 || revision < Revision || !LanOptions.TryRead(f[8], out var options, catalog) ||
                     (revision == Revision && !Options.Equals(options)) || !Guid.TryParseExact(f[1], "N", out _) ||
-                    !Guid.TryParseExact(f[2], "N", out _) || (id != null && f[1] != id) ||
+                    f[2] != LocalProfile || (id != null && f[1] != id) ||
                     !Valid(f[3]) || !Valid(f[4]) || !Valid(f[5]) || f[6] is not ("1" or "0"))
                     throw new InvalidDataException();
                 id = f[1];
-                ticket = f[2];
+                GuestProfile = f[2];
                 var team = f[10] == "Blue" ? LanTeam.Blue : LanTeam.Red;
                 var lineup = new LanLineup(team, team);
                 if (f[14] != "")
@@ -396,7 +455,7 @@ namespace Grimbel.Map
         public void Disconnect(string reason = Lost)
         {
             link?.Disconnect();
-            control = null;
+            join = challenge = control = null;
             rejecting = admitted = Ready = false;
             Preview = null;
             if (Host)
@@ -420,6 +479,12 @@ namespace Grimbel.Map
 
         public void Tick(double now, Action<string> game = null, Func<string> outgoing = null, Action sent = null)
         {
+            if (preparation != null)
+            {
+                if (!preparation.IsCompleted) return;
+                EnsureProfile();
+                preparation = null;
+            }
             if (Started && SoloPartner) return;
             if (Page is LanPage.Search or LanPage.Address)
             {
@@ -463,7 +528,7 @@ namespace Grimbel.Map
                 else if (admitted && now >= heartbeat && link.TrySend("PING")) heartbeat = now + 1;
             }
             catch (Exception ex) when (ex is IOException or SocketException or InvalidDataException or
-                ArgumentException or InvalidOperationException or OverflowException or IndexOutOfRangeException)
+                CryptographicException or FormatException or ArgumentException or InvalidOperationException or OverflowException or IndexOutOfRangeException)
             {
                 Disconnect(admitted ? Lost : Missing);
             }

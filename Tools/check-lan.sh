@@ -22,11 +22,17 @@ run_pair() {
     return "$result"
 }
 
-if [[ ${2:-} == --saves ]]; then
+if [[ ${2:-} == --saves || ${2:-} == --profiles ]]; then
     run_pair reference- -checkLanSave
     run_pair resume- -checkLanSave -resumeSave
+    modes=(reference resume)
+    if [[ ${2:-} == --profiles ]]; then
+        run_pair replace- -checkLanSave -resumeSave -replaceProfile
+        run_pair rebound- -checkLanSave -resumeSave -replaceProfile -rebound
+        modes+=(replace rebound)
+    fi
     for role in host guest; do
-        for mode in reference resume; do
+        for mode in "${modes[@]}"; do
             cmp "$output/host-reference.txt" "$output/$role-$mode.txt"
         done
     done

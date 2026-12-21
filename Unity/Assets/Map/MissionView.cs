@@ -349,7 +349,7 @@ namespace Grimbel.Map
 
         internal void SaveOrLoad(bool load)
         {
-            if (Coop.Archive != null) hud.OpenSaves(Coop,load,entry=>Coop.Load(entry,Adopt));
+            if (Coop.Archive != null) hud.OpenSaves(Coop,load,(entry,confirm)=>Coop.Load(entry,Adopt,confirm));
             else if (!load && Game.IsHome) Coop.SaveHome(Game);
             else Coop.SaveOrLoad(load, Adopt);
         }
@@ -624,18 +624,22 @@ namespace Grimbel.Map
             string installedMap = Game.Mission != null && land.Map != null ? LanOptions.LastGapId : "";
 #if GRIMBEL_PLAYTEST
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-checkLan") >= 0)
-                Network = new LanRoom(version, installedMap: installedMap);
+                Network = new LanRoom(version, installedMap: installedMap, profilePath: System.IO.Path.Combine(
+                    System.IO.Path.GetDirectoryName(Application.consoleLogPath),
+                    Environment.GetCommandLineArgs().Contains("-lanHost") ? "host.key" :
+                    Environment.GetCommandLineArgs().Contains("-replaceProfile") ? "replacement.key" : "guest.key"));
             else
 #endif
                 Network = new LanRoom(version, () => PlayerPrefs.GetString(preference), value =>
                 {
                     PlayerPrefs.SetString(preference, value);
                     PlayerPrefs.Save();
-                }, installedMap, lastPlayed: PlayerPrefs.GetString(history), rememberPlayed: map =>
+                }, installedMap, profilePath: System.IO.Path.Combine(Application.persistentDataPath,"LanProfile.key"), lastPlayed: PlayerPrefs.GetString(history), rememberPlayed: map =>
                 {
                     PlayerPrefs.SetString(history, map);
                     PlayerPrefs.Save();
                 });
+            Network.PrepareProfile();
             hud.Reset();
             hud.SaveWhileWaiting=()=>SaveOrLoad(false);
             models.Interrupt();

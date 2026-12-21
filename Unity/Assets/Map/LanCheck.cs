@@ -588,7 +588,10 @@ namespace Grimbel.Map
 
         IEnumerator CheckRestart(bool host,bool resume)
         {
-            string tag=resume ? "resume" : "reference";
+            var args=Environment.GetCommandLineArgs();
+            bool replace=args.Contains("-replaceProfile") && !args.Contains("-rebound");
+            string tag=replace ? "replace" : args.Contains("-rebound") ? "rebound" : resume ? "resume" : "reference";
+            room.SetAlias(resume ? "Robin" : "Kim");
             if (host) room.Open();
             yield return Barrier(tag+"open");
             if (!host)
@@ -597,7 +600,18 @@ namespace Grimbel.Map
                 room.Join("127.0.0.1",Time.unscaledTimeAsDouble);
             }
             yield return Until(()=>room.Page==LanPage.Lobby && room.GuestName!=null,"lobby");
-            if (!host) room.Toggle(room.Revision);
+            if (!host)
+            {
+                if (replace)
+                {
+                    Hud.NetworkClick("details");
+                    yield return Shot("profile-details");
+                    Hud.CheckLabels();
+                    Require(Hud.VisibleResult(room.LocalProfile.Substring(0,10)),"missing profile identifier");
+                    Hud.NetworkClick("details");
+                }
+                room.Toggle(room.Revision);
+            }
             yield return Until(()=>room.Ready,"ready");
             if (host) room.Start();
             yield return Until(()=>view.Coop?.Connected==true,"connected");
@@ -631,6 +645,20 @@ namespace Grimbel.Map
                     }
                     Require(Hud.VisibleResult("Mauer am Kessel"),"named save");
                     yield return Shot("load");
+                    Hud.CheckLabels();
+                }
+                if (replace)
+                {
+                    var previous=view.Coop.Archive.Party;
+                    Hud.SaveInput(k=>k==KeyCode.Return,"");
+                    yield return Shot("profile-reserved");
+                    Hud.CheckLabels();
+                    Require(Hud.VisibleResult(T("profile.scope")),"missing profile confirmation");
+                    Hud.SaveInput(k=>k==KeyCode.Escape,"");
+                    Require(Hud.Modal && view.Coop.Archive.Party==previous && view.Game.Step==0,"cancel changed game");
+                    Hud.SaveInput(k=>k==KeyCode.Return,"");
+                    Hud.SaveInput(k=>k==KeyCode.Tab,"");
+                    yield return Shot("profile-confirm");
                     Hud.CheckLabels();
                 }
                 Hud.SaveInput(k=>k==KeyCode.Return,"");
@@ -681,6 +709,10 @@ namespace Grimbel.Map
             Require(view.HandleHud(new Vector3(Screen.width/2f+505*scale,Screen.height-84*scale),true)
                 && view.Network!=null,"workshop network button");
             room=view.Network;
+            yield return Until(()=>!room.PreparingProfile,"local profile");
+            Require(room.LocalProfile!=null,"profile unavailable");
+            yield return null;
+            yield return rendered;
             Debug.Log($"LanCheck {role} language={Words.Current.Language}");
             if (Environment.GetCommandLineArgs().Contains("-checkLanSave"))
             {
@@ -865,7 +897,8 @@ namespace Grimbel.Map
             Require(view.Network==null && view.Game==original,"return");
             // Simulate a missing installation without deleting any player assets.
             // Both processes run the ordinary handshake and render the same HUD.
-            using var fixture=new LanRoom("map-check",installedMap:host ? LanOptions.LastGapId : "");
+            using var fixture=new LanRoom("map-check",installedMap:host ? LanOptions.LastGapId : "",
+                profilePath:Path.Combine(folder,role+".key"));
             room=fixture;
             if (host) room.Open();
             yield return Barrier("fixture");

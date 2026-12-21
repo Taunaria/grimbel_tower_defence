@@ -222,6 +222,12 @@ namespace Grimbel.Map
                 case LanPage.Menu:
                     Ambient("Menu");
                     Heading(T("networkHud.network.game"),237,8,490,93);
+                    if (room.PreparingProfile || room.ErrorKey == "profile.unavailable")
+                    {
+                        Command("",room.Error ?? T("profile.preparing"),215,375,530,72,null);
+                        Command("profileBack",T("networkHud.back"),14,478,157,54,Return);
+                        break;
+                    }
                     for (int i=0;i<2;i++)
                     {
                         bool host=i==0;
@@ -258,7 +264,7 @@ namespace Grimbel.Map
                 case LanPage.Connecting:
                 case LanPage.Lost:
                     Ambient("Search");
-                    Heading(T("networkHud.join.game"),248,20,421,105);
+                    Heading(room.Host ? T("networkHud.network.game") : T("networkHud.join.game"),248,20,421,105);
                     ArtPart("Search",new Rect(323,438,275,49),Area(112,160,737,337));
                     Plate(Art.Tafel,99,140,770,375);
                     if (room.Page==LanPage.Address)
@@ -277,7 +283,7 @@ namespace Grimbel.Map
                     }
                     else
                     {
-                        TypeAt(133,211,698,room.Host ? T("networkHud.guest.disconnected") : T("networkHud.no.connection"),27,Paper,true);
+                        TypeAt(133,211,698,room.Host ? T("profile.absent",("name",room.GuestName)) : T("networkHud.no.connection"),27,Paper,true);
                         TypeAt(125,275,715,room.LeaveFailed ? T("networkHud.save.failed.check.free.space") :
                             room.Host ? T("networkHud.game.paused.the.guest.can") : room.Error,20,Gold);
                         if (room.Host) Command("save",T("networkHud.save.f"),310,310,340,60,SaveWhileWaiting);
@@ -845,9 +851,10 @@ namespace Grimbel.Map
             TypeAt(587,357,266,options.Opposition,17,Paper);
             if (details)
             {
-                Plate(Art.Schild,105,173,451,100);
-                TypeAt(126,192,406,T("networkHud.local.address"),18,Gold);
-                TypeAt(120,226,418,room.Host ? room.Discovery.Address : room.Address,20,Paper);
+                Plate(Art.Schild,105,152,451,134);
+                TypeAt(126,169,406,T("networkHud.local.address"),18,Gold);
+                TypeAt(120,199,418,room.Host ? room.Discovery.Address : room.Address,20,Paper);
+                TypeAt(120,234,418,T("profile.local",("id",room.LocalProfile.Substring(0,10))),18,Paper);
             }
             if (!Reduced)
             {

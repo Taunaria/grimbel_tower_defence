@@ -7,14 +7,16 @@ namespace Grimbel.Map
     internal sealed partial class MissionHud
     {
         CoopSession saveSession;
-        Func<LanArchive.Entry,bool> loadEntry;
+        Func<LanArchive.Entry,bool,bool> loadEntry;
         LanArchive.Entry[] choices;
         string saveName, saveNotice;
         int choice;
+        bool replacing, approve;
 
-        internal void OpenSaves(CoopSession session, bool load, Func<LanArchive.Entry,bool> apply)
+        internal void OpenSaves(CoopSession session, bool load, Func<LanArchive.Entry,bool,bool> apply)
         {
             Dismiss();
+            replacing=approve=false;
             saveSession=session;
             saveName="";
             saveNotice=null;
@@ -58,13 +60,33 @@ namespace Grimbel.Map
             else if (choices.Length>0)
             {
                 var selected=choices[choice];
-                if (loadEntry(selected)) Dismiss();
+                if (selected.NeedsConfirmation && !replacing)
+                {
+                    replacing=true;
+                    approve=false;
+                    return;
+                }
+                bool confirmed=replacing;
+                replacing=false;
+                if (loadEntry(selected,confirmed)) Dismiss();
+                else if (confirmed) saveNotice=T("profile.failed");
                 else RefreshSaves(selected.Party);
             }
         }
 
         internal void SaveInput(Func<KeyCode,bool> down,string typed)
         {
+            if (replacing)
+            {
+                if (down(KeyCode.Escape)) replacing=false;
+                else if (down(KeyCode.Tab) || down(KeyCode.LeftArrow) || down(KeyCode.RightArrow)) approve=!approve;
+                else if (down(KeyCode.Return) || down(KeyCode.KeypadEnter))
+                {
+                    if (approve) ConfirmSave();
+                    else replacing=false;
+                }
+                return;
+            }
             if (down(KeyCode.Escape)) { Dismiss(); return; }
             if (choices==null)
             {
@@ -84,6 +106,20 @@ namespace Grimbel.Map
             bool load=choices!=null;
             float x=width/2-390,y=height/2-165;
             Panel(x,y,780,330);
+            if (replacing)
+            {
+                var e=choices[choice];
+                Label(x+28,y+20,724,T("profile.replace",("party",e.Party.Substring(0,6))),25,Gold,true,true);
+                Label(x+30,y+74,720,T("profile.reserved",("name",e.PreviousName),
+                    ("id",e.PreviousProfile.Substring(0,10))),20,Paper,true,true);
+                Label(x+30,y+111,720,T("profile.new",("name",e.CandidateName),
+                    ("id",e.CandidateProfile.Substring(0,10))),20,Paper,true,true);
+                Label(x+26,y+162,728,T("profile.scope"),18,Coral,true,true);
+                Label(x+26,y+198,728,T("profile.keys"),17,Soft,false,true);
+                Button(x+414,y+249,310,52,T("lanSaveHud.back.esc"),()=>replacing=false,!approve);
+                Button(x+56,y+249,310,52,T("profile.confirm"),ConfirmSave,approve);
+                return;
+            }
             Label(x+30,y+22,720,load ? T("lanSaveHud.lan.load.game") : T("lanSaveHud.lan.save.game"),26,Gold,true,true);
             Label(x+30,y+69,720,load ? T("lanSaveHud.matching.games.use.arrow.keys") :
                 T("lanSaveHud.enter.a.name.saves.stay"),17,Soft,false,true);

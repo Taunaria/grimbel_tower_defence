@@ -547,8 +547,29 @@ Nach einem Neustart zuerst wieder eine LAN-Partie mit derselben Karte,
 Aufbauzeit, Team- und Dorfaufteilung sowie denselben KI-Einstellungen
 starten. Der Gastgeber lädt dann mit F9. Die Liste zeigt passende Stände
 mit Welle, Datum, kurzer Partiekennung und laufender Nummer. Stände der
-aktuellen Partie kommen zuerst. Die Konten der Mitspieler werden hier
-noch nicht geprüft. Nur mit vertrauten Teilnehmern spielen.
+aktuellen Partie kommen zuerst. Nur mit vertrauten Teilnehmern im LAN
+spielen. Beide benötigen einen Build mit derselben LAN-Profilprüfung.
+
+Beim ersten Beitritt oder Öffnen einer Lobby entsteht unter
+`Application.persistentDataPath` das persönliche `LanProfile.key`. Diese
+private Datei vertraulich behandeln und nicht mit Spielständen weitergeben.
+Name und IP-Adresse dürfen sich ändern. Die Verbindungsdetails in der Lobby
+zeigen die eigene kurze Profilkennung zum Abgleichen. Bei Verbindungsverlust
+bleibt der Gastplatz der laufenden Partie reserviert.
+
+Nach Verlust des Gastprofils zuerst mit dem neuen Profil eine passende Partie
+beim bisherigen Gastgeber starten. Beim Laden über F9 beide Profilkennungen
+vergleichen. **Esc** bricht den Wechsel ab. **Tab** wählt „Neu zuordnen und
+laden“, **Enter** bestätigt. Damit gilt das neue Profil für alle Stände dieser
+Partie, auch ältere manuelle Sicherungen. Der ursprüngliche Inhaber bleibt
+gespeichert. Andere Partien behalten ihre bisherige Zuordnung. Der Gastgeber
+bleibt an sein eigenes Profil gebunden.
+
+Den gesamten Partieordner aufbewahren. `guest.binding` enthält die gültige
+Gastzuordnung, `victory.credit` hält die beteiligten Profile beim ersten Sieg
+fest. Erneutes Laden vergibt keinen weiteren persönlichen Abschluss. Stände
+ohne prüfbare Profilzuordnung, auch aus früheren Builds, werden übersprungen
+und bleiben unverändert.
 
 Unter `Application.persistentDataPath/Lan` hat jede Partie einen eigenen
 Ordner. Fünf automatische Stände rotieren getrennt von den benannten.
@@ -569,7 +590,11 @@ Der erste Durchgang speichert bei laufender Welle und unfertiger Mauer
 und spielt weiter. Nach Ende beider Prozesse lädt der zweite Durchgang
 genau den benannten Stand. `LAN restart passed` erfordert identische
 Protokolle von Gastgeber und Gast für die Schritte 460 bis 520 in beiden
-Durchgängen. Ohne `--saves` läuft die bisherige LAN-Prüfung.
+Durchgängen. Mit `--profiles` anstelle von `--saves` folgen zwei weitere
+Durchgänge mit neuem Gastprofil. Der erste prüft Abbruch und Bestätigung,
+der zweite lädt denselben alten Stand ohne erneute Rückfrage. Ohne Option
+läuft die bisherige LAN-Prüfung. Die Testprofile im Ausgabeordner sind
+getrennt vom persönlichen Profil. Keine Schlüsseldateien weitergeben.
 
 ### Lokaler Koop-Test mit zwei Fenstern
 

@@ -8,7 +8,7 @@
     <Compile Include="../../Unity/Assets/Map/MenuFlow.cs" />
     <Compile Include="../../Unity/Assets/Map/LanguageCatalog.cs" />
     <EmbeddedResource Include="../../Unity/Assets/Resources/Language/*.txt" LogicalName="%(Filename)%(Extension)" WithCulture="false" />
-    <Compile Include="../../Unity/Assets/Map/LanArchive.cs" />
+    <Compile Include="../../Unity/Assets/Map/LanArchive.cs;../../Unity/Assets/Map/LanProfile.cs" />
     <Compile Include="../../Unity/Assets/Map/CoopLink.cs;../../Unity/Assets/Map/LanRoom.cs;../../Unity/Assets/Map/LanDraw.cs;../../Unity/Assets/Map/LanLineup.cs;../../Unity/Assets/Map/LanOptions.cs;../../Unity/Assets/Map/LanDiscovery.cs" />
     <ProjectReference Include="../Simulation/Grimbel.Simulation.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
