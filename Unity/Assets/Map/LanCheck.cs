@@ -768,9 +768,31 @@ namespace Grimbel.Map
             view=GetComponent<GapView>().Mission;
             Hud.Reduced=false;
             var original=view.Game;
-            float scale=Mathf.Min(Screen.width/1220f,Screen.height/720f);
-            Require(view.HandleHud(new Vector3(Screen.width/2f+505*scale,Screen.height-84*scale),true)
-                && view.Network!=null,"workshop network button");
+            var args=Environment.GetCommandLineArgs();
+            if (host && args.Contains("-checkLanSave") && !args.Contains("-resumeSave"))
+            {
+                var store=view.LocalSaves;
+                store.Apply(0,"Fips",0);
+                store.Save(Guid.NewGuid().ToString("N"),view.Game.Capture(),new byte[]{1});
+            }
+            if (args.Contains("-continueLan"))
+            {
+                view.OpenMainMenu();
+                if (host)
+                {
+                    Hud.CheckMenuLayout(MenuFlow.Page.Main,"continue");
+                    Hud.ClickMenu("continue");
+                    Require(view.OwnsMission && view.Network==null && view.Game!=original,"solo before newer LAN");
+                    view.OpenMainMenu();
+                }
+                Hud.ClickMenu("network");
+            }
+            else
+            {
+                float scale=Mathf.Min(Screen.width/1220f,Screen.height/720f);
+                Require(view.HandleHud(new Vector3(Screen.width/2f+505*scale,Screen.height-84*scale),true)
+                    && view.Network!=null,"workshop network button");
+            }
             room=view.Network;
             yield return Until(()=>!room.PreparingProfile,"local profile");
             Require(room.LocalProfile!=null,"profile unavailable");

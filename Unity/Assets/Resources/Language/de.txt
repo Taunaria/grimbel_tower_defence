@@ -760,3 +760,10 @@ home.hint	Heimatdorf · eigenes Profil	Wähle einen freien Bauplatz im Dorf.
 home.read	Heimatdorf · eigenes Profil	Dorf nicht lesbar. Dein Spielstand bleibt unverändert.
 home.write	Heimatdorf · eigenes Profil	Speichern fehlgeschlagen. Dein Dorf bleibt offen. Prüfe den Speicherort und versuche es erneut.
 home.profile	Heimatdorf · eigenes Profil	Dorf von {name}
+main.title	Miefburg · Hauptmenü	Hauptmenü
+main.start	Miefburg · Hauptmenü	Neue Partie
+main.continue	Miefburg · Hauptmenü	Weiterspielen
+main.quit	Miefburg · Hauptmenü	Spiel beenden
+main.quitPrompt	Miefburg · Hauptmenü	Spiel wirklich beenden?
+main.discard	Miefburg · Hauptmenü	Zum Hauptmenü zurückkehren? Ungesicherte Fortschritte gehen verloren.
+main.missing	Miefburg · Hauptmenü	Letzter Solo-Stand fehlt oder ist beschädigt. Spielstände anzeigen

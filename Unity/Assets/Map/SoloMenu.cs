@@ -27,6 +27,7 @@ namespace Grimbel.Map
             PushMenu(MenuPage.Solo,page==MenuPage.Saves ? "load" : "profiles");
             try { soloArchive=view.LocalSaves; }
             catch (Exception ex) when (SoloArchive.FileError(ex)) { soloMessage="solo.unreadable"; return; }
+            if (AtMain && page==MenuPage.Profiles) flow.Back();
             if (page==MenuPage.Profiles || soloArchive.Active==null) OpenProfiles();
             else if (page==MenuPage.Saves) OpenList();
         }
@@ -210,6 +211,11 @@ namespace Grimbel.Map
         void DrawLocalGame(float x,float y)
         {
             Control("profiles",new Rect(x+49,y+150,405,78),T("solo.profiles"),OpenProfiles);
+            if (!AtMain)
+                Control("main",new Rect(x+372,y+578,348,74),T("main.title"),()=>{
+                    var caller=soloView;
+                    Ask(T("main.discard"),()=>caller.OpenMainMenu("solo"));
+                });
             var activeProfile=soloArchive.Active;
             if (activeProfile==null) { soloMessage="solo.choose"; return; }
             int index=soloArchive.Profiles.ToList().IndexOf(activeProfile);
@@ -217,6 +223,11 @@ namespace Grimbel.Map
             MenuText(new Rect(x+526,y+326,550,54),ProfileLabel(index),23,Ink,true);
             MenuText(new Rect(x+526,y+380,550,85),T("workshopBar.the.last.gap"),20,Ink);
             Control("load",new Rect(x+49,y+239,405,78),T("solo.load"),OpenList);
+            if (AtMain)
+            {
+                Control("start",new Rect(x+49,y+328,405,78),T("main.start"),soloView.Restart,true);
+                return;
+            }
             Control("restart",new Rect(x+49,y+328,405,78),T("solo.restart"),()=>
                 Ask(T("missionView.discard.game.and.restart"),soloView.Restart));
             Control("home",new Rect(x+49,y+417,405,78),T("workshopBar.home.village"),()=>OpenCampaignHome(soloView));

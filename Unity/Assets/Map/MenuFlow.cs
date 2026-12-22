@@ -6,7 +6,7 @@ namespace Grimbel.Map
     // One frame per open page. Controls belong only to the last rendered top page.
     internal sealed class MenuFlow
     {
-        internal enum Page { Workshop, TextSize, Preview, Dialog, Solo, Profiles, Saves, Backups, Settings, Bind, Conflict, Display, Discard, HomeError }
+        internal enum Page { Workshop, TextSize, Preview, Dialog, Solo, Profiles, Saves, Backups, Settings, Bind, Conflict, Display, Discard, HomeError, Main }
 
         sealed class Frame
         {
@@ -16,6 +16,7 @@ namespace Grimbel.Map
 
         readonly Stack<Frame> pages=new();
         readonly List<(string id,Action run)> controls=new();
+        public bool FromMain { get; private set; }
         public bool Open => pages.Count!=0;
         public Page Top => pages.Peek().Page;
         public string Focus => pages.Peek().Focus;
@@ -25,6 +26,7 @@ namespace Grimbel.Map
         public void Push(Page page,string focus,string selection=null)
         {
             controls.Clear();
+            if (!Open) FromMain=page==Page.Main;
             pages.Push(new Frame { Page=page, Focus=focus, Selection=selection });
         }
 
@@ -32,12 +34,14 @@ namespace Grimbel.Map
         {
             controls.Clear();
             pages.Pop();
+            if (!Open) FromMain=false;
         }
 
         public void Clear()
         {
             controls.Clear();
             pages.Clear();
+            FromMain=false;
         }
 
         public void BeginLayout() => controls.Clear();

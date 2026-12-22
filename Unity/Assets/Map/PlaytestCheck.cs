@@ -189,6 +189,12 @@ namespace Grimbel.Map
             output = Path.Combine(Path.GetDirectoryName(Application.consoleLogPath), "LastGap");
             Directory.CreateDirectory(output);
             string initial = JsonUtility.ToJson(view.Game.Capture());
+            if (Environment.GetCommandLineArgs().Contains("-miefburgOnly"))
+            {
+                yield return CheckMiefburg(initial);
+                Application.Quit(0);
+                yield break;
+            }
             var worker = FindObjectsByType<GrimbelActor>(FindObjectsSortMode.None).First(a => a.hammer);
             Vector3 Grip() => worker.transform.InverseTransformPoint(worker.hammer.transform.parent.position);
             Require(view.Game.Paused && view.Game.Step == 0 && view.Game.Seed == 758 && view.Game.Mission.Cauldron == 3 &&

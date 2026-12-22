@@ -482,6 +482,8 @@ namespace Grimbel.Map
         {
             CancelSettings();
             CloseSolo();
+            if (miefburg) GapView.Release(miefburg);
+            if (logo) GapView.Release(logo);
             if (sampleClip) GapView.Release(sampleClip);
             if (glowProfile) GapView.Release(glowProfile);
             if (!canvas) return;

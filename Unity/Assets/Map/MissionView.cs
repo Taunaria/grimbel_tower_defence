@@ -599,10 +599,12 @@ namespace Grimbel.Map
             hud.SeparateUI(preset!=Look.A);
         }
 
+        bool networkFromMain;
         internal void OpenNetwork()
         {
             if (session != null || Network != null || campaign!=null) return;
             SelectLook(Look.A);
+            networkFromMain=hud.AtMain;
             previousBackground = Application.runInBackground;
             Application.runInBackground = true;
             const string preference = "LastGap.Lan.Options.v1";
@@ -611,7 +613,7 @@ namespace Grimbel.Map
             // Last Gap is compiled into the player and already loaded before opening LAN.
             string installedMap = Game.Mission != null && land.Map != null ? LanOptions.LastGapId : "";
 #if GRIMBEL_PLAYTEST
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-checkLan") >= 0)
+            if (Words.Isolated)
                 Network = new LanRoom(version, installedMap: installedMap, profilePath: System.IO.Path.Combine(
                     System.IO.Path.GetDirectoryName(Application.consoleLogPath),
                     Environment.GetCommandLineArgs().Contains("-lanHost") ? "host.key" :
@@ -659,6 +661,7 @@ namespace Grimbel.Map
             Network.Dispose();
             Network = null;
             Application.runInBackground = previousBackground;
+            if (networkFromMain) { OpenMainMenu("network"); return; }
             hud.Reset();
             Frame();
         }
@@ -729,9 +732,17 @@ namespace Grimbel.Map
         public void Update()
         {
             if (NetworkScreen()) { models.Audio?.Reset(); return; }
+            if (hud.AtMain)
+            {
+                hud.ReadOverlay();
+                if (hud.AtMain) HandleHud(Input.mousePosition,Input.GetMouseButtonDown(0));
+                if (hud.AtMain) Frame();
+                return;
+            }
             if (campaign==null) CheckAutoSave();
             bool inSolo=hud.SoloOpen;
             bool modal=hud.ReadOverlay();
+            if (hud.AtMain) { Frame(); return; }
             if (!modal && CanUseSolo && (Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.F5) || Input.GetKeyDown(KeyCode.F9)))
             {
                 hud.OpenSolo(this,Input.GetKeyDown(KeyCode.P) ? MenuFlow.Page.Profiles :
@@ -783,6 +794,7 @@ namespace Grimbel.Map
             var mouse=Input.mousePosition;
             bool pressed=Input.GetMouseButtonDown(0);
             bool over=HandleHud(mouse,pressed && modal==hud.Modal);
+            if (hud.AtMain) { Frame(); return; }
             if (Network != null && !Network.Online) return;
             if (!over && !modal) zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.05f,.65f,1);
             if (Coop is { ThawStep:>0 })
@@ -868,6 +880,7 @@ namespace Grimbel.Map
         string renderedLanguage;
         public void Frame()
         {
+            if (hud.AtMain) { hud.DrawMainLayer(); return; }
             if (renderedLanguage!=Words.Current.Language)
             {
                 renderedLanguage=Words.Current.Language;

@@ -760,3 +760,10 @@ home.hint	Heimatdorf · eigenes Profil	Choose a free building site in the villag
 home.read	Heimatdorf · eigenes Profil	Unable to open the village. Your save is unchanged.
 home.write	Heimatdorf · eigenes Profil	Save failed. Your village is still open. Check the save location and try again.
 home.profile	Heimatdorf · eigenes Profil	{name}’s village
+main.title	Miefburg · Hauptmenü	Main menu
+main.start	Miefburg · Hauptmenü	New game
+main.continue	Miefburg · Hauptmenü	Continue
+main.quit	Miefburg · Hauptmenü	Quit game
+main.quitPrompt	Miefburg · Hauptmenü	Quit the game?
+main.discard	Miefburg · Hauptmenü	Return to the main menu? Unsaved progress will be lost.
+main.missing	Miefburg · Hauptmenü	Latest solo save missing or damaged. View saves

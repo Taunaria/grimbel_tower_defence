@@ -1,0 +1,150 @@
+#if GRIMBEL_PLAYTEST
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using Grimbel.Simulation;
+using UnityEngine;
+using MenuPage = Grimbel.Map.MenuFlow.Page;
+
+namespace Grimbel.Map
+{
+    internal sealed partial class MissionHud
+    {
+        internal bool OffersContinue => menuTargets.Any(t=>t.id=="continue");
+    }
+
+    public sealed partial class PlaytestCheck
+    {
+        IEnumerator CheckMiefburg(string initial)
+        {
+            var hud=view.Hud;
+            var store=view.LocalSaves;
+            void Press(string id)
+            {
+                hud.ClickMenu(id);
+                if (view.Network==null) view.Frame();
+            }
+            void Key(KeyCode key)
+            {
+                Require(hud.ReadOverlay(k=>k==key),"main key "+key);
+                view.Frame();
+            }
+            void Back() => Key(KeyCode.Escape);
+            void Root(string focus) => hud.CheckMenuLayout(MenuPage.Main,focus);
+            Require(store.Active==null && !hud.OffersContinue,"use a fresh test directory");
+            Root("solo");
+            Capture("Miefburg-empty");
+            Key(KeyCode.Tab);
+            Root("network");
+            Press("book");
+            Back();
+            Root("book");
+            Press("settings");
+            Back();
+            Root("settings");
+            Press("quit");
+            hud.CheckMenuLayout(MenuPage.Dialog,"cancel");
+            Back();
+            Root("quit");
+            Press("network");
+            for (int i=0;i<500 && view.Network.PreparingProfile;i++) yield return rendered;
+            hud.NetworkClick("resume");
+            yield return rendered;
+            Require(view.Network.Page==LanPage.Saves && view.Coop==null,"LAN browser");
+            hud.NetworkClick("back");
+            yield return rendered;
+            hud.NetworkClick("back");
+            yield return rendered;
+            Root("network");
+            Require(JsonUtility.ToJson(view.Game.Capture())==initial,"main changed game");
+            Press("home");
+            hud.TypeName("Fips");
+            Press("apply");
+            Root("home");
+            Press("home");
+            int wall=LastGap.Cell(16,8);
+            Require(view.Game.IsHome && view.Place(WorkKind.Wall,wall),"home order");
+            Click(1100,72);
+            for (int i=0;i<1000 && !view.Game.Construction.IsWall(wall);i++)
+                view.Advance(SimulationTime.StepDuration);
+            Back();
+            Root("home");
+            Key(KeyCode.Return);
+            Require(view.Game.IsHome && view.Game.Construction.IsWall(wall) &&
+                view.Game.Construction.Free.Equals(new Materials(54,18)),"home persistence");
+            Back();
+            Root("home");
+            Press("solo");
+            Press("start");
+            Require(!hud.Modal && view.OwnsMission,"new game");
+            string party=Guid.NewGuid().ToString("N");
+            var preview=File.ReadAllBytes(Path.Combine(output,"Miefburg-empty.jpg"));
+            store.Save(party,view.Game.Capture(),preview);
+            view.Begin();
+            view.Advance(TimeSpan.FromSeconds(1));
+            view.Game.Paused=true;
+            var saved=store.Save(party,view.Game.Capture(),preview);
+            var step=view.Game.Step;
+            Require(step>0,"distinct save");
+            Key(KeyCode.O);
+            Press("option3");
+            Press("main");
+            Back();
+            Require(!hud.AtMain,"cancel discard");
+            Press("main");
+            Key(KeyCode.Tab);
+            hud.CheckMenuLayout(MenuPage.Dialog,"confirm");
+            Key(KeyCode.Return);
+            Root("solo");
+            Press("profile");
+            Press("new");
+            hud.TypeName("Fips");
+            Press("apply");
+            Require(!hud.OffersContinue,"same name other profile");
+            Press("profile");
+            Press("profile0");
+            Press("apply");
+            Require(hud.OffersContinue,"restored profile");
+            view.OpenMainMenu();
+            foreach (var code in new[]{"de","en"})
+            {
+                if (Words.Current.Language!=code) Press("language");
+                view.OpenMainMenu();
+                yield return rendered;
+                Root("continue");
+                Capture("Miefburg-"+code);
+                Words.Current.Expanded=true;
+                hud.CheckSoloSize(125);
+                yield return rendered;
+                Root("continue");
+                Words.Current.Expanded=false;
+                hud.CheckSoloSize(100);
+                view.Frame();
+            }
+            var before=view.Game;
+            Key(KeyCode.Return);
+            Require(!hud.Modal && view.Game!=before && view.Game.Step==step && view.OwnsMission,"direct solo");
+            view.OpenMainMenu();
+            before=view.Game;
+            string file=Path.Combine(Path.GetDirectoryName(Application.consoleLogPath),"Solo",saved.Owner,saved.Party,saved.Id,"game.json");
+            File.WriteAllText(file,"{");
+            Press("continue");
+            Require(hud.AtMain && !hud.OffersContinue && view.Game==before,"changed file");
+            yield return rendered;
+            Capture("Miefburg-damaged");
+            view.OpenMainMenu();
+            Root("solo");
+            Require(!hud.OffersContinue,"corrupt latest");
+            File.Delete(file);
+            view.OpenMainMenu();
+            Require(!hud.OffersContinue,"missing latest");
+            Press("recover");
+            Press("backups");
+            Press("play");
+            Require(!hud.Modal && view.Game.Step==0 && view.OwnsMission,"explicit backup");
+            Debug.Log($"Miefburg passed {Screen.width}x{Screen.height} {Application.buildGUID}");
+        }
+    }
+}
+#endif

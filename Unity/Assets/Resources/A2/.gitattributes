@@ -1,0 +1,2 @@
+Miefburg.png filter=lfs diff=lfs merge=lfs -text
+LogoC1.png filter=lfs diff=lfs merge=lfs -text

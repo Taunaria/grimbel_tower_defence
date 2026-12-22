@@ -78,7 +78,7 @@ namespace Grimbel.Map
         {
             string root = Application.persistentDataPath;
 #if GRIMBEL_PLAYTEST
-            if (Environment.GetCommandLineArgs().Contains("-checkLan"))
+            if (Words.Isolated)
                 root = Path.GetDirectoryName(Application.consoleLogPath);
 #endif
             return new LanArchive(Path.Combine(root,"Lan"), Application.version, room,

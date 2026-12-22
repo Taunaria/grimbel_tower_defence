@@ -14,7 +14,7 @@ namespace Grimbel.Map
         readonly List<(int slot,string label,Action run)> options=new();
         int menuSize=100, draftSize;
         bool gearFocus;
-        float MenuScale => pendingSettings!=null ? pendingSettings.size/100f : (SoloOpen || flow.Top==MenuPage.Workshop || accepted!=null ? menuSize : draftSize)/100f;
+        float MenuScale => pendingSettings!=null ? pendingSettings.size/100f : (flow.FromMain || SoloOpen || flow.Top==MenuPage.Workshop || accepted!=null ? menuSize : draftSize)/100f;
 
         void OpenWorkshop()
         {
@@ -32,6 +32,7 @@ namespace Grimbel.Map
 
         void BackMenu()
         {
+            if (flow.Top==MenuPage.Main) { AskQuit(); return; }
             if (pendingSettings!=null && BackSettings()) return;
             if (SoloOpen) LeaveSoloPage();
             if (flow.Top==MenuPage.Dialog) accepted=null;
@@ -41,6 +42,11 @@ namespace Grimbel.Map
                 bookFocus=false;
             }
             flow.Back();
+            if (flow.FromMain && flow.Top==MenuPage.Main)
+            {
+                if (SoloOpen) CloseSolo();
+                RefreshContinue();
+            }
             menuTargets.Clear();
             buttons.Clear();
         }
@@ -101,7 +107,8 @@ namespace Grimbel.Map
         {
             menuTargets.Clear();
             flow.BeginLayout();
-            if (flow.Top==MenuPage.HomeError) DrawVillageError();
+            if (flow.Top==MenuPage.Main) DrawMain();
+            else if (flow.Top==MenuPage.HomeError) DrawVillageError();
             else if (pendingSettings!=null) DrawSettings();
             else if (flow.Top==MenuPage.Dialog) DrawConfirmation();
             else if (SoloOpen) DrawSolo();

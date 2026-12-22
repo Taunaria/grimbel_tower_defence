@@ -6,6 +6,25 @@ namespace Grimbel.Tests;
 
 public class MenuFlowTests
 {
+    [Fact]
+    public void MainOriginSurvivesChildrenAndEndsAtGameStart()
+    {
+        var flow=new MenuFlow();
+        flow.Push(Main,"solo");
+        flow.Push(Solo,"profiles");
+        flow.Push(Profiles,"new");
+        Assert.True(flow.FromMain);
+        flow.Back();
+        flow.Back();
+        Assert.True(flow.FromMain);
+        Assert.Equal("solo",flow.Focus);
+        flow.Clear();
+        Assert.False(flow.FromMain);
+        flow.Push(Workshop,"settings");
+        flow.Push(Solo,"save");
+        Assert.False(flow.FromMain);
+    }
+
     [Theory]
     [InlineData("size")]
     [InlineData("language")]
