@@ -4,10 +4,6 @@ from pathlib import Path
 import bpy
 from mathutils import Vector, Euler
 
-output = Path("Unity/Assets/Kit/Models/Buildings/B1/Cottage.fbx").resolve()
-output.parent.mkdir(parents=True, exist_ok=True)
-bpy.ops.wm.read_factory_settings(use_empty=True)
-
 # Workshop palette and corner paint convention. Design in metres, then use
 # KitBuild's 2 / 2.4 scale once on the Unity model child. Front is Blender -Y.
 wood, oak, cut, bark = "98552d", "c37a39", "edb763", "553024"
@@ -276,40 +272,46 @@ def finish(name, pivot=0):
     verts.clear()
     faces.clear()
     paints.clear()
+    return obj
 
 
-for lod in range(3):
-    near, far = lod == 0, lod == 2
-    for name,build in [('Shell',base),('Woodstore',annex),('Cap',roof),('Frame',frame),('Loft',loft)]:
-        if not near and name in ('Frame','Loft'):
-            continue
-        build()
-        finish(name)
-    # Only the close model needs independent trim. Bake the smaller crown
-    # sets together to keep normal and distant views at three renderers.
-    if not near:
-        for tall in (False,True):
-            roof()
-            rise = 1.828 if tall else 1.26
-            for v in verts:
-                v.z += rise
-            frame()
-            if tall:
-                loft()
-            finish('High' if tall else 'Braced',rise)
+if __name__ == "__main__":
+    output = Path("Unity/Assets/Kit/Models/Buildings/B1/Cottage.fbx").resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
 
-for detail, limit in zip(("Close","Normal","Distant"), (8000,3500,1200)):
-    modules = ["Shell","Woodstore"] + (["Cap","Frame","Loft"] if detail=="Close" else ["High"])
-    total = sum(inventory[name+detail][0] for name in modules)
-    print("Cottage III",detail,total,limit)
-    assert total <= limit
+    for lod in range(3):
+        near, far = lod == 0, lod == 2
+        for name,build in [('Shell',base),('Woodstore',annex),('Cap',roof),('Frame',frame),('Loft',loft)]:
+            if not near and name in ('Frame','Loft'):
+                continue
+            build()
+            finish(name)
+        # Only the close model needs independent trim. Bake the smaller crown
+        # sets together to keep normal and distant views at three renderers.
+        if not near:
+            for tall in (False,True):
+                roof()
+                rise = 1.828 if tall else 1.26
+                for v in verts:
+                    v.z += rise
+                frame()
+                if tall:
+                    loft()
+                finish('High' if tall else 'Braced',rise)
 
-bpy.ops.export_scene.fbx(filepath=str(output),bake_anim=False,colors_type='SRGB')
-bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.fbx(filepath=str(output),use_image_search=False)
-for obj in bpy.context.selected_objects:
-    count, dims = inventory.pop(obj.name)
-    assert len(obj.data.polygons)==count and obj.data.color_attributes
-    assert (obj.dimensions-dims).length<.0001, obj.name
-    print('REIMPORT',obj.name,count,tuple(round(x/1.2,3) for x in dims))
-assert not inventory
+    for detail, limit in zip(("Close","Normal","Distant"), (8000,3500,1200)):
+        modules = ["Shell","Woodstore"] + (["Cap","Frame","Loft"] if detail=="Close" else ["High"])
+        total = sum(inventory[name+detail][0] for name in modules)
+        print("Cottage III",detail,total,limit)
+        assert total <= limit
+
+    bpy.ops.export_scene.fbx(filepath=str(output),bake_anim=False,colors_type='SRGB')
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=str(output),use_image_search=False)
+    for obj in bpy.context.selected_objects:
+        count, dims = inventory.pop(obj.name)
+        assert len(obj.data.polygons)==count and obj.data.color_attributes
+        assert (obj.dimensions-dims).length<.0001, obj.name
+        print('REIMPORT',obj.name,count,tuple(round(x/1.2,3) for x in dims))
+    assert not inventory
