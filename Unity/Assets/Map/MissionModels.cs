@@ -35,6 +35,10 @@ namespace Grimbel.Map
         private readonly MaterialPropertyBlock breeze = new();
         private readonly Transform bubble;
         private readonly Mesh foam;
+        private readonly GameObject foundation;
+#if GTD_SQUARE_PERF
+        internal static bool DisableFoundationForProfile;
+#endif
         private float villageTime = -1;
 
         public MissionModels()
@@ -47,6 +51,14 @@ namespace Grimbel.Map
             effects=new MissionEffects(root.transform,Upgrade.transform);
             Place("Workshop",Construction.Home,205,.74f).transform.position += Vector3.forward*1.35f;
             var kettle=Place("Cauldron",Goal,150);
+            // This visual foundation has no collider and never reserves adjacent cells.
+            var foundationPrefab=Resources.Load<GameObject>("Square/Stone");
+            if (foundationPrefab)
+            {
+                foundation=Object.Instantiate(foundationPrefab,root.transform,false);
+                foundation.name="Kesselsteine";
+                foundation.transform.position=Point(Goal);
+            }
             foam=BubbleMesh();
             var bead=new GameObject("Kesselblase",typeof(MeshFilter),typeof(MeshRenderer));
             bead.GetComponent<MeshFilter>().sharedMesh=foam;
@@ -121,6 +133,22 @@ namespace Grimbel.Map
 
         internal void Village(GapView land,GameSimulation game,long remainder,bool warning)
         {
+#if GTD_SQUARE_PERF
+            if (!DisableFoundationForProfile)
+#endif
+            if (foundation)
+            {
+                var map=land.Map;
+                int height=map.Height(Goal);
+                bool level=true;
+                for (int z=6; z<=8 && level; z++)
+                    for (int x=19; x<=21; x++)
+                    {
+                        int cell=Cell(x,z);
+                        if (map.Height(cell)!=height || map.IsTrench(cell)) { level=false; break; }
+                    }
+                foundation.SetActive(level);
+            }
             // Derive the pose from the current snapshot, also on load and on guests.
             float seconds=(float)(game.Step*SimulationTime.StepDuration.TotalSeconds +
                 remainder/(double)TimeSpan.TicksPerSecond);
