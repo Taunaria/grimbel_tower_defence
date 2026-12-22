@@ -25,6 +25,7 @@ namespace Grimbel.Map
 
         void PushMenu(MenuPage page,string focusId,string selected=null)
         {
+            pressedSign=null;
             buttons.Clear();
             menuTargets.Clear();
             flow.Push(page,focusId,selected);
@@ -138,7 +139,12 @@ namespace Grimbel.Map
                 if (target.id==flow.Focus)
                 {
                     var r=target.area;
-                    FocusFrame(new Rect(r.x-3,r.y-3,r.width+6,r.height+6));
+                    if (flow.Top==MenuPage.Main && menuTargets.IndexOf(target)<signCount)
+                    {
+                        Box(r.x-17,r.center.y-13,18,18,Ink).rectTransform.localRotation=Quaternion.Euler(0,0,-45);
+                        Box(r.x-17,r.center.y-10,14,14,Mint).rectTransform.localRotation=Quaternion.Euler(0,0,-45);
+                    }
+                    else FocusFrame(new Rect(r.x-3,r.y-3,r.width+6,r.height+6));
                 }
         }
 

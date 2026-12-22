@@ -221,11 +221,20 @@ namespace Grimbel.Map
                 UnityEngine.Input.mouseScrollDelta!=Vector2.zero) Builder.Wake(Now);
             if (flow.Open && !book)
             {
+                if (pressedSign!=null && !held)
+                {
+                    var id=pressedSign;
+                    pressedSign=null;
+                    if (flow.Top==MenuFlow.Page.Main && menuTargets.Exists(t=>t.id==id && t.area.Contains(cursor)))
+                        flow.Activate(id);
+                    return true;
+                }
                 if (pressed)
                     foreach (var target in menuTargets)
                         if (target.area.Contains(cursor))
                         {
-                            flow.Activate(target.id);
+                            if (held && flow.Top==MenuFlow.Page.Main) pressedSign=target.id;
+                            else flow.Activate(target.id);
                             break;
                         }
                 return true;
@@ -249,6 +258,9 @@ namespace Grimbel.Map
 
         public void Dismiss()
         {
+            pressedSign=null;
+            if (restoreCamera) SeparateUI(false);
+            restoreCamera=false;
             CancelSettings();
             CloseSolo();
             saveSession=null;
@@ -319,6 +331,11 @@ namespace Grimbel.Map
 
         void BeginFrame()
         {
+            if (signCount>0 && (!AtMain || book || flow.Top!=MenuFlow.Page.Main))
+            {
+                SignShadows(0);
+                signCount=0;
+            }
             images=texts=0;
             buttons.Clear();
             shields.Clear();
@@ -476,7 +493,11 @@ namespace Grimbel.Map
             for (int i=texts;i<labels.Count;i++) labels[i].enabled=false;
         }
 
-        void FocusChanged(bool focused) => ForgetReactions();
+        void FocusChanged(bool focused)
+        {
+            pressedSign=null;
+            ForgetReactions();
+        }
 
         public void Dispose()
         {
@@ -484,6 +505,7 @@ namespace Grimbel.Map
             CloseSolo();
             if (miefburg) GapView.Release(miefburg);
             if (logo) GapView.Release(logo);
+            foreach (var sign in mainSigns) if (sign) GapView.Release(sign);
             if (sampleClip) GapView.Release(sampleClip);
             if (glowProfile) GapView.Release(glowProfile);
             if (!canvas) return;

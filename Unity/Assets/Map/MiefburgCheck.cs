@@ -12,6 +12,32 @@ namespace Grimbel.Map
     internal sealed partial class MissionHud
     {
         internal bool OffersContinue => menuTargets.Any(t=>t.id=="continue");
+        internal bool MainStyleCleared => canvas.renderMode==RenderMode.ScreenSpaceCamera &&
+            signShadows.All(shadow=>!shadow.enabled);
+
+        internal void CheckMainArt()
+        {
+            foreach (var sprite in new[]{miefburg,logo,mainSigns[1]})
+            {
+                var texture=sprite.texture;
+                Debug.Log($"Miefburg {texture.name} {texture.width}x{texture.height} {texture.graphicsFormat} mips={texture.mipmapCount}");
+                if (!texture.isDataSRGB || texture.mipmapCount!=1 ||
+                    UnityEngine.Experimental.Rendering.GraphicsFormatUtility.IsCompressedFormat(texture.graphicsFormat))
+                    throw new InvalidOperationException("Menu import "+texture.name);
+            }
+            if (canvas.renderMode!=RenderMode.ScreenSpaceOverlay || panels[0].sprite!=miefburg ||
+                panels[0].color!=Color.white || panels[1].sprite!=logo)
+                throw new InvalidOperationException("Miefburg backdrop");
+            Debug.Log($"Miefburg {QualitySettings.activeColorSpace}, {canvas.renderMode}, untinted");
+        }
+
+        internal void PointAtSign(string id,bool hold,bool press=false)
+        {
+            var point=menuTargets.Single(t=>t.id==id).area.center;
+            TestPointer=(new Vector2(point.x-left,height-point.y),hold);
+            Input(Vector3.zero,press);
+            if (press && pressedSign!=id) throw new InvalidOperationException("Sign press "+id);
+        }
     }
 
     public sealed partial class PlaytestCheck
@@ -34,10 +60,24 @@ namespace Grimbel.Map
             void Root(string focus) => hud.CheckMenuLayout(MenuPage.Main,focus);
             Require(store.Active==null && !hud.OffersContinue,"use a fresh test directory");
             Root("solo");
+            hud.CheckMainArt();
             Capture("Miefburg-empty");
+            hud.PointAtSign("book",false);
+            yield return rendered;
+            Capture("Miefburg-hover");
+            hud.PointAtSign("book",true,true);
+            yield return rendered;
+            Root("solo");
+            Capture("Miefburg-pressed");
+            hud.PointAtSign("home",false);
+            Root("solo");
+            hud.TestPointer=null;
             Key(KeyCode.Tab);
             Root("network");
-            Press("book");
+            hud.PointAtSign("book",true,true);
+            hud.PointAtSign("book",false);
+            hud.TestPointer=null;
+            view.Frame();
             Back();
             Root("book");
             Press("settings");
@@ -77,7 +117,7 @@ namespace Grimbel.Map
             Root("home");
             Press("solo");
             Press("start");
-            Require(!hud.Modal && view.OwnsMission,"new game");
+            Require(!hud.Modal && view.OwnsMission && hud.MainStyleCleared,"new game and camera restoration");
             string party=Guid.NewGuid().ToString("N");
             var preview=File.ReadAllBytes(Path.Combine(output,"Miefburg-empty.jpg"));
             store.Save(party,view.Game.Capture(),preview);
