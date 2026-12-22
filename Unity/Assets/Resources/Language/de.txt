@@ -767,3 +767,39 @@ main.quit	Miefburg · Hauptmenü	Spiel beenden
 main.quitPrompt	Miefburg · Hauptmenü	Spiel wirklich beenden?
 main.discard	Miefburg · Hauptmenü	Zum Hauptmenü zurückkehren? Ungesicherte Fortschritte gehen verloren.
 main.missing	Miefburg · Hauptmenü	Letzter Solo-Stand fehlt oder ist beschädigt. Spielstände anzeigen
+modes.free	Solo mode selection	Freies Spiel
+modes.challenges	Solo mode selection	Herausforderungen
+modes.endless	Solo mode selection	Endlosspiel
+modes.lessons	Solo mode selection	Einführung
+modes.campaign	Solo mode selection	Kampagne
+modes.campaignEmpty	Solo mode selection	Noch kein Kampagnenstand.
+modes.campaignUnreadable	Solo mode selection	Kampagnenstand nicht lesbar.
+modes.campaignProgress	Solo mode selection	Heimatdorf gespeichert · Siegel: {count}
+modes.campaignUnavailable	Solo mode selection	Die Kampagnenkarte ist noch nicht verfügbar. Freies Spiel ist bereits verfügbar.
+modes.map	Solo mode selection	Karte: {map}
+modes.goal	Solo mode selection	Ziel: {goal}
+modes.cauldron	Solo mode selection	Kessel verteidigen
+modes.difficulty	Solo mode selection	Schwierigkeit: {level}
+modes.relaxed	Solo mode selection	Entspannt
+modes.normal	Solo mode selection	Normal
+modes.hard	Solo mode selection	Anspruchsvoll
+modes.chaotic	Solo mode selection	Chaotisch
+modes.random	Solo mode selection	Zufallsziel
+modes.start	Solo mode selection	Spiel starten
+modes.cauldronDetail	Solo mode selection	Schütze den Kessel in zwei Wellen. Ist er zerstört, endet die Partie.
+modes.protection	Solo mode selection	Aufbauzeit: {count} Minuten	Aufbauzeit: {count} Minute
+modes.bridge	Solo mode selection	Die letzte Brücke
+modes.generator	Solo mode selection	Der große Miefgenerator
+modes.houses	Solo mode selection	Drei Hütten
+modes.bridgeDetail	Solo mode selection	Verbinde beide Ufer begehbar und schütze das Fährhaus. Sobald die Brücke fertig ist, ist der Auftrag erfüllt.
+modes.generatorDetail	Solo mode selection	Vollende den Miefgenerator. Der Dorfkessel muss standhalten.
+modes.housesDetail	Solo mode selection	Baue drei bewohnbare Hütten und schütze das Gemeindehaus.
+modes.endlessDetail	Solo mode selection	Verteidige den Kessel. Im Endlosspiel zählt die letzte vollständig überstandene Welle als persönlicher Rekord.
+modes.build	Solo mode selection	Bauen
+modes.roads	Solo mode selection	Wege anlegen
+modes.defend	Solo mode selection	Verteidigen
+modes.buildDetail	Solo mode selection	Markiere einen Bauplatz. Die Arbeitsgoblins führen den Auftrag aus.
+modes.roadsDetail	Solo mode selection	Plane einen Weg zum Bauplatz.
+modes.defendDetail	Solo mode selection	Bereite die Verteidigung des Kessels vor.
+modes.unavailable	Solo mode selection	Für diesen Modus fehlt noch die spielbare Aufgabe.
+modes.startFailed	Solo mode selection	Das freie Spiel konnte nicht gestartet werden.

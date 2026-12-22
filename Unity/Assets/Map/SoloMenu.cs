@@ -28,6 +28,11 @@ namespace Grimbel.Map
             try { soloArchive=view.LocalSaves; }
             catch (Exception ex) when (SoloArchive.FileError(ex)) { soloMessage="solo.unreadable"; return; }
             if (AtMain && page==MenuPage.Profiles) flow.Back();
+            if (AtMain && page==MenuPage.Solo)
+            {
+                OpenModeSelection();
+                return;
+            }
             if (page==MenuPage.Profiles || soloArchive.Active==null) OpenProfiles();
             else if (page==MenuPage.Saves) OpenList();
         }
@@ -111,6 +116,7 @@ namespace Grimbel.Map
                 soloArchive.Apply(profileIndex,profileName,figure);
                 soloView.BindFirstProfile();
                 BackMenu();
+                if (AtMain && flow.Top==MenuPage.Solo) RefreshModePreview();
             }
             catch (Exception ex) when (SoloArchive.FileError(ex)) { soloMessage="solo.writeError"; }
         }
@@ -191,7 +197,9 @@ namespace Grimbel.Map
             string title=flow.Top switch
             {
                 MenuPage.Profiles=>"solo.profiles", MenuPage.Saves=>"solo.saves",
-                MenuPage.Backups=>"solo.backups", _=>"solo.title"
+                MenuPage.Backups=>"solo.backups", MenuPage.FreePlay=>"modes.free",
+                MenuPage.Challenges=>"modes.challenges", MenuPage.Endless=>"modes.endless",
+                MenuPage.Lessons=>"modes.lessons", _=>"solo.title"
             };
             MenuText(new Rect(x+184,y+30,742,77),T(title),28,Paper,true);
             Control("language",new Rect(x+936,y+37,172,62),
@@ -200,7 +208,12 @@ namespace Grimbel.Map
             if (soloArchive!=null)
             {
                 if (flow.Top==MenuPage.Profiles) DrawProfiles(x,y);
-                else if (flow.Top==MenuPage.Solo) DrawLocalGame(x,y);
+                else if (flow.Top==MenuPage.Solo)
+                {
+                    if (AtMain) DrawModeSelection(x,y);
+                    else DrawLocalGame(x,y);
+                }
+                else if (IsModePage) DrawModePage(x,y);
                 else DrawSlots(x,y);
             }
             if (soloMessage!=null)
@@ -223,11 +236,6 @@ namespace Grimbel.Map
             MenuText(new Rect(x+526,y+326,550,54),ProfileLabel(index),23,Ink,true);
             MenuText(new Rect(x+526,y+380,550,85),T("workshopBar.the.last.gap"),20,Ink);
             Control("load",new Rect(x+49,y+239,405,78),T("solo.load"),OpenList);
-            if (AtMain)
-            {
-                Control("start",new Rect(x+49,y+328,405,78),T("main.start"),soloView.Restart,true);
-                return;
-            }
             Control("restart",new Rect(x+49,y+328,405,78),T("solo.restart"),()=>
                 Ask(T("missionView.discard.game.and.restart"),soloView.Restart));
             Control("home",new Rect(x+49,y+417,405,78),T("workshopBar.home.village"),()=>OpenCampaignHome(soloView));

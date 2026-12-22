@@ -139,7 +139,7 @@ namespace Grimbel.Map
             if (session==null)
             {
                 terrain?.Hide();
-                terrain=new MissionEarth();
+                terrain=new MissionEarth(Game?.Mission?.Rules);
                 DisplayGame(terrain.Game);
                 return;
             }

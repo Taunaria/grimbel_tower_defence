@@ -116,6 +116,7 @@ namespace Grimbel.Map
             Back();
             Root("home");
             Press("solo");
+            Press("free");
             Press("start");
             Require(!hud.Modal && view.OwnsMission && hud.MainStyleCleared,"new game and camera restoration");
             string party=Guid.NewGuid().ToString("N");

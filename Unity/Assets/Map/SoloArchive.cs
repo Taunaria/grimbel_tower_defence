@@ -117,13 +117,31 @@ namespace Grimbel.Map
                     Save();
                     return;
                 }
+                var home=ReadPayload(owner,original,deserialize);
+                Game=HomeVillage.RestoreSerialized(home);
+                seals=home.Seals;
+            }
+
+            internal static int? Preview(SoloArchive archive,Func<string,HomeVillage> deserialize)
+            {
+                var owner=archive.Active?.Id;
+                if (owner==null) return null;
+                byte[] bytes;
+                try { bytes=File.ReadAllBytes(Path.Combine(archive.root,owner,"campaign.home")); }
+                catch (FileNotFoundException) { return null; }
+                catch (DirectoryNotFoundException) { return null; }
+                var home=ReadPayload(owner,bytes,deserialize);
+                HomeVillage.RestoreSerialized(home);
+                return home.Seals.Length;
+            }
+
+            static HomeVillage ReadPayload(string owner,byte[] original,Func<string,HomeVillage> deserialize)
+            {
                 int split=Array.IndexOf(original,(byte)'\n');
                 if (split<0) throw new InvalidDataException();
                 var payload=original.Skip(split+1).ToArray();
-                if (Encoding.ASCII.GetString(original,0,split)!=Checksum(payload)) throw new InvalidDataException();
-                var home=deserialize(Encoding.UTF8.GetString(payload));
-                Game=HomeVillage.RestoreSerialized(home);
-                seals=home.Seals;
+                if (Encoding.ASCII.GetString(original,0,split)!=Digest(owner+"/campaign/",payload)) throw new InvalidDataException();
+                return deserialize(Encoding.UTF8.GetString(payload));
             }
 
             string Checksum(byte[] bytes) => Digest(owner+"/campaign/",bytes);

@@ -60,6 +60,26 @@ public sealed class SoloArchiveTests : IDisposable
     }
 
     [Fact]
+    public void CampaignPreviewNeverCreatesOrReplacesAFile()
+    {
+        var store=Open();
+        int? Preview() => SoloArchive.Campaign.Preview(store,
+            value=>JsonSerializer.Deserialize<HomeVillage>(value,json));
+        Assert.Null(Preview());
+        store.Apply(0,"Fips",0);
+        string path=Path.Combine(root,"Solo",store.Active.Id,"campaign.home");
+        Assert.Null(Preview());
+        Assert.False(File.Exists(path));
+        Village(store);
+        var baseline=File.ReadAllBytes(path);
+        Assert.Equal(0,Preview());
+        Assert.Equal(baseline,File.ReadAllBytes(path));
+        File.WriteAllText(path,"{");
+        Assert.Throws<InvalidDataException>(()=>Preview());
+        Assert.Equal("{",File.ReadAllText(path));
+    }
+
+    [Fact]
     public void VillageRejectsWrongOwnerAndNeverReplacesDamagedOrChangedBytes()
     {
         var store=Open();

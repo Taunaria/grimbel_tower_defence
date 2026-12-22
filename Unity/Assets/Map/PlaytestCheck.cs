@@ -195,6 +195,12 @@ namespace Grimbel.Map
                 Application.Quit(0);
                 yield break;
             }
+            if (Environment.GetCommandLineArgs().Contains("-modesOnly"))
+            {
+                yield return CheckSoloModes(initial);
+                Application.Quit(0);
+                yield break;
+            }
             var worker = FindObjectsByType<GrimbelActor>(FindObjectsSortMode.None).First(a => a.hammer);
             Vector3 Grip() => worker.transform.InverseTransformPoint(worker.hammer.transform.parent.position);
             Require(view.Game.Paused && view.Game.Step == 0 && view.Game.Seed == 758 && view.Game.Mission.Cauldron == 3 &&

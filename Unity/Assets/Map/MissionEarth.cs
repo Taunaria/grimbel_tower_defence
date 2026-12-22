@@ -84,10 +84,10 @@ namespace Grimbel.Map
             return cells;
         }
 
-        internal MissionEarth()
+        internal MissionEarth(MissionRules rules=null)
         {
             volume=new GroundVolume(start??=Load(basis));
-            Game=GameSimulation.CreateMission(758,new Materials(6,2),earth:this);
+            Game=GameSimulation.CreateMission(758,new Materials(6,2),rules,earth:this);
             for(int i=0;i<Count;i++) profiles[i]=new SoilProfile(Project(i,null,heights,materials));
         }
 
@@ -106,7 +106,7 @@ namespace Grimbel.Map
         // voxel volume, soil ledger and outstanding reservations before touching the live view.
         internal static MissionEarth Restore(SimulationSnapshot saved)
         {
-            var earth=new MissionEarth();
+            var earth=new MissionEarth(saved.Mission.Rules);
             var restored=GameSimulation.Restore(saved,LastGapMission.Version,earth);
             var commands=saved.Mission.Commands.Concat(saved.Pending).ToArray();
             if (restored.Construction.Water==null) throw new InvalidDataException();

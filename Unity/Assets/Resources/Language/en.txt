@@ -767,3 +767,39 @@ main.quit	Miefburg · Hauptmenü	Quit game
 main.quitPrompt	Miefburg · Hauptmenü	Quit the game?
 main.discard	Miefburg · Hauptmenü	Return to the main menu? Unsaved progress will be lost.
 main.missing	Miefburg · Hauptmenü	Latest solo save missing or damaged. View saves
+modes.free	Solo mode selection	Free play
+modes.challenges	Solo mode selection	Challenges
+modes.endless	Solo mode selection	Endless
+modes.lessons	Solo mode selection	Tutorial
+modes.campaign	Solo mode selection	Campaign
+modes.campaignEmpty	Solo mode selection	No campaign save yet.
+modes.campaignUnreadable	Solo mode selection	Could not read the campaign save.
+modes.campaignProgress	Solo mode selection	Home village saved · Seals: {count}
+modes.campaignUnavailable	Solo mode selection	The campaign map is unavailable. You can start a free game.
+modes.map	Solo mode selection	Map: {map}
+modes.goal	Solo mode selection	Goal: {goal}
+modes.cauldron	Solo mode selection	Defend the cauldron
+modes.difficulty	Solo mode selection	Difficulty: {level}
+modes.relaxed	Solo mode selection	Relaxed
+modes.normal	Solo mode selection	Normal
+modes.hard	Solo mode selection	Challenging
+modes.chaotic	Solo mode selection	Chaotic
+modes.random	Solo mode selection	Random goal
+modes.start	Solo mode selection	Start game
+modes.cauldronDetail	Solo mode selection	Protect the cauldron for two waves. If it is destroyed, the game ends.
+modes.protection	Solo mode selection	Build time: {count} minutes	Build time: {count} minute
+modes.bridge	Solo mode selection	The Last Bridge
+modes.generator	Solo mode selection	The Great Stink Engine
+modes.houses	Solo mode selection	Three Huts
+modes.bridgeDetail	Solo mode selection	Connect both banks with a walkable bridge and protect the ferry house. The challenge ends as soon as the bridge is complete.
+modes.generatorDetail	Solo mode selection	Finish the Stink Engine and keep the village cauldron intact.
+modes.housesDetail	Solo mode selection	Build three habitable huts and protect the village hall.
+modes.endlessDetail	Solo mode selection	Defend the cauldron. In endless play, the last fully survived wave counts toward your personal record.
+modes.build	Solo mode selection	Build
+modes.roads	Solo mode selection	Lay paths
+modes.defend	Solo mode selection	Defend
+modes.buildDetail	Solo mode selection	Mark a building site. The workers carry out your order.
+modes.roadsDetail	Solo mode selection	Plan a path to the building site.
+modes.defendDetail	Solo mode selection	Prepare the cauldron defenses.
+modes.unavailable	Solo mode selection	This mode has no playable scenario yet.
+modes.startFailed	Solo mode selection	Could not start free play.
