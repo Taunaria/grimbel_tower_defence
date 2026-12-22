@@ -163,8 +163,23 @@ namespace Grimbel.Simulation
         }
 
         // Sparse differences from the stored cell heights, including ramps.
-        internal void Write(BinaryWriter writer, LastGap map)
+        private void WriteFlow(BinaryWriter writer)
         {
+            // v3 preserves the last completed tick's face fluxes and sleep state.
+            writer.Write(moving);
+            for (int i = 0; i < Size; i++)
+            {
+                if (east[i] == 0 && north[i] == 0) continue;
+                writer.Write((ushort)i);
+                writer.Write(east[i]);
+                writer.Write(north[i]);
+            }
+            writer.Write(ushort.MaxValue);
+        }
+
+        internal void Write(BinaryWriter writer, LastGap map, bool legacy)
+        {
+            if (!legacy) WriteFlow(writer);
             writer.Write(Inflow);
             writer.Write(Return);
             writer.Write(Outflow);
@@ -179,8 +194,25 @@ namespace Grimbel.Simulation
             writer.Write(ushort.MaxValue);
         }
 
-        internal void Read(BinaryReader reader)
+        internal void Read(BinaryReader reader, int format = 2)
         {
+            if (format >= 3)
+            {
+                moving = reader.ReadByte() switch { 0 => false, 1 => true, _ => throw new InvalidDataException() };
+                int last = -1;
+                while (true)
+                {
+                    int i = reader.ReadUInt16();
+                    if (i == ushort.MaxValue) break;
+                    if (i <= last || i >= Size) throw new InvalidDataException("Invalid flow index.");
+                    east[i] = reader.ReadInt32();
+                    north[i] = reader.ReadInt32();
+                    if (Math.Abs((long)east[i]) > Rate * Substeps || Math.Abs((long)north[i]) > Rate * Substeps ||
+                        i % Columns == Columns - 1 && east[i] != 0 || i + Columns >= Size && north[i] != 0)
+                        throw new InvalidDataException("Invalid flow.");
+                    last = i;
+                }
+            }
             Inflow = reader.ReadInt64();
             Return = reader.ReadInt64();
             Outflow = reader.ReadInt64();

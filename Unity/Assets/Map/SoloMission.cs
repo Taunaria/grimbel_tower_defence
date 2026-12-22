@@ -53,6 +53,10 @@ namespace Grimbel.Map
         IEnumerator CaptureSolo(Action<bool> done)
         {
             var snapshot=Game.Capture();
+            byte[] ground=null;
+#if GTD_G7
+            ground=Earth.CaptureGround(elapsedTicks%SimulationTime.StepDuration.Ticks,walkingSteps);
+#endif
             hud.HideForPicture(true);
             yield return new WaitForEndOfFrame();
             bool saved=false;
@@ -71,7 +75,7 @@ namespace Grimbel.Map
                 small.ReadPixels(new Rect(0,0,512,h),0,0);
                 if (OwnsMission)
                 {
-                    LocalSaves.Save(soloParty,snapshot,small.EncodeToJPG(85));
+                    LocalSaves.Save(soloParty,snapshot,small.EncodeToJPG(85),ground);
                     saved=true;
                 }
             }
@@ -90,7 +94,7 @@ namespace Grimbel.Map
         internal void LoadSolo(SoloArchive.Entry entry)
         {
             if (!CanUseSolo) throw new InvalidOperationException();
-            var restored=LocalSaves.Load(entry);
+            var restored=LocalSaves.Load(entry,out var record);
             var snapshot=restored.Capture();
             // Derive counters from both applied and queued work before accepting new orders.
             var orders=snapshot.Mission.Commands.Concat(snapshot.Plans).Concat(snapshot.Pending).ToArray();
@@ -98,7 +102,7 @@ namespace Grimbel.Map
                 .Concat(orders.Select(c=>c.Work.OrderId)).DefaultIfEmpty().Max();
             int next=checked(orders.Select(c=>c.Order).DefaultIfEmpty(-1).Max()+1);
 #if GTD_G7
-            var ground=MissionEarth.Restore(snapshot);
+            var ground=MissionEarth.Restore(snapshot,record,out long ticks,out int walking);
             restored=ground.Game;
             terrain?.Hide();
             terrain=ground;
@@ -108,6 +112,11 @@ namespace Grimbel.Map
             DisplayGame(restored);
             nextId=last;
             sequence=next;
+            priority=Math.Max(1,orders.Select(c=>c.Work.Priority).DefaultIfEmpty().Max());
+#if GTD_G7
+            elapsedTicks=ticks;
+            walkingSteps=walking;
+#endif
             if (restored.Paused && !restored.Mission.Finished && snapshot.Pending.Length>0) Preview();
             Frame();
         }

@@ -371,6 +371,55 @@ zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
   Die [frühere Vergleichsprobe](Tests/Ground/README.md) beschreibt den
   getrennten Test für Reparatur und Speichern.
 
+### Geländespielstände im Einzelspiel (G12)
+
+Mit aktivem Profil in „Die letzte Lücke“ pausieren, mit **F5 → Spiel speichern**
+sichern und über **F9** den Stand auswählen und laden. Unter **Sicherungen**
+bleiben frühere Zeitpunkte derselben Partie erhalten. Bei einem Ladefehler
+bleibt die aktuelle Partie erhalten. Eine ältere gültige Sicherung kann
+über die Liste gewählt werden.
+
+Für die Sichtprüfung **Wege** einblenden. Bei jedem der folgenden Punkte
+speichern, weiterspielen, laden und mit denselben Aufträgen bis zum Ende
+beider Wellen fortsetzen. Pegel, Material, Wege, Einheiten, Baufortschritt
+und Kessel sollen zum selben Spielzeitpunkt übereinstimmen.
+
+1. Den trockenen Knick (14,7) → (14,8) → (13,8) ausheben. Beim Graben
+   auf (15,8) kurz vor Abschluss pausieren. Erst nach Abschluss fließt Wasser.
+2. Während sich die Arme füllen, erneut sichern. Der Pegel steigt nach
+   dem Fortsetzen weiter. Nach etwa 21 Spielsekunden einen Erdwall auf
+   (15,8) errichten.
+3. Direkt nach Fertigstellung des Walls sichern. Das abgetrennte Wasser
+   bleibt erhalten. Der Zulauf beginnt beim Laden nicht erneut.
+4. In einer frischen Partie eine Stützmauer von (14,6) nach (13,6) bauen.
+   Mitten im Bau sichern. Die Stütze trägt erst nach Abschluss. Auch
+   mehrmaliges Laden und Abbrechen darf keine zusätzlichen Vorräte erzeugen.
+   Ein Neustart stellt den ursprünglichen Boden und Wasserstand wieder her.
+
+Neue Solo-Sicherungen enthalten neben `game.json` die gemeinsam geprüfte
+Datei `ground.bin` (L5, Version 1). Die neun Bodenhöhen je Feld stehen
+bereits im Wasserstand. Die zweite Datei ergänzt Füllschichten, Bestände,
+Reservierungen und den Zeitrest des Players. Die Karte im Format 3 enthält
+auch die letzten Kantenflüsse und den Ruhezustand des Wassers. Format 2
+bleibt lesbar. Ältere integrierte Solostände ohne Zusatzdatei und Aufträge
+mit noch offenem Glätten rekonstruieren die ursprüngliche Planung aus dem
+Befehlsverlauf. Das kann bei langen Partien länger dauern. Die getrennte
+V5-Probe, klassische Karten ohne Wasser, LAN und Kampagne behalten ihre
+eigenen Speicherwege. Ältere Programmversionen können neue Stände nicht lesen.
+
+Den lokalen Mac-Player wie unten bauen und im Repository-Stamm ausführen.
+Die Prüfung verwendet ein eigenes Verzeichnis. Sie vergleicht jeden Takt
+bei simulierten 30 und 60 Bildern pro Sekunde, prüft zusätzlich Abbruch,
+beschädigte Daten und Neustart und meldet bei Erfolg `G12 PASS`.
+
+```sh
+mkdir -p artifacts
+out=$(mktemp -d "$PWD/artifacts/G12-XXXXXX")
+"Unity/Builds/Grimbel.app/Contents/MacOS/Grimbel Tower Defence" \
+  -checkLastGap -earthSavesOnly -screen-fullscreen 0 -screen-width 1440 \
+  -screen-height 900 -logFile "$out/player.log" && grep 'G12 PASS' "$out/player.log"
+```
+
 ### Bauvorschau im Einzelspiel (G11)
 
 **Graben** wählen und den Verlauf ziehen. Mit − und + an der Werkbank
@@ -465,7 +514,7 @@ fließt höchstens ein Viertel der über der Schwelle verfügbaren
 Pegeldifferenz und maximal 10 mm je Teilschritt. Der Ablauf entnimmt
 höchstens 10 mm pro Teilschritt. Die Einheit ist 1 µm über 1/9 m².
 Filme unter 0,5 mm bleiben in der Bilanz, sind aber unsichtbar.
-Der Spielkern speichert Mengen und Bodenprofile im Kartenformat 2.
+Der Spielkern speichert Mengen, Bodenprofile und Flüsse im Kartenformat 3.
 Die bisherige Vergleichskarte verwendet weiter Format 1.
 
 ```sh

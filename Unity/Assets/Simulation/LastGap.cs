@@ -169,12 +169,12 @@ namespace Grimbel.Simulation
             return null;
         }
 
-        public byte[] Save()
+        public byte[] Save(bool legacyWater = false)
         {
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
             writer.Write(Id);
-            writer.Write(Water == null ? 1 : 2);
+            writer.Write(Water == null ? 1 : legacyWater ? 2 : 3);
             writer.Write(Revision);
             for (int i = 0; i < Count; i++)
             {
@@ -187,7 +187,7 @@ namespace Grimbel.Simulation
                 writer.Write(item.cell);
                 writer.Write((byte)item.work);
             }
-            Water?.Write(writer, this);
+            Water?.Write(writer, this, legacyWater);
             return stream.ToArray();
         }
 
@@ -196,7 +196,7 @@ namespace Grimbel.Simulation
             using var reader = new BinaryReader(new MemoryStream(data));
             string id = reader.ReadString();
             int format = reader.ReadInt32();
-            if (id != Id || (format != 1 && format != 2))
+            if (id != Id || (format < 1 || format > 3))
                 throw new InvalidDataException("Unknown map or terrain format.");
             var map = new LastGap { Revision = reader.ReadInt32() };
             for (int i = 0; i < Count; i++)
@@ -218,10 +218,10 @@ namespace Grimbel.Simulation
                 if (work > (int)Earthwork.Trench || !map.Plan(cell, (Earthwork)work))
                     throw new InvalidDataException("Invalid earthwork.");
             }
-            if (format == 2)
+            if (format >= 2)
             {
                 map.Water = new SurfaceWater(map);
-                map.Water.Read(reader);
+                map.Water.Read(reader, format);
             }
             if (reader.BaseStream.Position != data.Length) throw new InvalidDataException("Trailing data.");
             return map;

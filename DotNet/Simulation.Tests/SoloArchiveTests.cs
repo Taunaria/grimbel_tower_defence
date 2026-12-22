@@ -177,6 +177,31 @@ public sealed class SoloArchiveTests : IDisposable
     }
 
     [Fact]
+    public void GroundAndGameAreOneSaveAndCannotFallBackToLegacyOnDamage()
+    {
+        var store=Open();
+        store.Apply(0,"Fips",0);
+        var old=store.Save(party,game.Capture(),new byte[]{1});
+        var record=new byte[]{1,2,3};
+        var entry=store.Save(party,game.Capture(),new byte[]{4},record);
+        store=Open();
+        store.Load(old,out var legacy);
+        Assert.Null(legacy);
+        store.Load(entry,out var actual);
+        Assert.Equal(record,actual);
+        Assert.Equal(new byte[]{4},store.Picture(entry));
+        string path=FileIn(entry,"ground.bin");
+        File.WriteAllBytes(path,new byte[]{1,2});
+        Assert.Throws<InvalidDataException>(()=>store.Load(entry));
+        File.Delete(path);
+        Assert.True(store.List().First().Broken);
+        var sums=FileIn(entry,"checksums");
+        File.WriteAllLines(sums,File.ReadAllLines(sums).Take(2));
+        Assert.Throws<InvalidDataException>(()=>store.Load(entry));
+        Assert.Equal(0,store.Load(old).Step);
+    }
+
+    [Fact]
     public void ConstructionContinuesWithoutDuplicateCharge()
     {
         var store=Open();

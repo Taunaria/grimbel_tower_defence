@@ -207,6 +207,12 @@ namespace Grimbel.Map
                 view.Game.Construction.Free.Equals(new Materials(6, 2)), "initial state");
 
 #if GTD_G7
+            if (Environment.GetCommandLineArgs().Contains("-earthSavesOnly"))
+            {
+                yield return CheckEarthSaves();
+                Application.Quit(0);
+                yield break;
+            }
             if (Environment.GetCommandLineArgs().Contains("-surveyOnly"))
             {
                 yield return CheckSurvey();

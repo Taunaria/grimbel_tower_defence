@@ -267,6 +267,35 @@ public class SurfaceWaterTests(ITestOutputHelper log)
     }
 
     [Fact]
+    public void MovingWaterKeepsFluxAndLegacyDepthsResumeAtTheSameTick()
+    {
+        var ground=new Ground();
+        var game=Start(ground);
+        Queue(game,ground,1,Bend);
+        Queue(game,ground,55,Shore);
+        game.Paused=false;
+        while(game.Construction.Water.Inflow==0 && game.Step<150)
+            game.Advance(SimulationTime.StepDuration);
+        var water=game.Construction.Water;
+        var state=game.Capture();
+        var map=Load(state.Construction.Map);
+        Assert.Contains(Enumerable.Range(0,Size),i=>water.East(i)!=0 || water.North(i)!=0);
+        for(int i=0;i<Size;i++)
+        {
+            Assert.Equal(water.East(i),map.Water.East(i));
+            Assert.Equal(water.North(i),map.Water.North(i));
+        }
+        state.Construction.Map=map.Save(legacyWater:true);
+        var old=GameSimulation.Restore(state,game.RuleVersion,ground);
+        for(int i=0;i<100;i++)
+        {
+            game.Advance(SimulationTime.StepDuration);
+            old.Advance(SimulationTime.StepDuration);
+            Assert.Equal(game.Construction.Capture().Map,old.Construction.Capture().Map);
+        }
+    }
+
+    [Fact]
     public void RejectsUnbalancedWaterSave()
     {
         var game=Start(new Ground());

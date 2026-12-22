@@ -16,7 +16,7 @@ namespace Grimbel.Map
     // One section covers exactly nine columns and never splits a storage tile.
     // Quotes hold no live handles to the editor. Re-capture at the worker's tick
     // so unrelated edits on the same tile do not invalidate each other.
-    internal sealed class MissionEarth : ISlopeOrders, IWaterGround
+    internal sealed partial class MissionEarth : ISlopeOrders, IWaterGround
     {
         internal sealed class Section
         {
@@ -84,9 +84,9 @@ namespace Grimbel.Map
             return cells;
         }
 
-        internal MissionEarth(MissionRules rules=null)
+        internal MissionEarth(MissionRules rules=null,byte[,,] cells=null)
         {
-            volume=new GroundVolume(start??=Load(basis));
+            volume=new GroundVolume(cells ?? (start??=Load(basis)));
             Game=GameSimulation.CreateMission(758,new Materials(6,2),rules,earth:this);
             for(int i=0;i<Count;i++) profiles[i]=new SoilProfile(Project(i,null,heights,materials));
         }
@@ -102,8 +102,22 @@ namespace Grimbel.Map
             Brush.Aufschütten=>"raise", Brush.Füllung=>"fill", _=>throw new InvalidDataException()
         };
 
-        // The simulation owns the authoritative board and water. Rebuild only the external
-        // voxel volume, soil ledger and outstanding reservations before touching the live view.
+        static (Brush tool,int measure) Decode(string focus)
+        {
+            var fields=(focus ?? "").Split('.');
+            var tool=fields[0] switch
+            {
+                "dig"=>Brush.Graben, "bank"=>Brush.Erdwall, "ramp"=>Brush.Rampe,
+                "level"=>Brush.Planieren, "smooth"=>Brush.Glätten, "cut"=>Brush.Abtragen,
+                "raise"=>Brush.Aufschütten, "fill"=>Brush.Füllung, _=>throw new InvalidDataException()
+            };
+            int measure=0;
+            if(fields.Length>2 || fields.Length==2 && !int.TryParse(fields[1],out measure))
+                throw new InvalidDataException();
+            return (tool,measure);
+        }
+
+        // Old solo archives have no material layers. Reconstruct them in isolation.
         internal static MissionEarth Restore(SimulationSnapshot saved)
         {
             var earth=new MissionEarth(saved.Mission.Rules);
@@ -120,16 +134,7 @@ namespace Grimbel.Map
                     var work=command.Work;
                     if (work.Kind==WorkKind.Terrain && work.Action==WorkAction.Add)
                     {
-                        var fields=(command.Focus ?? "").Split('.');
-                        var tool=fields[0] switch
-                        {
-                            "dig"=>Brush.Graben, "bank"=>Brush.Erdwall, "ramp"=>Brush.Rampe,
-                            "level"=>Brush.Planieren, "smooth"=>Brush.Glätten, "cut"=>Brush.Abtragen,
-                            "raise"=>Brush.Aufschütten, "fill"=>Brush.Füllung, _=>throw new InvalidDataException()
-                        };
-                        int measure=0;
-                        if(fields.Length>2 || fields.Length==2 && !int.TryParse(fields[1],out measure))
-                            throw new InvalidDataException();
+                        var (tool,measure)=Decode(command.Focus);
                         var part=earth.Preview(tool,new[]{work.Cell},measure).Parts[0];
                         if (part.Work!=work.WorkSteps) throw new InvalidDataException();
                         earth.names[work.OrderId]=tool;
@@ -138,7 +143,9 @@ namespace Grimbel.Map
                     earth.Game.Schedule(command);
                 }
                 earth.AdvanceTo(saved.Step);
-                if (!earth.Game.Construction.Capture().Map.SequenceEqual(saved.Construction.Map))
+                var expected=LastGap.Load(saved.Construction.Map);
+                var actual=LastGap.Load(earth.Game.Construction.Capture().Map);
+                if (!actual.Save(legacyWater:true).SequenceEqual(expected.Save(legacyWater:true)))
                     throw new InvalidDataException();
             }
             earth.Game=restored;

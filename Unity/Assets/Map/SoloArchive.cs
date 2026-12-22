@@ -210,8 +210,9 @@ namespace Grimbel.Map
             return GameSimulation.Restore(snapshot,LastGapMission.Version,validation);
         }
 
-        // The json is an unmodified SimulationSnapshot. Publish only a complete directory.
-        public Entry Save(string party,SimulationSnapshot snapshot,byte[] preview)
+        // Publish the optional earth record with the snapshot. Bind both checksums
+        // so dropping the record cannot silently downgrade an integrated save.
+        public Entry Save(string party,SimulationSnapshot snapshot,byte[] preview,byte[] ground=null)
         {
             var entry=new Entry(Active?.Id,party,DateTime.UtcNow);
             string json=encode(snapshot);
@@ -224,24 +225,43 @@ namespace Grimbel.Map
             {
                 File.WriteAllBytes(Path.Combine(temp,"game.json"),bytes);
                 File.WriteAllBytes(Path.Combine(temp,"preview.jpg"),preview);
-                File.WriteAllLines(Path.Combine(temp,"checksums"),new[]{Digest(entry,bytes),Digest(entry,preview)});
+                string game=Digest(entry,bytes), picture=Digest(entry,preview);
+                string[] sums={game,picture};
+                if (ground!=null)
+                {
+                    File.WriteAllBytes(Path.Combine(temp,"ground.bin"),ground);
+                    string terrain=Digest(entry,ground);
+                    sums=new[]{Digest(game,ground),picture,terrain};
+                }
+                File.WriteAllLines(Path.Combine(temp,"checksums"),sums);
                 Directory.Move(temp,target);
             }
             finally { if (Directory.Exists(temp)) Directory.Delete(temp,true); }
             return entry;
         }
 
-        byte[] Read(Entry entry,bool picture)
+        byte[] Read(Entry entry,bool picture,out byte[] ground)
         {
             string path=Folder(entry);
             var sums=File.ReadAllLines(Path.Combine(path,"checksums"));
             var data=File.ReadAllBytes(Path.Combine(path,picture ? "preview.jpg" : "game.json"));
-            if (sums.Length!=2 || sums[picture ? 1 : 0]!=Digest(entry,data)) throw new InvalidDataException();
+            if (sums.Length is not (2 or 3)) throw new InvalidDataException();
+            ground=null;
+            string checksum=Digest(entry,data);
+            if (!picture && sums.Length==3)
+            {
+                ground=File.ReadAllBytes(Path.Combine(path,"ground.bin"));
+                if (sums[2]!=Digest(entry,ground)) throw new InvalidDataException();
+                checksum=Digest(checksum,ground);
+            }
+            if (sums[picture ? 1 : 0]!=checksum) throw new InvalidDataException();
             return data;
         }
 
-        public byte[] Picture(Entry entry) => Read(entry,true);
-        public GameSimulation Load(Entry entry) => Restore(Encoding.UTF8.GetString(Read(entry,false)));
+        public byte[] Picture(Entry entry) => Read(entry,true,out _);
+        public GameSimulation Load(Entry entry) => Load(entry,out _);
+        public GameSimulation Load(Entry entry,out byte[] ground) =>
+            Restore(Encoding.UTF8.GetString(Read(entry,false,out ground)));
 
         public Entry[] List()
         {
