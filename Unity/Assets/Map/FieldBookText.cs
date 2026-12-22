@@ -26,9 +26,9 @@ namespace Grimbel.Map
             Cover(T("book.the.ballista"),
                 T("book.seal.the.gap.or.defend"));
             Heading(T("book.wall.or.ballista"));
-            Rule(0,Art.Mauer,T("book.wall"),
+            Rule(0,Art.Mauer,T("book.wall",("key",Shortcut(1))),
                 T("book.blocks.walkers.at.the.gap", ("cost", Stock(wall))));
-            Rule(1,Art.Balliste,T("book.ballista"),
+            Rule(1,Art.Balliste,T("book.ballista",("key",Shortcut(2))),
                 T("book.fires.from.the.watchtower.the", ("cost", Stock(tower))));
             Rule(2,Art.Sanduhr,T("book.starting.stock", ("stock", Stock(stock))),
                 T("book.allow.for.travel.and.queued"));
@@ -84,7 +84,7 @@ namespace Grimbel.Map
             Rule(1,Art.Graben,T("book.construction"),
                 T("book.pick.a.tool.check.the"));
             Rule(2,Art.Bauplatz,T("book.buildings"),
-                T("book.tab.and.shift.tab.cycle"));
+                T("book.tab.and.shift.tab.cycle",("key",Shortcut(4)),("tower",Shortcut(3))));
             Note(home ? T("book.press.h.for.the.mission") :
                 T("book.use.routes.in.the.gear"));
         }

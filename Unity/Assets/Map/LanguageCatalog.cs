@@ -115,9 +115,14 @@ namespace Grimbel.Map
 
         public string Text(string key,params (string name,object value)[] args)
         {
-            if (!(Language=="en" ? english : german).TryGetValue(key,out var forms))
+            return Localized(Language,key,args);
+        }
+
+        public string Localized(string language,string key,params (string name,object value)[] args)
+        {
+            if (!(language=="en" ? english : german).TryGetValue(key,out var forms))
             {
-                if (reported.Add(Language+":"+key)) warn?.Invoke("Missing translation "+Language+": "+key);
+                if (reported.Add(language+":"+key)) warn?.Invoke("Missing translation "+language+": "+key);
                 if (!german.TryGetValue(key,out forms)) return "["+key+"]";
             }
             object Argument(string name)

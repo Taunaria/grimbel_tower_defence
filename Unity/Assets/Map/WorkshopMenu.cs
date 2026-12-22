@@ -14,7 +14,7 @@ namespace Grimbel.Map
         readonly List<(int slot,string label,Action run)> options=new();
         int menuSize=100, draftSize;
         bool gearFocus;
-        float MenuScale => (SoloOpen || flow.Top==MenuPage.Workshop || accepted!=null ? menuSize : draftSize)/100f;
+        float MenuScale => pendingSettings!=null ? pendingSettings.size/100f : (SoloOpen || flow.Top==MenuPage.Workshop || accepted!=null ? menuSize : draftSize)/100f;
 
         void OpenWorkshop()
         {
@@ -32,6 +32,7 @@ namespace Grimbel.Map
 
         void BackMenu()
         {
+            if (pendingSettings!=null && BackSettings()) return;
             if (SoloOpen) LeaveSoloPage();
             if (flow.Top==MenuPage.Dialog) accepted=null;
             if (flow.Top==MenuPage.Workshop)
@@ -46,6 +47,7 @@ namespace Grimbel.Map
 
         void ReadMenu(Func<KeyCode,bool> down,Func<KeyCode,bool> modifier)
         {
+            if (pendingSettings!=null && ReadSettings(down)) return;
             if (SoloOpen && ReadSolo(down)) return;
             if (down(KeyCode.Escape)) BackMenu();
             else if (down(KeyCode.Tab))
@@ -99,7 +101,8 @@ namespace Grimbel.Map
         {
             menuTargets.Clear();
             flow.BeginLayout();
-            if (flow.Top==MenuPage.Dialog) DrawConfirmation();
+            if (pendingSettings!=null) DrawSettings();
+            else if (flow.Top==MenuPage.Dialog) DrawConfirmation();
             else if (SoloOpen) DrawSolo();
             else
             {
@@ -133,8 +136,9 @@ namespace Grimbel.Map
 
         void DrawWorkshop(float x,float y)
         {
-            if (poses[2]) Box(x+106,y+109,176,176,Color.white).sprite=poses[2];
-            else Paint(Art.Feldbuch,x+115,y+126,156,132);
+            if (poses[2]) Box(x+145,y+96,100,100,Color.white).sprite=poses[2];
+            else Paint(Art.Feldbuch,x+155,y+116,80,56);
+            Control("settings",new Rect(x+38,y+190,316,68),T("settings.title"),OpenSettings,true);
             Control("size",new Rect(x+38,y+268,316,76),T("menu.size"),()=>{
                 draftSize=menuSize;
                 PushMenu(MenuPage.TextSize,"scale"+draftSize,"scale"+draftSize);

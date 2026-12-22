@@ -1,7 +1,7 @@
 # key	context	other	one (optional)
 book.allow.for.travel.and.queued	Feldbuch · Hilfe	Prüfe vor dem Bestätigen, wie lange Anmarsch und geplante Arbeiten dauern.
 book.back	Feldbuch · Hilfe	‹  Zurück
-book.ballista	Feldbuch · Hilfe	Balliste · 3
+book.ballista	Feldbuch · Hilfe	Balliste · {key}
 book.basics	Feldbuch · Hilfe	Grundlagen
 book.blocks.walkers.at.the.gap	Feldbuch · Hilfe	Schließt die Lücke für Fußgänger. Kletterer kommen hinüber. Kostet {cost}.
 book.buildings	Feldbuch · Hilfe	Gebäude
@@ -33,7 +33,7 @@ book.routes	Feldbuch · Hilfe	Wege
 book.seal.the.gap.or.defend	Feldbuch · Hilfe	Vorn dichtmachen oder vom Turm aus verteidigen?
 book.starting.stock	Feldbuch · Hilfe	Startvorrat · {stock}
 book.stone.and.wood	Feldbuch · Hilfe	{stone} Stein und {wood} Holz
-book.tab.and.shift.tab.cycle	Feldbuch · Hilfe	Tab und Umschalt+Tab wechseln Gebäude. Strg+1–9 belegt oder löst einen Platz. Alt+Ziffer ruft ihn ab.
+book.tab.and.shift.tab.cycle	Feldbuch · Hilfe	{key} wechselt Gebäude, {tower} markiert den Wachturm. Strg+1–9 belegt oder löst, Alt+Ziffer wählt.
 book.thaw	Feldbuch · Hilfe	Tauwetter
 book.the.ballista	Feldbuch · Hilfe	Die Balliste
 book.the.crossing.is.one.tile	Feldbuch · Hilfe	Der Übergang ist ein Feld breit. Bei offenem Wasser nehmen beide Seiten den Umweg.
@@ -43,7 +43,7 @@ book.the.icy.ditch	Feldbuch · Hilfe	Der Eisgraben
 book.the.last.gap	Feldbuch · Hilfe	Die letzte Lücke
 book.use.routes.in.the.gear	Feldbuch · Hilfe	Im Zahnradmenü siehst du unter „Wege“ die Lauf- und Kletterrouten.
 book.visiting	Feldbuch · Hilfe	Zu Besuch
-book.wall	Feldbuch · Hilfe	Mauer · 2
+book.wall	Feldbuch · Hilfe	Mauer · {key}
 book.wall.or.ballista	Feldbuch · Hilfe	Mauer oder Balliste?
 book.watch.both.banks	Feldbuch · Randnotiz	Schau auf beide Ufer!
 book.watch.the.crossing.at.the	Feldbuch · Hilfe	Beobachte den Übergang am Graben.
@@ -631,3 +631,88 @@ solo.details	Lokale Profile und Spielstände	Einzelspieler · {profile}
 solo.replace	Lokale Profile und Spielstände	Welle {wave} · Laden ersetzt die laufende Partie.
 solo.broken	Lokale Profile und Spielstände	Dieser Stand ist beschädigt oder nicht mehr verfügbar.
 solo.noImage	Lokale Profile und Spielstände	Kein Vorschaubild
+settings.title	Werkstatt · Einstellungen · title	Einstellungen
+settings.graphics	Werkstatt · Einstellungen · graphics	Grafik
+settings.audio	Werkstatt · Einstellungen · audio	Audio
+settings.controls	Werkstatt · Einstellungen · controls	Steuerung
+settings.game	Werkstatt · Einstellungen · game	Spiel
+settings.hud	Werkstatt · Einstellungen · hud	Oberfläche
+settings.access	Werkstatt · Einstellungen · access	Barrierefreiheit
+settings.language	Werkstatt · Einstellungen · language	Sprache
+settings.defaults	Werkstatt · Einstellungen · defaults	Standardwerte
+settings.on	Werkstatt · Einstellungen · on	Ein
+settings.off	Werkstatt · Einstellungen · off	Aus
+settings.resolution	Werkstatt · Einstellungen · resolution	Auflösung
+settings.full	Werkstatt · Einstellungen · full	Vollbild
+settings.quality	Werkstatt · Einstellungen · quality	Qualität
+settings.tier	Werkstatt · Einstellungen · tier	Stufe {n}
+settings.fps	Werkstatt · Einstellungen · fps	Bildrate
+settings.auto	Werkstatt · Einstellungen · auto	Automatisch
+settings.sync	Werkstatt · Einstellungen · sync	VSync
+settings.shadow	Werkstatt · Einstellungen · shadow	Schatten
+settings.aa	Werkstatt · Einstellungen · aa	Kantenglättung
+settings.bloom	Werkstatt · Einstellungen · bloom	Leuchteffekt
+settings.advanced	Werkstatt · Einstellungen · advanced	Erweitert
+settings.basic	Werkstatt · Einstellungen · basic	Grundwerte
+settings.master	Werkstatt · Einstellungen · master	Gesamt
+settings.music	Werkstatt · Einstellungen · music	Musik
+settings.voice	Werkstatt · Einstellungen · voice	Sprachausgabe
+settings.effects	Werkstatt · Einstellungen · effects	Geräusche
+settings.ambient	Werkstatt · Einstellungen · ambient	Umgebung
+settings.onlyEffects	Werkstatt · Einstellungen · onlyEffects	Nur Geräusche verfügbar
+settings.test	Werkstatt · Einstellungen · test	Ton testen
+settings.next	Werkstatt · Einstellungen · next	Nächstes Gebäude
+settings.assign	Werkstatt · Einstellungen · assign	Taste anklicken und neue Taste drücken.
+settings.autosave	Werkstatt · Einstellungen · autosave	Autosave im Soloprofil
+settings.minutes	Werkstatt · Einstellungen · minutes	Alle {n} Minuten
+settings.hints	Werkstatt · Einstellungen · hints	Bauhinweise
+settings.warnings	Werkstatt · Einstellungen · warnings	Wellenwarnung
+settings.edge	Werkstatt · Einstellungen · edge	Kamera am Kartenrand
+settings.speed	Werkstatt · Einstellungen · speed	Kameratempo
+settings.speech	Werkstatt · Einstellungen · speech	Baumeister-Sprüche
+settings.scale	Werkstatt · Einstellungen · scale	HUD-Größe
+settings.map	Werkstatt · Einstellungen · map	Minikarte
+settings.left	Werkstatt · Einstellungen · left	Oben links
+settings.right	Werkstatt · Einstellungen · right	Oben rechts
+settings.bars	Werkstatt · Einstellungen · bars	Lebensbalken
+settings.hurt	Werkstatt · Einstellungen · hurt	Bei Schaden
+settings.resources	Werkstatt · Einstellungen · resources	Vorräte anzeigen
+settings.progress	Werkstatt · Einstellungen · progress	Baufortschritt
+settings.example	Werkstatt · Einstellungen · example	Vorschau · Mauer {percent}
+settings.size	Werkstatt · Einstellungen · size	Textgröße
+settings.contrast	Werkstatt · Einstellungen · contrast	Hoher Kontrast
+settings.reduced	Werkstatt · Einstellungen · reduced	Bewegung reduzieren
+settings.captions	Werkstatt · Einstellungen · captions	Untertitel
+settings.symbols	Werkstatt · Einstellungen · symbols	Warnsymbol
+settings.warning	Werkstatt · Einstellungen · warning	Der Kessel wird angegriffen!
+settings.track	Werkstatt · Einstellungen · track	Sprachausgabe
+settings.noVoice	Werkstatt · Einstellungen · noVoice	Keine Aufnahme
+settings.textLang	Werkstatt · Einstellungen · textLang	Menüs und Texte
+settings.subLang	Werkstatt · Einstellungen · subLang	Untertitelsprache
+settings.subOff	Werkstatt · Einstellungen · subOff	Untertitel aus
+settings.pixels	Werkstatt · Einstellungen · pixels	{w} × {h}
+settings.press	Werkstatt · Einstellungen · press	Neue Taste drücken. Esc bricht ab.
+settings.reserved	Werkstatt · Einstellungen · reserved	Taste nicht verfügbar. Freien Buchstaben, Ziffer, Pfeil oder Tab wählen.
+settings.taken	Werkstatt · Einstellungen · taken	Taste bereits belegt
+settings.change	Werkstatt · Einstellungen · change	{action} · {old} auf {new}
+settings.swap	Werkstatt · Einstellungen · swap	Tauschen
+settings.keep	Werkstatt · Einstellungen · keep	Anzeige beibehalten?
+settings.restore	Neue und bisherige Anzeige	Neu {new}{break}Zurück zu {old}
+settings.retain	Werkstatt · Einstellungen · retain	Beibehalten
+settings.discard	Werkstatt · Einstellungen · discard	Änderungen verwerfen?
+settings.dirty	Werkstatt · Einstellungen · dirty	Deine Vorschau wurde noch nicht gespeichert.
+settings.throwAway	Werkstatt · Einstellungen · throwAway	Verwerfen
+settings.edit	Werkstatt · Einstellungen · edit	Weiter bearbeiten
+settings.revert	Werkstatt · Einstellungen · revert	Zurücksetzen
+settings.failed	Werkstatt · Einstellungen · failed	Speichern fehlgeschlagen. Erneut versuchen.
+settings.wave	Werkstatt · Einstellungen · wave	Gleich beginnt die nächste Welle!
+settings.saveError	Werkstatt · Einstellungen · saveError	Sicherung fehlt. Soloprofil prüfen.
+settings.num	Werkstatt · Einstellungen · num	Num {n}
+settings.tab	Werkstatt · Einstellungen · tab	Tab
+settings.LeftArrow	Werkstatt · Einstellungen · LeftArrow	Links
+settings.RightArrow	Werkstatt · Einstellungen · RightArrow	Rechts
+settings.UpArrow	Werkstatt · Einstellungen · UpArrow	Oben
+settings.DownArrow	Werkstatt · Einstellungen · DownArrow	Unten
+settings.window	Anzeigemodus	Fenster
+settings.mode	Anzeigemodus und Auflösung	{mode} {resolution}
+settings.restoreFailed	Anzeige nicht wiederhergestellt	Fenstergröße prüfen

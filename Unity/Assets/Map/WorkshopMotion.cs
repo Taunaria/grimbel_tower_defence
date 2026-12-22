@@ -134,7 +134,7 @@ namespace Grimbel.Map
             }
             Box(x+91,y+62,16,16,Paper).rectTransform.localRotation=Quaternion.Euler(0,0,45);
             Paint(Art.Pergament,x,y,224,76);
-            Label(x+14,y+11,196,Builder.Line,17,Ink,true,true);
+            Label(x+14,y+11,196,Settings.captions ? Words.Current.Localized(Settings.subtitle,Builder.LineKey) : Builder.Line,17,Ink,true,true);
             labels[texts-1].rectTransform.sizeDelta=new Vector2(196,54);
         }
 

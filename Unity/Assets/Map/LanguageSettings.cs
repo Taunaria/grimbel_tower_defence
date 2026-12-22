@@ -9,6 +9,8 @@ namespace Grimbel.Map
         const string Preference="Grimbel.TextLanguage";
         static string system;
         static bool isolated;
+        internal static bool Isolated => isolated;
+        internal static void PreviewLanguage(string code) => Current.Select(code,system);
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Load() => current=LoadCatalog();
 

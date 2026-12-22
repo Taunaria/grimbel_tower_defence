@@ -40,7 +40,7 @@ namespace Grimbel.Map
                 if (n>shortcuts.Length || shortcuts[n-1]==null) return;
                 keyboardSlot=n;
                 shortcuts[n-1]();
-            },Ask,down,heldKey);
+            },Ask,down,heldKey,Settings.bindings);
         }
 
         bool held;
@@ -74,6 +74,7 @@ namespace Grimbel.Map
             LoadPoses();
             Application.focusChanged+=FocusChanged;
             canvas=new GameObject("Dorfwacht",typeof(Canvas)).GetComponent<Canvas>();
+            LoadSettings();
             canvas.renderMode=RenderMode.ScreenSpaceCamera;
             canvas.worldCamera=camera;
             canvas.planeDistance=1;
@@ -95,7 +96,7 @@ namespace Grimbel.Map
 
         public float Layout()
         {
-            scale=Mathf.Min(camera.pixelWidth/1220f,camera.pixelHeight/720f);
+            scale=Mathf.Min(camera.pixelWidth/1220f,camera.pixelHeight/720f)*(Modal ? 1 : Settings.hud*.01f);
             canvas.scaleFactor=scale;
             width=camera.pixelWidth/scale;
             height=camera.pixelHeight/scale;
@@ -110,7 +111,7 @@ namespace Grimbel.Map
             camera.orthographicSize=zoom*.515f*Mathf.Max((Width*cos+Depth*sin+1)/camera.aspect,
                 ((Width*sin+Depth*cos)*.74f+3)/(1-(104+bottom)*factor));
             camera.transform.rotation=Quaternion.Euler(47,angle,0);
-            camera.transform.position=new Vector3(Width/2,1.8f,Depth/2)-camera.transform.forward*40
+            camera.transform.position=pan+new Vector3(Width/2,1.8f,Depth/2)-camera.transform.forward*40
                 -camera.transform.up*(camera.orthographicSize*(bottom-104)*factor);
         }
 
@@ -148,6 +149,8 @@ namespace Grimbel.Map
 
         private void Label(float x,float y,float w,string value,int size,Color color,bool bold=false,bool center=false)
         {
+            if (Settings.contrast && !Modal) color=color==Ink ? Color.black : Color.white;
+            if (!Modal) size=Mathf.RoundToInt(size*Settings.size*.01f);
             var label=Element(labels,texts++,new Rect(x,y,w,size+8),color);
             label.font=size>=22 && bold ? titleFont : font;
             label.fontSize=size;
@@ -246,6 +249,7 @@ namespace Grimbel.Map
 
         public void Dismiss()
         {
+            CancelSettings();
             CloseSolo();
             saveSession=null;
             loadEntry=null;
@@ -275,6 +279,7 @@ namespace Grimbel.Map
 
         public bool ReadOverlay(Func<KeyCode,bool> down=null,Func<KeyCode,bool> modifier=null)
         {
+            CheckDisplayRestore();
             down ??= UnityEngine.Input.GetKeyDown;
             if (saveSession!=null) { SaveInput(down,UnityEngine.Input.inputString); return true; }
             if (flow.Open && !book)
@@ -461,7 +466,10 @@ namespace Grimbel.Map
 
         public void Dispose()
         {
+            CancelSettings();
             CloseSolo();
+            if (sampleClip) GapView.Release(sampleClip);
+            if (glowProfile) GapView.Release(glowProfile);
             if (!canvas) return;
             canvas.gameObject.SetActive(false);
             Application.focusChanged-=FocusChanged;

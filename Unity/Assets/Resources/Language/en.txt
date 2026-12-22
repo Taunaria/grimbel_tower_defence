@@ -1,7 +1,7 @@
 # key	context	other	one (optional)
 book.allow.for.travel.and.queued	Feldbuch · Hilfe	Allow for travel and queued work before confirming.
 book.back	Feldbuch · Hilfe	‹  Back
-book.ballista	Feldbuch · Hilfe	Ballista · 3
+book.ballista	Feldbuch · Hilfe	Ballista · {key}
 book.basics	Feldbuch · Hilfe	Basics
 book.blocks.walkers.at.the.gap	Feldbuch · Hilfe	Blocks walkers at the gap. Climbers get across. Costs {cost}.
 book.buildings	Feldbuch · Hilfe	Buildings
@@ -33,7 +33,7 @@ book.routes	Feldbuch · Hilfe	Routes
 book.seal.the.gap.or.defend	Feldbuch · Hilfe	Seal the gap or defend from the tower?
 book.starting.stock	Feldbuch · Hilfe	Starting stock · {stock}
 book.stone.and.wood	Feldbuch · Hilfe	{stone} stone and {wood} wood
-book.tab.and.shift.tab.cycle	Feldbuch · Hilfe	Tab and Shift+Tab cycle sites. Ctrl+1–9 binds or clears a slot. Alt+number recalls it.
+book.tab.and.shift.tab.cycle	Feldbuch · Hilfe	{key} cycles buildings, {tower} selects the tower. Ctrl+1–9 binds or clears, Alt+number recalls.
 book.thaw	Feldbuch · Hilfe	Thaw
 book.the.ballista	Feldbuch · Hilfe	The ballista
 book.the.crossing.is.one.tile	Feldbuch · Hilfe	The crossing is one tile wide. Open water forces both sides to take the long way.
@@ -43,7 +43,7 @@ book.the.icy.ditch	Feldbuch · Hilfe	The icy ditch
 book.the.last.gap	Feldbuch · Hilfe	The last gap
 book.use.routes.in.the.gear	Feldbuch · Hilfe	Use Routes in the gear menu to see walking and climbing routes.
 book.visiting	Feldbuch · Hilfe	Visiting
-book.wall	Feldbuch · Hilfe	Wall · 2
+book.wall	Feldbuch · Hilfe	Wall · {key}
 book.wall.or.ballista	Feldbuch · Hilfe	Wall or ballista?
 book.watch.both.banks	Feldbuch · Randnotiz	Watch both banks!
 book.watch.the.crossing.at.the	Feldbuch · Hilfe	Watch the crossing at the ditch.
@@ -631,3 +631,88 @@ solo.details	Lokale Profile und Spielstände	Single player · {profile}
 solo.replace	Lokale Profile und Spielstände	Wave {wave} · Loading replaces the current game.
 solo.broken	Lokale Profile und Spielstände	This save is damaged or no longer available.
 solo.noImage	Lokale Profile und Spielstände	Preview unavailable
+settings.title	Werkstatt · Einstellungen · title	Settings
+settings.graphics	Werkstatt · Einstellungen · graphics	Graphics
+settings.audio	Werkstatt · Einstellungen · audio	Audio
+settings.controls	Werkstatt · Einstellungen · controls	Controls
+settings.game	Werkstatt · Einstellungen · game	Game
+settings.hud	Werkstatt · Einstellungen · hud	Interface
+settings.access	Werkstatt · Einstellungen · access	Accessibility
+settings.language	Werkstatt · Einstellungen · language	Language
+settings.defaults	Werkstatt · Einstellungen · defaults	Defaults
+settings.on	Werkstatt · Einstellungen · on	On
+settings.off	Werkstatt · Einstellungen · off	Off
+settings.resolution	Werkstatt · Einstellungen · resolution	Resolution
+settings.full	Werkstatt · Einstellungen · full	Full screen
+settings.quality	Werkstatt · Einstellungen · quality	Quality
+settings.tier	Werkstatt · Einstellungen · tier	Level {n}
+settings.fps	Werkstatt · Einstellungen · fps	Frame rate
+settings.auto	Werkstatt · Einstellungen · auto	Automatic
+settings.sync	Werkstatt · Einstellungen · sync	VSync
+settings.shadow	Werkstatt · Einstellungen · shadow	Shadows
+settings.aa	Werkstatt · Einstellungen · aa	Anti-aliasing
+settings.bloom	Werkstatt · Einstellungen · bloom	Bloom
+settings.advanced	Werkstatt · Einstellungen · advanced	Advanced
+settings.basic	Werkstatt · Einstellungen · basic	Basic settings
+settings.master	Werkstatt · Einstellungen · master	Master
+settings.music	Werkstatt · Einstellungen · music	Music
+settings.voice	Werkstatt · Einstellungen · voice	Voice
+settings.effects	Werkstatt · Einstellungen · effects	Effects
+settings.ambient	Werkstatt · Einstellungen · ambient	Ambience
+settings.onlyEffects	Werkstatt · Einstellungen · onlyEffects	Effects only in this build
+settings.test	Werkstatt · Einstellungen · test	Test sound
+settings.next	Werkstatt · Einstellungen · next	Next building
+settings.assign	Werkstatt · Einstellungen · assign	Select a binding and press the new key.
+settings.autosave	Werkstatt · Einstellungen · autosave	Solo profile autosave
+settings.minutes	Werkstatt · Einstellungen · minutes	Every {n} minutes
+settings.hints	Werkstatt · Einstellungen · hints	Building tips
+settings.warnings	Werkstatt · Einstellungen · warnings	Wave alert
+settings.edge	Werkstatt · Einstellungen · edge	Edge scrolling
+settings.speed	Werkstatt · Einstellungen · speed	Camera speed
+settings.speech	Werkstatt · Einstellungen · speech	Builder quips
+settings.scale	Werkstatt · Einstellungen · scale	HUD scale
+settings.map	Werkstatt · Einstellungen · map	Minimap
+settings.left	Werkstatt · Einstellungen · left	Top left
+settings.right	Werkstatt · Einstellungen · right	Top right
+settings.bars	Werkstatt · Einstellungen · bars	Health bars
+settings.hurt	Werkstatt · Einstellungen · hurt	When injured
+settings.resources	Werkstatt · Einstellungen · resources	Show resources
+settings.progress	Werkstatt · Einstellungen · progress	Build progress
+settings.example	Werkstatt · Einstellungen · example	Preview · Wall {percent}
+settings.size	Werkstatt · Einstellungen · size	Text size
+settings.contrast	Werkstatt · Einstellungen · contrast	High contrast
+settings.reduced	Werkstatt · Einstellungen · reduced	Reduce motion
+settings.captions	Werkstatt · Einstellungen · captions	Subtitles
+settings.symbols	Werkstatt · Einstellungen · symbols	Warning icon
+settings.warning	Werkstatt · Einstellungen · warning	The cauldron is under attack!
+settings.track	Werkstatt · Einstellungen · track	Voice track
+settings.noVoice	Werkstatt · Einstellungen · noVoice	No recording
+settings.textLang	Werkstatt · Einstellungen · textLang	Menus and text
+settings.subLang	Werkstatt · Einstellungen · subLang	Subtitle language
+settings.subOff	Werkstatt · Einstellungen · subOff	Subtitles off
+settings.pixels	Werkstatt · Einstellungen · pixels	{w} × {h}
+settings.press	Werkstatt · Einstellungen · press	Press a new key. Esc cancels.
+settings.reserved	Werkstatt · Einstellungen · reserved	Key unavailable. Choose a free letter, number, arrow or Tab.
+settings.taken	Werkstatt · Einstellungen · taken	Key already assigned
+settings.change	Werkstatt · Einstellungen · change	{action} · {old} to {new}
+settings.swap	Werkstatt · Einstellungen · swap	Swap
+settings.keep	Werkstatt · Einstellungen · keep	Keep display settings?
+settings.restore	Neue und bisherige Anzeige	New {new}{break}Return to {old}
+settings.retain	Werkstatt · Einstellungen · retain	Keep
+settings.discard	Werkstatt · Einstellungen · discard	Discard changes?
+settings.dirty	Werkstatt · Einstellungen · dirty	Your preview has not been saved yet.
+settings.throwAway	Werkstatt · Einstellungen · throwAway	Discard
+settings.edit	Werkstatt · Einstellungen · edit	Keep editing
+settings.revert	Werkstatt · Einstellungen · revert	Revert
+settings.failed	Werkstatt · Einstellungen · failed	Save failed. Try again.
+settings.wave	Werkstatt · Einstellungen · wave	Next wave approaching!
+settings.saveError	Werkstatt · Einstellungen · saveError	Save failed. Check your solo profile.
+settings.num	Werkstatt · Einstellungen · num	Num {n}
+settings.tab	Werkstatt · Einstellungen · tab	Tab
+settings.LeftArrow	Werkstatt · Einstellungen · LeftArrow	Left
+settings.RightArrow	Werkstatt · Einstellungen · RightArrow	Right
+settings.UpArrow	Werkstatt · Einstellungen · UpArrow	Up
+settings.DownArrow	Werkstatt · Einstellungen · DownArrow	Down
+settings.window	Anzeigemodus	Windowed
+settings.mode	Anzeigemodus und Auflösung	{mode} {resolution}
+settings.restoreFailed	Anzeige nicht wiederhergestellt	Check window size

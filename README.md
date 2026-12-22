@@ -28,8 +28,39 @@ In der Mission öffnet **F1** das Feldbuch. Rechts **English** oder
 Der Wechsel gilt sofort für diesen Client. Die Wahl bleibt lokal unter
 `Grimbel.TextLanguage` gespeichert. Beim Start hat die gespeicherte Sprache
 Vorrang vor der unterstützten Systemsprache. Sonst gilt Deutsch. Die
-Testsprachen enthalten keine Sprachaufnahmen. Für den künftigen
-Einstellungsdialog bleiben Untertitel und Audio getrennt.
+Testsprachen enthalten keine Sprachaufnahmen. In der Werkstatt lassen
+sich Text und Untertitel unabhängig wählen.
+
+### Einstellungen der Werkstatt
+
+Über **O → Einstellungen** oder das Zahnrad lassen sich sieben Kategorien
+öffnen. Ein Klick auf einen Wert schaltet zur nächsten Wahl. Tab wechselt
+im Menü den Fokus, Enter aktiviert die Auswahl. Änderungen bleiben beim
+Wechsel der Kategorie erhalten. **Standardwerte** betrifft nur die aktuelle
+Kategorie. Die Sprachvorschau wechselt sofort. **Zurück** bietet bei
+offenen Änderungen Weiterbearbeiten oder Verwerfen an. **Übernehmen**
+speichert lokal. Eine neue Anzeige muss innerhalb von 15 Sekunden bestätigt
+werden. Sonst kehrt das alte Bild auch bei angehaltener Partie zurück.
+
+**Steuerung** verwendet anfangs 1 für den Graben, 2 für die Mauer, 3 für
+die Balliste, W für den Wachturm und Tab zum Durchblättern. Zum Umbelegen
+die gewünschte Taste anklicken und eine freie Taste drücken oder den
+angebotenen Tausch prüfen. Esc bricht ab. Die Wachturm-Taste markiert
+immer den vorhandenen Turm. Die Balliste wählt den Ausbau zur Vorschau.
+Strg und Alt mit Ziffern bleiben für lokale Bauplätze verfügbar.
+
+**Ton testen** verwendet einen Hammerschlag. Nur der Geräuschkanal hat
+im aktuellen Spiel Klangquellen. Die anderen Pegel werden vorgemerkt.
+Die Untertitel in **Sprache** und **Barrierefreiheit** teilen sich einen
+Schalter. Ein Spruch erscheint höchstens einmal. Die optionale automatische
+Sicherung setzt ein eigenes aktives Soloprofil voraus und zählt Spielzeit.
+
+Für den automatisierten Test im Mac-Prüfbuild beim unten beschriebenen
+Aufruf mit `-checkLastGap` zusätzlich `-settingsOnly` und einen frischen
+Protokollordner angeben. Beim zweiten Start zusätzlich `-verifySettings`
+und eine zweite Logdatei im selben Ordner wählen. Die Testdaten liegen
+neben dem Protokoll. Die erwarteten Meldungen lauten „M6 settings passed“
+und „M6 restart passed“. Die Aufnahmen liegen in `LastGap/M6-*.jpg`.
 
 ### Werkstattmenü und Schriftgröße
 

@@ -32,14 +32,17 @@ namespace Grimbel.Map
                 Paint(Art.Sanduhr,x+536,11,30,37);
                 Label(x+569,16,158,phase,18,Gold,true,true);
             }
-            Panel(x+749,0,338,59);
-            Paint(Art.Stein,x+775,7,31,24);
-            Paint(Art.Holz,x+923,7,31,24);
-            var stock=board.Stock(village);
-            var local=board.Sections.Where(s=>s.Order.Village==village);
-            Label(x+813,5,104,stock.Stone.ToString(),18,Paper,true);
-            Label(x+961,5,105,stock.Wood.ToString(),18,Paper,true);
-            Label(x+765,28,305,T("workshopBar.reserved.stone.wood", ("stone", local.Sum(s=>s.Reserved.Stone)), ("wood", local.Sum(s=>s.Reserved.Wood))),14,Soft,true,true);
+            if (Settings.resources)
+            {
+                Panel(x+749,0,338,59);
+                Paint(Art.Stein,x+775,7,31,24);
+                Paint(Art.Holz,x+923,7,31,24);
+                var stock=board.Stock(village);
+                var local=board.Sections.Where(s=>s.Order.Village==village);
+                Label(x+813,5,104,stock.Stone.ToString(),18,Paper,true);
+                Label(x+961,5,105,stock.Wood.ToString(),18,Paper,true);
+                Label(x+765,28,305,T("workshopBar.reserved.stone.wood", ("stone", local.Sum(s=>s.Reserved.Stone)), ("wood", local.Sum(s=>s.Reserved.Wood))),14,Soft,true,true);
+            }
             Paint(weather && game.Construction.CrossingState==Crossing.Ice ? Art.Frost : Art.Sonne,x+1100,9,41,41);
             var options=new Rect(x+1153,2,58,56);
             buttons.Add((options,OpenWorkshop));
@@ -134,8 +137,10 @@ namespace Grimbel.Map
             Paint(icon,x+10,y+10+(Reduced ? 0 : 2*sink),62,62,
                 locked!=null ? Color.gray : Color.Lerp(Color.white,Color.gray,sink));
             if (keyboardSlot==slot+1 && keys.Cell<0 && locked==null) FocusFrame(new Rect(x-3,y-3,88,88));
-            Box(x,y,21,22,Ink);
-            Label(x,y,21,(slot+1).ToString(),15,Gold,true,true);
+            string key=slot<3 ? Shortcut(slot) : (slot+1).ToString();
+            float keyWidth=Mathf.Max(21,Mathf.Min(72,10+key.Length*9));
+            Box(x,y,keyWidth,22,Ink);
+            Label(x,y,keyWidth,key,15,Gold,true,true);
             if (locked!=null)
             {
                 Box(x+58,y,24,24,Ink);
@@ -170,7 +175,7 @@ namespace Grimbel.Map
             }
             bool edit=part.State!=WorkState.Done && (coop==null || owner==coop.Role);
             string who=owner==null ? "" : Words.Role(owner)+" · ";
-            Label(x+49,y+10,edit ? 304 : 640,T("workshopBar.job.progress", ("index", index+1), ("total", jobs.Length), ("owner", who), ("job", name(part.Order)), ("state", State(part.State)), ("percent", pct)),16,Paper,true,true);
+            Label(x+49,y+10,edit ? 304 : 640,!Settings.progress ? name(part.Order) : T("workshopBar.job.progress", ("index", index+1), ("total", jobs.Length), ("owner", who), ("job", name(part.Order)), ("state", State(part.State)), ("percent", pct)),16,Paper,true,true);
             if (!edit) return;
             bool pause=part.State==WorkState.Paused;
             Button(x+357,y+4,112,36,part.Order.Urgent ? T("workshopBar.priority") : T("workshopBar.set.priority"),()=>change(WorkAction.Prioritize));
@@ -255,6 +260,7 @@ namespace Grimbel.Map
                     ()=>camera.GetComponent<GapView>().GroundRequested=true));
 #endif
             Bench();
+            DrawExtras(game);
             bool end=game.Mission?.Finished==true;
             if (end) Outcome(game,board);
             else
@@ -300,7 +306,7 @@ namespace Grimbel.Map
                     buttons.Add((area,()=>Builder.Offer(BuilderEvent.Shortage)));
                     Label(x+10,dock+72,333,T("workshopBar.cannot.build.missing.materials"),15,Ink,true,true);
                 }
-                else Label(x+10,dock+72,333,tool==WorkKind.Trench ? T("workshopBar.drag.across.empty.tiles") :
+                else if (Settings.hints) Label(x+10,dock+72,333,tool==WorkKind.Trench ? T("workshopBar.drag.across.empty.tiles") :
                     game.Construction.IsWall(Gap) ? T("workshopBar.gap.closed") : T("workshopBar.gap.open"),15,Ink,false,true);
                 Jobs(jobs,selected,select,view.Change,jobName,coop,game.Construction);
             }

@@ -742,6 +742,7 @@ namespace Grimbel.Map
         public void Update()
         {
             if (NetworkScreen()) { models.Audio?.Reset(); return; }
+            CheckAutoSave();
             bool inSolo=hud.SoloOpen;
             bool modal=hud.ReadOverlay();
             if (!modal && CanUseSolo && (Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.F5) || Input.GetKeyDown(KeyCode.F9)))
@@ -789,7 +790,8 @@ namespace Grimbel.Map
                 }
                 if (!Game.IsHome && Coop is not { Host:false } && Input.GetKeyDown(KeyCode.R)) AskRestart();
                 if (Input.GetKeyDown(KeyCode.G)) ToggleGrid();
-                angle+=(Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)*Time.deltaTime*65;
+                angle+=(Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)*Time.deltaTime*65*hud.Settings.speed*.01f;
+                hud.Pan(Input.mousePosition);
             }
             var mouse=Input.mousePosition;
             bool pressed=Input.GetMouseButtonDown(0);
@@ -886,7 +888,7 @@ namespace Grimbel.Map
                 for (int i=0;i<Count;i++)
                     if (land.Map.HasPondWater(i)) Plants.Reserve(i);
             Plants.Reserve(hover);
-            models.Audio?.Flush(camera,Game.Step,Game.Paused || Coop is { Host:false, Connected:false } ? 0 : hud.EffectLevel*.01f);
+            models.Audio?.Flush(camera,Game.Step,Game.Paused || Coop is { Host:false, Connected:false } ? 0 : hud.EffectLevel*.01f*hud.Settings.master*.01f);
             bool warning=Game.Construction.CrossingState==Crossing.Ice && Coop?.ThawStep==Game.Step+1;
             hud.Observe(Game,Coop,warning);
             if (models.SuppressGestures()) models.Interrupt();
@@ -902,6 +904,7 @@ namespace Grimbel.Map
             hud.Keys.Refresh(Game,Board,Coop?.Role ?? "Solo");
             bool visitor=Game.IsHome && !Coop.Host;
             var offer=visitor || Game.Mission?.Finished==true ? ("","",false) : Offer();
+            hud.Units=models.Attackers;
             hud.Draw(this,jobs,selected,tool,grid,offer.Item1,offer.Item2,offer.Item3,Choose,Confirm,
                 id=>selected=id,ToggleGrid,Primary,parkedHome==null ? null : SwitchVillage);
             if (!visitor)

@@ -114,6 +114,8 @@ namespace Grimbel.Map
 
         // Original procedural Foley for Grimbel. No recordings, external samples
         // or game RNG. Damped resonances, filtered grit and a swept string.
+        internal static AudioClip Sample() => Make(Sound.Hammer,.14f,.14f);
+
         static AudioClip Make(Sound sound,float seconds,float peak)
         {
             const int rate=24000;

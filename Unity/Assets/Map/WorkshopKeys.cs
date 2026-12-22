@@ -61,10 +61,22 @@ namespace Grimbel.Map
             else confirm(T("workshopKeys.move.key.from.to", ("number", number), ("oldSite", Describe(old)), ("site", Name)),Save);
         }
 
-        public void Read(Action<int> tool, Action<string,Action> confirm, Func<KeyCode,bool> down, Func<KeyCode,bool> held)
+        public void Read(Action<int> tool, Action<string,Action> confirm, Func<KeyCode,bool> down, Func<KeyCode,bool> held,KeyCode[] bindings=null)
         {
             down ??= Input.GetKeyDown;
             held ??= Input.GetKey;
+            bool ctrl=held(KeyCode.LeftControl) || held(KeyCode.RightControl);
+            bool alt=held(KeyCode.LeftAlt) || held(KeyCode.RightAlt);
+            if (!ctrl && !alt && bindings!=null)
+            {
+                if (down(bindings[4])) Cycle(held(KeyCode.LeftShift) || held(KeyCode.RightShift));
+                else if (down(bindings[3])) Focus(Tower);
+                else for (int i=0;i<3;i++)
+                    if (down(bindings[i])) { tool(i+1); return; }
+                for (int i=4;i<=5;i++)
+                    if (!bindings.Contains((KeyCode)((int)KeyCode.Alpha0+i)) && down((KeyCode)((int)KeyCode.Alpha0+i))) tool(i);
+                return;
+            }
             if (down(KeyCode.Tab))
                 Cycle(held(KeyCode.LeftShift) || held(KeyCode.RightShift));
             for (int n=1;n<=9;n++)
