@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <DefineConstants>GTD_G7</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Unity/Assets/Map/GtdVoxelProfile.cs" />
+    <Reference Include="$(PluginDir)/*.dll" />
+    <Reference Include="../../Unity/Assets/VoxelLab.Content.dll" />
+  </ItemGroup>
+</Project>

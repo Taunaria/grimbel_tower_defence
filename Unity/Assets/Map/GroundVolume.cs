@@ -1,14 +1,11 @@
 using static Grimbel.Map.Words;
 #if GTD_V5 || GTD_G7
 using System;
-using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using Grimbel.Simulation;
 using taunaria.mathtoad.core.mathematics;
 using taunaria.voxelnexus.core.chunk;
-using taunaria.voxelnexus.storage.iff;
-using VoxelLab.Content;
 using static Grimbel.Simulation.LastGap;
 
 namespace Grimbel.Map
@@ -18,13 +15,14 @@ namespace Grimbel.Map
     // Full cells, not densities. Keep the original materials even when the height is unchanged.
     internal sealed class GroundVolume : ITerrainProfile<byte>
     {
-        static readonly size3 Tile = new(48,128,48);
-        static readonly TerrainBounds Area = new(new int3(-48,0,-48),new int3(48,128,48));
-        readonly LandscapeGridChunk<byte> grid = new(new size3(96,128,96),Tile,
+        static readonly GtdVoxelProfile Profile = GtdVoxelProfile.L5;
+        static readonly size3 Tile = Profile.TileSize;
+        static readonly TerrainBounds Area = new(Profile.Origin,new int3(48,128,48));
+        readonly LandscapeGridChunk<byte> grid = new(Profile.ViewSize,Tile,
             _ => throw Problem("groundVolume.missing.tile"),origin:Area.Min);
         readonly ITerrainEditor<byte> editor;
         readonly TerrainPlanner<byte> planner = new();
-        public string ProfileId => "full-cells";
+        public string ProfileId => Profile.Id;
         public int Version => 1;
         public byte Air => 0;
         public bool IsAir(byte value) => value==0;
@@ -33,19 +31,12 @@ namespace Grimbel.Map
 
         public static byte[,,] Read(string path)
         {
-            var codec=new VoxelCodec<ulong>("SFDI",1,8,(w,v)=>w.Write(v),r=>r.ReadUInt64());
-            var target=new ContentTarget("gtd","1","OSXPlayer","6000.3.21f1","builtin");
-            var level=RuntimeExport<ulong>.Load(Path.GetFullPath(path),"gtd",target,codec).Level;
-            if (level.Profile.LevelId!="L5" || level.Profile.LevelVersion!="1" ||
-                level.Layout.ProfileId!="full-cells" || level.Layout.ProfileVersion!="1" ||
-                !level.Layout.TileSize.Equals(Tile) || !level.Layout.Origin.Equals(Area.Min) ||
-                !level.Layout.ViewSize.Equals(new size3(96,128,96)) || level.Profile.Grid.VoxelMeters!=1d/3 || level.Layout.VerticalMeters!=.25)
-                throw Problem("groundVolume.incorrect.l.profile");
+            var level=Profile.LoadTerrain(path, () => Problem("groundVolume.incorrect.l.profile"));
             var cells=new byte[96,96,128];
             for(int i=0;i<2;i++)
             for(int j=0;j<2;j++)
             {
-                var chunk=level.ReadOriginalTile((i-1,j-1));
+                var chunk=level.ReadOriginalTile(Profile.TileKey(Area.Min.x+i*48,Area.Min.z+j*48));
                 for(int x=0;x<48;x++)
                 for(int z=0;z<48;z++)
                 for(int y=0;y<128;y++)
@@ -80,7 +71,7 @@ namespace Grimbel.Map
                     }
                     if(top<16 || top>48) throw Problem("groundVolume.height.outside.working.range");
                 }
-                var key=(i-1,j-1);
+                var key=Profile.TileKey(Area.Min.x+i*48,Area.Min.z+j*48);
                 if(!grid.CompleteLoad(key,grid.BeginLoad(key),chunk)) throw Problem("groundVolume.l.tile.missing");
             }
             editor=grid.CreateTerrainEditor();
