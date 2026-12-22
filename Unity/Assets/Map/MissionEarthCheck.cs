@@ -50,9 +50,45 @@ namespace Grimbel.Map
             Debug.Log($"T5 {stage} tick={view.Game.Step} fields={Count} loadedCosts={4*Count}");
         }
 
+        void CheckPreparedTiles(GapView land)
+        {
+            var earth=view.Earth;
+            var surface=earth.Surface;
+            var heights=new byte[Width*3,Depth*3];
+            var materials=new byte[Width*3,Depth*3];
+            for(int x=0;x<Width*3;x++)
+            for(int z=0;z<Depth*3;z++)
+            {
+                heights[x,z]=(byte)earth.HeightAt(x,z);
+                materials[x,z]=(byte)(1+x%3);
+            }
+            var samples=new GroundSurface.Samples(heights,materials);
+            int cell=Cell(12,7);
+            var keys=surface.Tiles.Keys.Where(k=>(k.x==2 || k.x==3) && (k.z==1 || k.z==2)).ToArray();
+            var parts=surface.Prepare(samples,cell).GetAwaiter().GetResult();
+            Require(keys.Length==4 && parts.Length==keys.Length,"corner batch size");
+            for(int i=0;i<keys.Length;i++)
+            {
+                var serial=samples.Build(keys[i]);
+                Require(parts[i].Vertices.SequenceEqual(serial.Vertices) &&
+                    parts[i].Indices.SequenceEqual(serial.Indices) &&
+                    parts[i].Normals.SequenceEqual(serial.Normals) &&
+                    parts[i].Colors.SequenceEqual(serial.Colors),"prepared tile "+keys[i]);
+            }
+
+            // Exercise the synchronous fallback and reject the staged replacement.
+            var prior=surface.Tiles.ToDictionary(t=>t.Key,t=>t.Value.sharedMesh);
+            int revision=surface.Published;
+            Require(!surface.Apply(samples,land.Map,cell,()=>false),"rejected fallback");
+            Require(surface.Published==revision && surface.Tiles.All(t=>
+                t.Value.sharedMesh==prior[t.Key] && t.Value.GetComponent<MeshCollider>().sharedMesh==prior[t.Key]),
+                "fallback rollback");
+        }
+
         IEnumerator CheckEarth()
         {
             var land=GetComponent<GapView>();
+            CheckPreparedTiles(land);
             var plants=view.Plants;
             string initialPlants=plants.Fingerprint();
             int clumps=plants.Check(land.Map), far=plants.Triangles;

@@ -146,7 +146,9 @@ namespace Grimbel.Map
         internal Task<SurfacePart[]> Prepare(Samples samples,int cell)
         {
             var batch=Affected(new[]{cell});
-            return Task.Run(()=>batch.Select(samples.Build).ToArray());
+            // A single cell and its halo touch at most four tiles. Each Build owns
+            // its mesher. WhenAll preserves key order even if tiles finish out of order.
+            return Task.WhenAll(batch.Select(key=>Task.Run(()=>samples.Build(key))));
         }
 
         // The regular mission has a single writer. Finish mesh and collider staging
