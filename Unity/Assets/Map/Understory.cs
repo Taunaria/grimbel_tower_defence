@@ -6,12 +6,13 @@ using static Grimbel.Simulation.LastGap;
 
 namespace Grimbel.Map
 {
-    // One small batch per four-field render tile. Terrain publishes anchors, while
+    // Four terrain tiles share one draw mesh. Each keeps its own anchors so
     // transient visibility (orders, actors and UI) never rerolls the vegetation.
     internal sealed class Understory : IDisposable
     {
         const int Side=4;
-        readonly Dictionary<(int,int),Batch> tiles=new();
+        readonly Dictionary<(int,int),Tile> tiles=new();
+        readonly Dictionary<(int,int),Batch> batches=new();
         readonly bool[] hidden=new bool[Count];
         readonly Material paint;
         uint seed;
@@ -57,12 +58,22 @@ namespace Grimbel.Map
                     return false;
                 }
             }
+            Publish();
         }
+
+        internal void Publish() => Show(zoom);
 
         internal void Replant(LastGap map,(int x,int z) key,MeshCollider ground)
         {
-            if(!tiles.TryGetValue(key,out var batch)) tiles.Add(key,batch=new Batch(key,paint));
-            batch.Clear();
+            if(!tiles.TryGetValue(key,out var tile))
+            {
+                var block=(key.x/2,key.z/2);
+                if(!batches.TryGetValue(block,out var batch))
+                    batches.Add(block,batch=new Batch(block,paint));
+                tile=batch.Parts[key.x%2+2*(key.z%2)];
+                tiles.Add(key,tile);
+            }
+            tile.Clear();
             int left=key.x*Side, bottom=key.z*Side;
             for(int z=bottom;z<Math.Min(Depth,bottom+Side);z++)
             for(int x=left;x<Math.Min(Width,left+Side);x++)
@@ -85,9 +96,8 @@ namespace Grimbel.Map
                     Mathf.Abs(side.point.y-hit.point.y)<.022f;
                 if(!Supported(-.24f,-.24f) || !Supported(-.24f,.24f) ||
                     !Supported(.24f,-.24f) || !Supported(.24f,.24f)) continue;
-                batch.Plant(i,hit.point,roll,oak,verge);
+                tile.Plant(i,hit.point,roll,oak,verge);
             }
-            batch.Show(hidden,zoom);
         }
 
         internal void Reserve(int cell)
@@ -114,14 +124,14 @@ namespace Grimbel.Map
         internal void Show(float scale)
         {
             zoom=scale;
-            foreach(var tile in tiles.Values) tile.Show(hidden,scale);
+            foreach(var batch in batches.Values) batch.Show(hidden,scale);
         }
 
 #if GRIMBEL_PLAYTEST
         internal int Check(LastGap map)
         {
             var cells=new HashSet<int>();
-            foreach(var tile in tiles.Values) tile.Check(map,cells,hidden,zoom);
+            foreach(var batch in batches.Values) batch.Check(map,cells,hidden,zoom);
             if(cells.Count==0) throw new InvalidOperationException("No vegetation");
             return cells.Count;
         }
@@ -131,7 +141,7 @@ namespace Grimbel.Map
             get
             {
                 int count=0;
-                foreach(var tile in tiles.Values) count+=tile.Triangles;
+                foreach(var batch in batches.Values) count+=batch.Triangles;
                 return count;
             }
         }
@@ -151,7 +161,8 @@ namespace Grimbel.Map
 
         public void Dispose()
         {
-            foreach(var tile in tiles.Values) tile.Dispose();
+            foreach(var batch in batches.Values) batch.Dispose();
+            batches.Clear();
             tiles.Clear();
         }
 
@@ -159,12 +170,11 @@ namespace Grimbel.Map
         {
             readonly GameObject root;
             readonly Mesh mesh=new() { name="Waldsaum" };
-            readonly List<Vector3> vertices=new(), displayed=new();
+            internal readonly Tile[] Parts={new(),new(),new(),new()};
+            readonly List<Vector3> displayed=new();
             readonly List<Vector2> wind=new();
             readonly List<Color> colors=new();
             readonly List<int> indices=new();
-            readonly List<(int cell,int start,int end,Vector3 pivot,bool fine)> groups=new();
-            long mask=-1;
             float lastZoom;
 
             internal Batch((int,int) key,Material material)
@@ -182,10 +192,14 @@ namespace Grimbel.Map
 
             internal void Check(LastGap map,HashSet<int> cells,bool[] hidden,float zoom)
             {
-                int expected=0;
-                foreach(var g in groups)
+                int expected=0, vertex=0;
+                foreach(var part in Parts)
+                foreach(var g in part.Groups)
                 {
-                    if(!hidden[g.cell] && (!g.fine || zoom<.98f)) expected+=g.end-g.start;
+                    bool visible=!hidden[g.cell] && (!g.fine || zoom<.98f);
+                    for(int i=g.start;i<g.end;i++,vertex++)
+                        if(visible && (expected>=indices.Count || indices[expected++]!=vertex))
+                            throw new InvalidOperationException("Vegetation index "+g.cell);
                     if(g.fine) continue;
                     var ray=new Ray(g.pivot+Vector3.up*6,Vector3.down);
                     if(!cells.Add(g.cell) || Road(g.cell) || Wall(g.cell) || Site(g.cell)!=Plot.None ||
@@ -193,72 +207,64 @@ namespace Grimbel.Map
                         !Physics.Raycast(ray,out var hit,10) || Mathf.Abs(hit.point.y-g.pivot.y-.026f)>.002f)
                         throw new InvalidOperationException("Vegetation anchor "+g.cell);
                 }
-                if(Triangles*3!=expected || root.activeSelf!=(expected!=0) || root.GetComponent<Collider>())
+                if(vertex!=mesh.vertexCount || Triangles*3!=expected || root.activeSelf!=(expected!=0) || root.GetComponent<Collider>())
                     throw new InvalidOperationException("Vegetation visibility "+root.name);
-            }
-
-            internal void Write(System.IO.BinaryWriter writer)
-            {
-                writer.Write(groups.Count);
-                foreach(var group in groups)
-                {
-                    writer.Write(group.cell);
-                    writer.Write(group.end-group.start);
-                    for(int i=group.start;i<group.end;i++)
-                    {
-                        var v=vertices[i];
-                        writer.Write(v.x); writer.Write(v.y); writer.Write(v.z);
-                        writer.Write(colors[i].r); writer.Write(colors[i].g); writer.Write(colors[i].b);
-                    }
-                }
             }
 #endif
 
-            internal void Clear()
-            {
-                mask=-1;
-                vertices.Clear();
-                wind.Clear();
-                colors.Clear();
-                groups.Clear();
-            }
-
             internal void Show(bool[] hidden,float zoom)
             {
-                long next=0;
-                for(int i=0;i<groups.Count;i++)
-                    if(hidden[groups[i].cell]) next|=1L<<i;
-                if(mask==next && lastZoom==zoom) return;
-                indices.Clear();
-                bool resize=mask<0 || lastZoom!=zoom;
-                if(resize) displayed.Clear();
-                for(int i=0;i<groups.Count;i++)
+                bool rebuild=false, changed=false;
+                foreach(var part in Parts)
                 {
-                    var g=groups[i];
-                    float size=g.fine ? Mathf.SmoothStep(0,1,(.98f-zoom)/.22f) : 1;
-                    bool visible=size>0 && (next & (1L<<i))==0;
-                    for(int j=g.start;j<g.end;j++)
-                    {
-                        if(resize) displayed.Add(Vector3.LerpUnclamped(g.pivot,vertices[j],size));
-                        if(visible) indices.Add(j);
-                    }
+                    rebuild |= part.Dirty;
+                    changed |= part.UpdateMask(hidden);
                 }
-                if(mask<0)
+                bool resize=rebuild || lastZoom!=zoom;
+                if(!resize && !changed) return;
+                if(rebuild)
                 {
+                    // Compute normals on all original facets, before zoom or masking.
+                    displayed.Clear();
+                    colors.Clear();
+                    wind.Clear();
+                    indices.Clear();
+                    foreach(var part in Parts)
+                    {
+                        displayed.AddRange(part.Vertices);
+                        colors.AddRange(part.Colors);
+                        wind.AddRange(part.Wind);
+                        part.Dirty=false;
+                    }
+                    for(int i=0;i<displayed.Count;i++) indices.Add(i);
                     mesh.Clear();
-                    mesh.SetVertices(vertices);
+                    mesh.SetVertices(displayed);
                     mesh.SetColors(colors);
                     mesh.SetUVs(0,wind);
-                    // The unmasked triangles define normals and conservative bounds once.
-                    var all=new int[vertices.Count];
-                    for(int i=0;i<all.Length;i++) all[i]=i;
-                    mesh.SetTriangles(all,0);
+                    mesh.SetTriangles(indices,0);
                     mesh.RecalculateNormals();
+                }
+
+                indices.Clear();
+                if(resize) displayed.Clear();
+                int offset=0;
+                foreach(var part in Parts)
+                {
+                    foreach(var g in part.Groups)
+                    {
+                        float size=g.fine ? Mathf.SmoothStep(0,1,(.98f-zoom)/.22f) : 1;
+                        bool visible=size>0 && !hidden[g.cell];
+                        for(int j=g.start;j<g.end;j++)
+                        {
+                            if(resize) displayed.Add(Vector3.LerpUnclamped(g.pivot,part.Vertices[j],size));
+                            if(visible) indices.Add(offset+j);
+                        }
+                    }
+                    offset+=part.Vertices.Count;
                 }
                 if(resize) mesh.SetVertices(displayed);
                 mesh.SetTriangles(indices,0,false);
                 root.SetActive(indices.Count>0);
-                mask=next;
                 lastZoom=zoom;
             }
 
@@ -268,13 +274,62 @@ namespace Grimbel.Map
                 GapView.Release(root);
                 GapView.Release(mesh);
             }
+        }
+
+        sealed class Tile
+        {
+            internal readonly List<Vector3> Vertices=new();
+            internal readonly List<Vector2> Wind=new();
+            internal readonly List<Color> Colors=new();
+            internal readonly List<(int cell,int start,int end,Vector3 pivot,bool fine)> Groups=new();
+            internal bool Dirty;
+            uint mask;
+
+            // At most two groups per cell in a 4x4 tile. Keep masks separate
+            // so that different tiles never alias a bit in the combined mesh.
+            internal bool UpdateMask(bool[] hidden)
+            {
+                uint next=0;
+                for(int i=0;i<Groups.Count;i++)
+                    if(hidden[Groups[i].cell]) next|=1u<<i;
+                bool changed=next!=mask;
+                mask=next;
+                return changed;
+            }
+
+#if GRIMBEL_PLAYTEST
+            internal void Write(System.IO.BinaryWriter writer)
+            {
+                writer.Write(Groups.Count);
+                foreach(var group in Groups)
+                {
+                    writer.Write(group.cell);
+                    writer.Write(group.end-group.start);
+                    for(int i=group.start;i<group.end;i++)
+                    {
+                        var v=Vertices[i];
+                        writer.Write(v.x); writer.Write(v.y); writer.Write(v.z);
+                        writer.Write(Colors[i].r); writer.Write(Colors[i].g); writer.Write(Colors[i].b);
+                    }
+                }
+            }
+#endif
+
+            internal void Clear()
+            {
+                Dirty=true;
+                Vertices.Clear();
+                Wind.Clear();
+                Colors.Clear();
+                Groups.Clear();
+            }
 
             // Flat, hand-tinted facets. Only leaf tips receive the village wind.
             void Face(Vector3 a,Vector3 b,Vector3 c,Color tint,Vector2 breeze=default)
             {
-                vertices.Add(a); vertices.Add(b); vertices.Add(c);
-                colors.Add(tint); colors.Add(tint); colors.Add(tint);
-                wind.Add(default); wind.Add(default); wind.Add(breeze);
+                Vertices.Add(a); Vertices.Add(b); Vertices.Add(c);
+                Colors.Add(tint); Colors.Add(tint); Colors.Add(tint);
+                Wind.Add(default); Wind.Add(default); Wind.Add(breeze);
             }
 
             static Vector3 Direction(float angle) => new(Mathf.Cos(angle),0,Mathf.Sin(angle));
@@ -314,7 +369,7 @@ namespace Grimbel.Map
 
             internal void Plant(int cell,Vector3 point,uint roll,bool oak,bool verge)
             {
-                int start=vertices.Count;
+                int start=Vertices.Count;
                 float angle=(roll>>16)*(2*Mathf.PI/65536);
                 var axis=Direction(angle);
                 var at=point-Vector3.up*.026f;
@@ -355,11 +410,11 @@ namespace Grimbel.Map
                         else Leaves(at+axis*.12f,angle,.20f,false);
                     }
                 }
-                groups.Add((cell,start,vertices.Count,at,false));
-                start=vertices.Count;
+                Groups.Add((cell,start,Vertices.Count,at,false));
+                start=Vertices.Count;
                 Cushion(at-axis*.195f,.061f,.067f,verge ? stone : moss*1.34f,angle);
                 Leaves(at+Vector3.Cross(axis,Vector3.up)*.15f,angle+.8f,.14f,false);
-                groups.Add((cell,start,vertices.Count,at,true));
+                Groups.Add((cell,start,Vertices.Count,at,true));
             }
         }
     }

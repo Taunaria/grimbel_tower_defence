@@ -34,9 +34,14 @@ public static partial class GroundCheck
         View.Toggle();
         View.Frame();
         Check(State()==endState,"restart without confirmation");
+#if GRIMBEL_PLAYTEST
+        Check(View.Ready, "restart confirmation not ready");
+        View.Hud.ClickMenu("confirm");
+#else
         float scale=Mathf.Min(eye.pixelWidth/1220f,eye.pixelHeight/720f);
         Check(View.HandleHud(new Vector3(eye.pixelWidth/2f+120*scale,eye.pixelHeight/2f-55*scale),true),
             "restart confirmation missed");
+#endif
     }
 
     static async Task Waves()
@@ -116,7 +121,11 @@ public static partial class GroundCheck
         float scale=Mathf.Min(eye.pixelWidth/1220f,eye.pixelHeight/720f);
         Check(View.HandleHud(new Vector3(eye.pixelWidth/2f+570*scale,eye.pixelHeight-30*scale),true),"options");
         View.Frame();
+#if GRIMBEL_PLAYTEST
+        View.Hud.ClickMenu("option1");
+#else
         Check(View.HandleHud(new Vector3(eye.pixelWidth/2f+120*scale,eye.pixelHeight/2f+52*scale),true),"paths");
+#endif
         Capture("routes");
         View.Toggle();
         Until(()=>Game.Mission.Phase==MissionPhase.Recovery);
@@ -130,7 +139,8 @@ public static partial class GroundCheck
         var control=await SecondWave(false);
         View.SaveFile(false,file);
         await Settle("load-interval");
-        Check(View.Notice=="Geladen · Pause" && Game.Paused && saved==State(),"load");
+        Check(View.Notice==Words.T("groundView.loaded.paused"),"load notice: "+View.Notice);
+        Check(Game.Paused && saved==State(),"load");
         var replay=await SecondWave(true);
         Check(control.SequenceEqual(replay),"replay");
         Debug.Log($"G5 replay ticks={replay.Count} health={Game.Mission.Cauldron} soil={S.Soil} fill={S.Fill}");

@@ -95,6 +95,11 @@ namespace Grimbel.Map
             plants.Show(.65f);
             int near=plants.Triangles;
             Require(near>far && far>0,"vegetation zoom");
+            // Hide alternating cells across tile boundaries within each draw mesh.
+            for(int i=0;i<Count;i+=2) plants.Reserve(i);
+            plants.Show(.65f);
+            Require(plants.Triangles>0 && plants.Triangles<near && plants.Check(land.Map)==clumps,
+                "vegetation partial mask");
             for(int i=0;i<Count;i++) plants.Reserve(i);
             plants.Show(.65f);
             Require(plants.Triangles==0,"vegetation mask");
