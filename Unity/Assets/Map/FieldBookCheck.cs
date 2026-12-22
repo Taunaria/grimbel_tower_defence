@@ -44,6 +44,7 @@ namespace Grimbel.Map
         IEnumerator CheckFieldBook(string initial)
         {
             var hud=view.Hud;
+            int chapters=view.Game.Construction.Water==null ? 2 : 3;
             float scale=Mathf.Min(Screen.width/1220f,Screen.height/720f);
             float mid=Screen.height/(2*scale);
             bool compact=scale<.95f;
@@ -51,7 +52,7 @@ namespace Grimbel.Map
             void Key(KeyCode key) => hud.BookKey(key);
             Click(256,65);
             yield return rendered;
-            hud.CheckBook(2,0);
+            hud.CheckBook(chapters,0);
             Capture("Help");
             Require(view.HandleHud(Vector3.zero,true),"book click-through");
             hud.ReadKeys(k=>k==KeyCode.Tab || k==KeyCode.Alpha3);
@@ -60,17 +61,17 @@ namespace Grimbel.Map
             {
                 Key(KeyCode.RightArrow);
                 yield return rendered;
-                hud.CheckBook(2,0);
+                hud.CheckBook(chapters,0);
                 Capture("HelpRules");
             }
             Click(edge+80,mid+96);
             yield return rendered;
-            hud.CheckBook(2,1);
+            hud.CheckBook(chapters,1);
             Capture("Ballista");
             Require(Words.Current.Language=="de" && hud.VisibleResult("Die Balliste"),"DE book");
             Click(edge+80,mid-225);
             yield return rendered;
-            hud.CheckBook(2,1);
+            hud.CheckBook(chapters,1);
             Require(Words.Current.Language=="en" && hud.VisibleResult("The ballista"),"EN book");
             Capture("Ballista-EN");
             int focus=hud.BookFocus;
@@ -80,10 +81,10 @@ namespace Grimbel.Map
                 initial==JsonUtility.ToJson(view.Game.Capture()),"switch changed focus or state");
             Words.Current.Expanded=true;
             yield return rendered;
-            hud.CheckBook(2,1);
+            hud.CheckBook(chapters,1);
             Key(KeyCode.RightArrow);
             yield return rendered;
-            hud.CheckBook(2,1);
+            hud.CheckBook(chapters,1);
             Capture("Ballista-Expanded");
             Words.Current.Expanded=false;
             yield return rendered;
@@ -93,21 +94,21 @@ namespace Grimbel.Map
             Require(!hud.Modal && hud.HasBookFocus,"trigger focus");
             Key(KeyCode.Return);
             yield return rendered;
-            hud.CheckBook(2,1);
+            hud.CheckBook(chapters,1);
             Key(KeyCode.LeftArrow);
             yield return rendered;
-            hud.CheckBook(2,0);
+            hud.CheckBook(chapters,0);
             Click(edge-70,mid-285);
             yield return rendered;
-            hud.CheckBook(2,1);
+            hud.CheckBook(chapters,1);
             Click(edge+80,mid-225);
             yield return rendered;
-            hud.CheckBook(2,1);
+            hud.CheckBook(chapters,1);
             Click(edge+80,mid-225);
             yield return rendered;
             Click(edge+80,mid+168);
             yield return rendered;
-            hud.CheckBook(2,0);
+            hud.CheckBook(chapters,0);
             Click(edge+80,mid+260);
             yield return rendered;
             Require(!hud.Modal && hud.HasBookFocus && initial==JsonUtility.ToJson(view.Game.Capture()),"book close");

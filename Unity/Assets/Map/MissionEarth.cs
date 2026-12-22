@@ -20,8 +20,9 @@ namespace Grimbel.Map
     {
         internal sealed class Section
         {
-            public int Cell, Height, Taken, Returned, FillTaken, FillReturned;
+            public int Cell, Height, Measure, Taken, Returned, FillTaken, FillReturned;
             public SoilProfile Profile;
+            public readonly byte[] Bed=new byte[9];
             public bool Trench;
             public TerrainStep<byte> Step;
             public Task<SurfacePart[]> Prepared;
@@ -33,6 +34,10 @@ namespace Grimbel.Map
         {
             public Brush Tool;
             public Section[] Parts;
+            public string Focus => ToolId(Tool) + (Parts[0].Measure==0 ? "" : "."+Parts[0].Measure);
+            public IEnumerable<WorkCommand> Commands(int id) => Parts.Select(part=>new WorkCommand {
+                OrderId=id, Action=WorkAction.Add, Kind=WorkKind.Terrain,
+                Cell=part.Cell, WorkSteps=part.Work, Priority=1 });
             public int Cost => Parts.Sum(p=>p.Taken);
             public int FillCost => Parts.Sum(p=>p.FillTaken);
             public int FillYield => Parts.Sum(p=>p.FillReturned);
@@ -115,13 +120,17 @@ namespace Grimbel.Map
                     var work=command.Work;
                     if (work.Kind==WorkKind.Terrain && work.Action==WorkAction.Add)
                     {
-                        var tool=command.Focus switch
+                        var fields=(command.Focus ?? "").Split('.');
+                        var tool=fields[0] switch
                         {
                             "dig"=>Brush.Graben, "bank"=>Brush.Erdwall, "ramp"=>Brush.Rampe,
                             "level"=>Brush.Planieren, "smooth"=>Brush.Glätten, "cut"=>Brush.Abtragen,
                             "raise"=>Brush.Aufschütten, "fill"=>Brush.Füllung, _=>throw new InvalidDataException()
                         };
-                        var part=earth.Preview(tool,new[]{work.Cell}).Parts[0];
+                        int measure=0;
+                        if(fields.Length>2 || fields.Length==2 && !int.TryParse(fields[1],out measure))
+                            throw new InvalidDataException();
+                        var part=earth.Preview(tool,new[]{work.Cell},measure).Parts[0];
                         if (part.Work!=work.WorkSteps) throw new InvalidDataException();
                         earth.names[work.OrderId]=tool;
                         earth.held.Add((work.OrderId,work.Cell),part);
@@ -197,23 +206,26 @@ namespace Grimbel.Map
                 s.State!=WorkState.Cancelled) && !Game.Capture().Pending.Any(p=>p.Work.Kind==WorkKind.Wall);
         }
 
-        Section Plan(Brush tool,int cell)
+        Section Plan(Brush tool,int cell,int measure)
         {
+            if(measure!=0 && !(tool==Brush.Graben && measure is >=1 and <=4 ||
+                tool==Brush.Planieren && measure is >=2 and <=20))
+                throw Problem("missionEarth.height.limit.reached");
             int x=GroundVolume.X(cell),z=GroundVolume.Z(cell);
             var min=(x,z);
             var max=(x+3,z+3);
             TerrainOperation op=tool switch {
-                Brush.Graben=>new TerrainOperation.Trench(new[]{min,(x+3,z)},3,3),
+                Brush.Graben=>new TerrainOperation.Trench(new[]{min,(x+3,z)},3,measure==0 ? 3 : measure),
                 Brush.Abtragen=>new TerrainOperation.Trench(new[]{min,(x+3,z)},3,1),
                 Brush.Aufschütten=>new TerrainOperation.Raise(min,max,1),
                 Brush.Erdwall or Brush.Füllung=>new TerrainOperation.Raise(min,max,2),
                 Brush.Rampe=>new TerrainOperation.Ramp(min,max,31,33,false),
-                Brush.Planieren=>new TerrainOperation.Plateau(min,max,32),
+                Brush.Planieren=>new TerrainOperation.Plateau(min,max,measure==0 ? 32 : Datum+measure),
                 Brush.Glätten=>new TerrainOperation.Smooth(min,max,1),
                 _=>throw Problem("missionEarth.unknown.tool")
             };
             var step=volume.Plan(op,tool==Brush.Füllung ? (byte)2 : (byte)1).Whole();
-            var part=new Section { Cell=cell, Step=step };
+            var part=new Section { Cell=cell, Step=step, Measure=measure };
             foreach(var change in step.Changes)
             {
                 var p=change.Position;
@@ -224,7 +236,9 @@ namespace Grimbel.Map
                 if(change.After==2) part.FillTaken++;
                 if(change.Before==2) part.FillReturned++;
             }
-            part.Height=Project(cell,step,new byte[Width*3,Depth*3],new byte[Width*3,Depth*3]);
+            var projected=new byte[Width*3,Depth*3];
+            part.Height=Project(cell,step,projected,new byte[Width*3,Depth*3]);
+            for(int i=0;i<9;i++) part.Bed[i]=projected[cell%Width*3+i%3,cell/Width*3+i/3];
             // A thin cap must not strengthen an exposed layer of ordinary soil.
             var changed=step.Changes.ToDictionary(c=>(c.Position.X,c.Position.Y,c.Position.Z),c=>c.After);
             int fill=0;
@@ -244,11 +258,12 @@ namespace Grimbel.Map
             return part;
         }
 
-        internal Quote Preview(Brush tool,int[] cells)
+        internal Quote Preview(Brush tool,int[] cells,int measure=0,bool inspect=false)
         {
             if(cells.Length==0 || cells.Distinct().Count()!=cells.Length || cells.Any(c=>!Available(c,tool)))
                 throw Problem("missionEarth.tile.protected.or.occupied");
-            var quote=new Quote { Tool=tool, Parts=cells.Select(c=>Plan(tool,c)).ToArray() };
+            var quote=new Quote { Tool=tool, Parts=cells.Select(c=>Plan(tool,c,measure)).ToArray() };
+            if(inspect) return quote;
             if(quote.FillCost>FreeFill) throw Problem("missionEarth.need.more.fill", ("amount", quote.FillCost-FreeFill));
             if(quote.Cost>Free) throw Problem("missionEarth.need.more.soil", ("amount", quote.Cost-Free));
             return quote;
@@ -273,13 +288,11 @@ namespace Grimbel.Map
             if(!held.TryGetValue((orderId,cell),out var part)) return false;
             try
             {
-                var current=Plan(names[orderId],cell);
+                var current=Plan(names[orderId],cell,part.Measure);
                 if(!current.Step.Changes.SequenceEqual(part.Step.Changes) || current.Height!=part.Height)
                     throw Problem("missionEarth.ground.changed.replan");
                 // A temporary flood must not cancel the very work that can drain it.
-                var route=Game.Mission.Forecast(new[]{(cell,part.Height,part.Trench)},dry:true);
-                if(route.NextCell(Entrance,AttackerKind.Walker)<0 ||
-                    Game.Mission.Capture().Attackers.Any(a=>a.Active && a.Cell!=Goal && route.NextCell(a.Cell,a.Kind)<0))
+                if(!RouteOpen(Game,part))
                     throw Problem("missionEarth.last.route.blocked");
                 var next=Game.Construction.PreviewSurface(cell,part.Height,part.Trench);
                 var h=(byte[,])heights.Clone();
@@ -307,27 +320,64 @@ namespace Grimbel.Map
             }
         }
 
+        static bool RouteOpen(GameSimulation game,Section part)
+        {
+            var route=game.Mission.Forecast(new[]{(part.Cell,part.Height,part.Trench)},dry:true);
+            return route.NextCell(Entrance,AttackerKind.Walker)>=0 &&
+                !game.Mission.Capture().Attackers.Any(a=>a.Active && a.Cell!=Goal && route.NextCell(a.Cell,a.Kind)<0);
+        }
+
+        internal GameSimulation ProjectOrder(Quote quote,int id,int sequence)
+        {
+            var state=Game.Capture();
+            GameSimulation copy;
+            // Smoothing reads neighbouring columns again at completion. Replay into
+            // an independent voxel board so intervening edits can invalidate it.
+            if((quote.Tool==Brush.Glätten && (held.Count>0 || quote.Parts.Length>1)) ||
+                held.Keys.Any(k=>names[k.id]==Brush.Glätten))
+            {
+                var isolated=Restore(state);
+                isolated.Reserve(id,isolated.Preview(quote.Tool,quote.Parts.Select(p=>p.Cell).ToArray(),quote.Parts[0].Measure));
+                copy=isolated.Game;
+            }
+            else
+            {
+                var ground=(Forecast)Prediction();
+                foreach(var part in quote.Parts) ground.Parts.Add((id,part.Cell),part);
+                copy=ground.Simulation=GameSimulation.Restore(state,Game.RuleVersion,ground);
+            }
+            foreach(var command in quote.Commands(id))
+                copy.Schedule(new PlanCommand { Step=copy.Step+1, Order=sequence++, Author="Spieler",
+                    Settlement="Dorf", Focus=quote.Focus, Work=command });
+            return copy;
+        }
+
         // Predictions may advance a private simulation. They never touch Unity or V5.
-        sealed class Forecast : ISlopeOrders
+        sealed class Forecast : ISlopeOrders, IWaterGround
         {
             internal readonly Dictionary<(int,int),Section> Parts=new();
             internal SoilProfile[] Profiles;
+            internal byte[,] Heights;
+            internal GameSimulation Simulation;
+            public int HeightAt(int x,int z) => Heights[x,z];
             public SoilProfile Current(int cell) => Profiles[cell];
             public SoilProfile Target(int id,int cell) => Parts[(id,cell)].Profile;
             public void Cancel(int id) { }
             public bool TryConfirm(int id,int cell,out int height,out bool trench)
             {
                 var part=Parts[(id,cell)];
-                Profiles[cell]=part.Profile;
                 height=part.Height;
                 trench=part.Trench;
+                if(Simulation!=null && !RouteOpen(Simulation,part)) return false;
+                for(int i=0;i<9;i++) Heights[cell%Width*3+i%3,cell/Width*3+i/3]=part.Bed[i];
+                Profiles[cell]=part.Profile;
                 return true;
             }
         }
 
         internal ITerrainOrders Prediction()
         {
-            var copy=new Forecast { Profiles=(SoilProfile[])profiles.Clone() };
+            var copy=new Forecast { Profiles=(SoilProfile[])profiles.Clone(), Heights=(byte[,])heights.Clone() };
             foreach(var entry in held) copy.Parts.Add(entry.Key,entry.Value);
             return copy;
         }

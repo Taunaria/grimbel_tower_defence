@@ -160,7 +160,7 @@ namespace Grimbel.Map
             hud.BookKey(KeyCode.F1);
             hud.TestTime = 1.5;
             view.Frame();
-            hud.CheckBook(2,0);
+            hud.CheckBook(view.Game.Construction.Water==null ? 2 : 3,0);
             int mask = camera.cullingMask;
             // Flat background isolates the complete book and HUD, including translucent edges.
             camera.cullingMask = 0;

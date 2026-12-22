@@ -347,6 +347,39 @@ zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
   Die [frühere Vergleichsprobe](Tests/Ground/README.md) beschreibt den
   getrennten Test für Reparatur und Speichern.
 
+### Bauvorschau im Einzelspiel (G11)
+
+**Graben** wählen und den Verlauf ziehen. Mit − und + an der Werkbank
+die Breite (1–3 m) und die Tiefe (25–100 cm) einstellen. Bei zwei Metern
+kommt die zweite Reihe in positiver Achsenrichtung hinzu. Bei drei Metern
+liegt der Strich in der Mitte. **Planieren** verwendet eine gemeinsame
+Zielhöhe. Die Stellschritte entsprechen jeweils einer Schicht von 25 cm.
+Die bisherigen 27 Erdzellen pro Grabenfeld gelten für 75 cm Tiefe.
+
+Schraffuren unterscheiden Abtrag und Auftrag. Die Tafel trennt freie
+Vorräte, Reservierungen und Bedarf. Eine markierte Stützkante benötigt
+eine fertige Mauer. Die Wellenlinie zeigt erwartetes Wasser, das Kreuz
+eine betroffene Baustelle. Durchgezogene Linien zeigen die bisherigen
+Angriffswege, gestrichelte die Prognose. Auch die Wege der Arbeiter
+zur Baustelle und zurück sind eingezeichnet. Das Feldbuch erklärt die
+Wassertiefen unter **Gelände**. Erst die Bestätigung erteilt den Auftrag.
+Rechtsklick oder Esc verwirft den Entwurf bei geschlossenem Buch.
+
+Die Simulation rechnet ohne weitere Eingriffe bis 21 Spielsekunden nach
+dem Zulauf oder dem letzten fertigen Teilstück. Bei einem früheren Ende
+gilt die angezeigte Zeit. Der Planungshorizont für die Arbeit beträgt
+60 Sekunden. Eine unvollständige Ausführung ist entsprechend markiert.
+Änderungen an Auswahl, Befehlen oder Spieltakt verwerfen alte Ergebnisse.
+Für eine ruhige Ansicht bei laufender Partie mit der Leertaste pausieren.
+
+Zum Vergleich den trockenen Knick aus G9 bauen, (15,8) markieren und
+25 cm mit 75 cm vergleichen. Erst bei der tieferen dieser beiden Varianten
+liegt die Sohle unter dem See. Der Mac-Prüfplayer mit
+`-checkLastGap -surveyOnly` speichert in `LastGap/` neben der Protokolldatei
+die Bilder `G11-before.jpg`, `G11-preview.jpg`, `G11-after.jpg` und
+`G11-book.jpg`. Für 1280 × 720 und 1920 × 1080 separate Protokollordner
+verwenden. Bei Erfolg steht `G11 PASS` mit Vergleichstakten im Protokoll.
+
 ### Wege am Wasser im Einzelspiel (G10)
 
 Im Menü „Wege“ einschalten. Auf der folgenden G9-Strecke vor dem Dammbau

@@ -177,6 +177,10 @@ public class WadingTests(ITestOutputHelper log)
         Assert.Equal(4, before.Reserved.Stone);
 
         game = LoadWater(game.Capture(), 400000, Centre(Gap), Centre(Gap+1), Centre(Gap-1));
+        var preview = EarthForecast.Run(GameSimulation.Restore(game.Capture(),game.RuleVersion,new Ground()),1);
+        Assert.Contains(Gap,preview.NoAccess);
+        Assert.Contains(Gap,preview.Sites);
+        Assert.True(preview.Incomplete);
         game.Advance(SimulationTime.StepDuration * 5);
         var paused = Assert.Single(game.Construction.Capture().Sections);
         Assert.Equal(WorkState.NoAccess, paused.State);

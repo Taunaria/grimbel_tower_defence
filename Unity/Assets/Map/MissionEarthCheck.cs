@@ -303,6 +303,99 @@ namespace Grimbel.Map
             view.Restart();
         }
 
+        IEnumerator CheckSurvey()
+        {
+            int shore=Cell(15,8), end=Cell(14,7), bend=Cell(14,8), fork=Cell(13,8);
+            void Advance(int ticks)
+            {
+                view.Begin();
+                view.Advance(SimulationTime.StepDuration*ticks);
+                view.Game.Paused=true;
+                view.Frame();
+            }
+            IEnumerator Ready()
+            {
+                view.Frame();
+                for(int i=0;i<600 && view.Survey?.Task?.IsCompleted!=true;i++) yield return rendered;
+                Require(view.Survey?.Result!=null,"forecast "+view.Survey?.Task?.Exception);
+                view.Frame();
+                yield return rendered;
+            }
+            view.ChooseEarth(Brush.Erdwall);
+            view.MarkEarth(new[]{end});
+            view.Frame();
+            Require(view.Survey.Short && view.Earth.Reserved==0,"missing material");
+            view.ChooseEarth(Brush.Graben);
+            view.MarkEarth(new[]{end});
+            view.ResizeEarth(1,true);
+            yield return Ready();
+            Require(view.Survey.Quote.Parts.Length==2,"width");
+            view.ChooseEarth(Brush.Graben);
+            Require(view.PlaceEarth(Brush.Graben,end,bend,fork),"dry branch");
+            view.MarkEarth(new[]{shore});
+            yield return Ready();
+            var old=view.Survey;
+            Advance(100);
+            yield return Ready();
+            Require(view.Earth.Free==81 && view.Survey!=old && view.Survey.Step==view.Game.Step &&
+                view.Survey.Quote.Parts.Single().Cell==shore,"refresh after competing work");
+            view.ChooseEarth(Brush.Erdwall);
+            view.MarkEarth(new[]{end-1});
+            yield return Ready();
+            Require(view.Survey.Supports.Count>0 && view.Survey.Result.Incomplete,"support warning");
+            view.ChooseEarth(Brush.Graben);
+            // Keep a second order pending on the far bank for the site comparison.
+            Require(view.PlaceEarth(Brush.Abtragen,Cell(9,7)),"far bank");
+            view.Change(WorkAction.Pause);
+            Advance(1);
+            var camera=Camera.main;
+            var projection=camera.projectionMatrix*camera.worldToCameraMatrix;
+            string state=JsonUtility.ToJson(view.Game.Capture());
+            yield return rendered;
+            Capture("G11-before");
+            view.MarkEarth(new[]{shore});
+            view.ResizeEarth(-1);
+            yield return Ready();
+            Require(view.Survey.Result.Inlet && view.Survey.Quote.Yield==18,"50 cm below lake surface");
+            view.ResizeEarth(-1);
+            yield return Ready();
+            Require(!view.Survey.Result.Inlet && view.Survey.Quote.Yield==9,"25 cm above lake surface");
+            view.ChooseEarth(Brush.Graben);
+            view.Frame();
+            Require(view.Survey==null && state==JsonUtility.ToJson(view.Game.Capture()) &&
+                view.Earth.Free==81 && view.Earth.Reserved==0,"discard");
+            view.MarkEarth(new[]{shore});
+            yield return Ready();
+            var projectionResult=view.Survey.Result;
+            Require(projectionResult.Inlet && projectionResult.Wet.Contains(end) &&
+                !projectionResult.After[0].SequenceEqual(projectionResult.Before[0]) &&
+                projectionResult.Sites.Contains(Cell(9,7)) && projectionResult.ReturnLost<0 && projectionResult.Returns.All(p=>p.Last()==Construction.Home),
+                "water or route");
+            Require(state==JsonUtility.ToJson(view.Game.Capture()) &&
+                projection==camera.projectionMatrix*camera.worldToCameraMatrix,"preview changed game or camera");
+            Capture("G11-preview");
+            Click(810,41);
+            Require(view.Game.Capture().Pending.Single().Work.Cell==shore,"confirm");
+            Advance((int)(projectionResult.Opening-view.Game.Step));
+            Require(view.Board.Map.SequenceEqual(projectionResult.AtOpening.Map),"opening");
+            Advance(EarthForecast.FollowTicks);
+            yield return rendered;
+            Require(view.Game.Step==projectionResult.End && view.Board.Map.SequenceEqual(projectionResult.Result.Map)
+                && view.Board.Workers.SequenceEqual(projectionResult.Result.Workers) && view.Earth.Free==108 &&
+                projection==camera.projectionMatrix*camera.worldToCameraMatrix,"forecast mismatch");
+            Capture("G11-after");
+            var loaded=MissionEarth.Restore(view.Game.Capture());
+            Require(loaded.Soil==108 && loaded.Game.Construction.Capture().Map.SequenceEqual(view.Board.Map),"saved dimensions");
+            view.Hud.BookKey(KeyCode.F1);
+            yield return rendered;
+            view.Hud.BookKey(KeyCode.RightArrow);
+            view.Hud.BookKey(KeyCode.RightArrow);
+            yield return rendered;
+            view.Hud.CheckBook(3,2);
+            Capture("G11-book");
+            Debug.Log($"G11 PASS {Screen.width}x{Screen.height} start={projectionResult.Start} inlet={projectionResult.Opening} end={projectionResult.End} wet={projectionResult.Wet.Count} sites={projectionResult.Sites.Count} soil={view.Earth.Free}");
+        }
+
         IEnumerator CheckFlow()
         {
             view.Restart();

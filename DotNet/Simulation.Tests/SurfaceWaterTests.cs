@@ -44,6 +44,66 @@ public class SurfaceWaterTests(ITestOutputHelper log)
         });
     }
 
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(5, false)]
+    public void ForecastMatchesBothCheckpointsWithoutAdvancingOriginal(int height, bool inlet)
+    {
+        var ground = new Ground();
+        var game = Start(ground);
+        Queue(game,ground,1,End);
+        Queue(game,ground,55,Bend);
+        Queue(game,ground,110,Branch);
+        game.Paused = false;
+        game.Advance(SimulationTime.StepDuration*164);
+        game.Paused = true;
+        Queue(game,ground,165,Shore,height);
+        var saved = game.Capture();
+        var isolated = new Ground();
+        isolated.Steps.AddRange(ground.Steps);
+        var copy = GameSimulation.Restore(saved,game.RuleVersion,isolated);
+        var result = EarthForecast.Run(copy,4);
+        Assert.True(game.Paused);
+        Assert.Equal(164,game.Step);
+        Assert.Equal(saved.Construction.Map,game.Construction.Capture().Map);
+        Assert.Single(game.Capture().Pending);
+        Assert.Equal(inlet,result.Inlet);
+        Assert.Equal(inlet,result.Wet.Contains(End));
+        Assert.False(result.Incomplete);
+        Assert.Equal(EarthForecast.FollowTicks,result.End-result.Opening);
+        game.Paused = false;
+        game.Advance(SimulationTime.StepDuration*(result.Opening-game.Step));
+        Assert.Equal(result.AtOpening.Map,game.Construction.Capture().Map);
+        game.Advance(SimulationTime.StepDuration*EarthForecast.FollowTicks);
+        Assert.Equal(result.Result.Map,game.Construction.Capture().Map);
+        Assert.Equal(result.Result.Workers,game.Construction.Capture().Workers);
+        Assert.All(result.Returns,path=>Assert.Equal(Construction.Home,path.Last()));
+        foreach (var kind in new[]{AttackerKind.Walker,AttackerKind.Climber})
+        {
+            var path = result.After[(int)kind];
+            Assert.Equal(Entrance,path.First());
+            Assert.Equal(Goal,path.Last());
+            for(int i=1;i<path.Length;i++) Assert.Equal(game.Mission.NextCell(path[i-1],kind),path[i]);
+        }
+    }
+
+    [Fact]
+    public void ExistingInflowDoesNotTurnAnUnrelatedCutIntoAnInlet()
+    {
+        var ground = new Ground();
+        var game = Start(ground);
+        Queue(game,ground,1,Bend);
+        Queue(game,ground,55,Shore);
+        game.Paused = false;
+        game.Advance(SimulationTime.StepDuration*100);
+        Assert.True(game.Construction.Water.Inflow>0);
+        Queue(game,ground,101,Cell(12,7));
+        var result = EarthForecast.Run(game,3);
+        Assert.False(result.Inlet);
+        Assert.True(result.Opening>100);
+        Assert.DoesNotContain(Cell(12,7),result.Wet);
+    }
+
     // Sum actual stored columns independently of the external flow counters.
     static void Balance(SurfaceWater water)
     {

@@ -19,9 +19,13 @@ namespace Grimbel.Map
         bool bookFocus,reversePage;
         Chapter chapter;
         int focus;
-        int Chapters => mode is BookMode.Home or BookMode.Ground ? 1 : 2;
+        int Chapters => mode is BookMode.Home or BookMode.Ground ? 1 :
+            mode==BookMode.Classic && reader==Reader.Solo && waterBook ? 3 : 2;
+        bool waterBook;
+        WadingRules wading;
+        Chapter Tab(int index) => index==0 ? Chapter.Basics : index==1 ? Second : Chapter.Earth;
         Chapter Second => mode==BookMode.Weather ? Chapter.Ice : Chapter.Building;
-        int Index => chapter==Chapter.Basics ? 0 : 1;
+        int Index => chapter==Chapter.Basics ? 0 : chapter==Chapter.Earth ? 2 : 1;
         int Pages => Chapters*(compact ? 2 : 1);
         int Page => compact ? Index*2+(reversePage ? 1 : 0) : Index;
         int Controls => Chapters+(Pages>1 ? 2 : 0)+2;
@@ -42,7 +46,7 @@ namespace Grimbel.Map
         void RestoreChapter()
         {
             bookmarks.TryGetValue((mode,reader),out var saved);
-            chapter=Chapters==2 && saved==Second ? saved : Chapter.Basics;
+            chapter=Chapters>=2 && saved==Second || Chapters==3 && saved==Chapter.Earth ? saved : Chapter.Basics;
             reversePage=false;
             focus=Index;
         }
@@ -68,7 +72,7 @@ namespace Grimbel.Map
         void SelectPage(int page)
         {
             page=(page+Pages)%Pages;
-            chapter=page<(compact ? 2 : 1) ? Chapter.Basics : Second;
+            chapter=Tab(page/(compact ? 2 : 1));
             reversePage=compact && page%2==1;
             bookmarks[(mode,reader)]=chapter;
             focus=Index;
@@ -152,7 +156,8 @@ namespace Grimbel.Map
                 Chapter.Ice=>(Picture.Ice,Art.Frost),
                 _=>(Picture.Gap,Art.Kessel)
             };
-            PictureAt(picture,new Rect(x+26,top+124,412,324),fallback);
+            if(chapter==Chapter.Earth) Paint(Art.Graben,x+92,top+144,280,280);
+            else PictureAt(picture,new Rect(x+26,top+124,412,324),fallback);
             Paragraph(cover+39,top+449,Leaf-78,76,caption,22,true,true);
         }
 
@@ -193,6 +198,7 @@ namespace Grimbel.Map
             {
                 var area=new Rect(r.x+8,r.y+10+offset,44,44);
                 if (tab==Chapter.Ice) Paint(Art.Frost,area.x,area.y,44,44);
+                else if (tab==Chapter.Earth) Paint(Art.Graben,area.x,area.y,44,44);
                 else if (tab==Chapter.Building) PictureAt(Picture.Castle,area,Art.Balliste);
                 else PictureAt(Picture.Compass,area,Art.Feldbuch);
             }
@@ -223,10 +229,11 @@ namespace Grimbel.Map
             Label(center-135,top-31,270,T("book.field.guide"),26,Paper,true,true);
             if (chapter==Chapter.Ice) IcePage();
             else if (chapter==Chapter.Building) BuildingPage();
+            else if (chapter==Chapter.Earth) EarthPage();
             else BasicsPage();
             for (int i=0;i<Chapters;i++)
             {
-                Chapter tab=i==0 ? Chapter.Basics : Second;
+                Chapter tab=Tab(i);
                 Control(i,new Rect(edge+5,top+78+72*i,159,64),ChapterName(tab),chapter==tab,tab);
             }
             Control(Controls-1,new Rect(edge+32,top-9,108,52),T("book.close"));

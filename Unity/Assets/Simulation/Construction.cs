@@ -140,6 +140,10 @@ namespace Grimbel.Simulation
             return true;
         }
 
+        internal IReadOnlyList<WorkSection> Sections => sections;
+        internal IReadOnlyList<Goblin> Workers => workers;
+        internal WorkRoutes Access(int index) => Routes(index);
+
         public int NextWorkCell(int worker, int cell)
         {
             int index = workers[worker].Section;
@@ -341,7 +345,7 @@ namespace Grimbel.Simulation
 
         // Check both raising the crest and cutting at the foot. A remnant or
         // natural cliff may retain its current load, but cannot take more.
-        public WorkState? SlopeBlock(int cell, SoilProfile target)
+        public WorkState? SlopeBlock(int cell, SoilProfile target, List<(int high,int foot)> missing = null)
         {
             if (Earth is not ISlopeOrders ground) return null;
             WorkState? block = null;
@@ -361,10 +365,16 @@ namespace Grimbel.Simulation
                 int priorFoot = ground.Current(foot).Height;
                 if (rise <= old.Height - priorFoot && limit >= old.LimitAbove(priorFoot)) continue;
                 if (rise > limit + Slopes.Extra || !Slopes.Editable(high) || !Slopes.Editable(foot))
-                    return WorkState.TooSteep;
+                {
+                    block = WorkState.TooSteep;
+                    continue;
+                }
                 if (!sections.Any(s => s.Order.Kind == WorkKind.Support && s.Order.Cell == high &&
                     s.Order.Foot == foot && s.State == WorkState.Done && !s.Removed && !s.Remnant))
-                    block = WorkState.NeedsSupport;
+                {
+                    missing?.Add((high,foot));
+                    block ??= WorkState.NeedsSupport;
+                }
             }
             return block;
         }

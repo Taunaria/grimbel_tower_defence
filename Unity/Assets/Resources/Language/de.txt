@@ -716,3 +716,42 @@ settings.DownArrow	Werkstatt · Einstellungen · DownArrow	Unten
 settings.window	Anzeigemodus	Fenster
 settings.mode	Anzeigemodus und Auflösung	{mode} {resolution}
 settings.restoreFailed	Anzeige nicht wiederhergestellt	Fenstergröße prüfen
+survey.width	G11	Breite {n} m
+survey.depth	G11	Tiefe {cm} cm
+survey.level	G11	Zielhöhe {cm} cm
+survey.failed	G11	Vorschau nicht verfügbar
+survey.busy	G11	Prüfe Wege und Wasser …
+survey.partial	G11	Bau noch offen
+survey.title	G11	Baufolgen
+survey.balance	G11	Abtrag {out} · Auftrag {in}
+survey.soil	G11	Erde {free} / {held} / {need}
+survey.fill	G11	Füllung {free} / {held} / {need}
+survey.support	G11	× Stütze fehlt ({n} Kanten)
+survey.inlet	G11	Zulauf in {seconds:0.#} s
+survey.finish	G11	Bauende in {seconds:0.#} s
+survey.wet	G11	+{seconds:0.#} s · {n} Felder nass
+survey.closed	G11	gesperrt
+survey.same	G11	wie bisher
+survey.changed	G11	neue Route
+survey.detour	G11	Umweg
+survey.walk	G11	Fußgänger · {route}
+survey.climb	G11	Kletterer · {route}
+survey.sites	G11	× Baustellen betroffen · {n}
+survey.safe	G11	Rückweg offen
+survey.lost	G11	× Rückweg unterbrochen
+survey.legend	G11	Gestrichelt · neue Wege
+survey.earth	G11	Gelände
+survey.cut	G11	Der Durchstich
+survey.check	G11	Prüfe den Rückweg, bevor du den letzten Erdstreifen öffnest.
+survey.cross	G11	Wer kommt zurück?
+survey.shallow	G11	Flaches Wasser
+survey.wade	G11	Bis {cm:0.#} cm kostet Waten {cost} Wegpunkte mehr. Die tiefste Stelle zwischen den Feldmitten zählt.
+survey.deep	G11	Tiefes Wasser
+survey.limit	G11	Darüber bis {cm:0.#} cm kommen {cost} Punkte hinzu. Noch tieferes Wasser sperrt den Weg auch für Kletterer.
+survey.wall	G11	Erst eine fertige Stütze an der richtigen Kante erlaubt einen steileren Hang. Baue von der hohen zur tiefen Seite.
+survey.note	G11	Ein Umweg für den Feind kann den Weg zur Baustelle kosten.
+survey.stock	G11	Frei / Reserviert / Bedarf
+survey.workers	G11	Pfeile · Hin- und Rückweg
+survey.longer	G11	Rückweg zeitweise länger
+survey.uncertain	G11	Rückweg noch unklar
+survey.pause	G11	Berechnung läuft · Pause für Details

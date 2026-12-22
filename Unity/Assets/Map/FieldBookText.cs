@@ -7,11 +7,12 @@ namespace Grimbel.Map
     internal sealed partial class MissionHud
     {
         enum BookMode { Classic, Ground, Home, Weather }
-        enum Chapter { Basics, Building, Ice }
+        enum Chapter { Basics, Building, Ice, Earth }
         enum Reader { Solo, Host, Guest }
 
         string ChapterName(Chapter chapter) => chapter switch {
             Chapter.Building=>T("book.buildings"),
+            Chapter.Earth=>T("survey.earth"),
             Chapter.Ice=>T("book.weather"),
             _=>T("book.basics")
         };
@@ -34,6 +35,18 @@ namespace Grimbel.Map
                 T("book.allow.for.travel.and.queued"));
             Note(one ? T("book.i.counted.twice.enough.for") :
                 T("book.count.first.build.second"));
+        }
+
+        void EarthPage()
+        {
+            Cover(T("survey.cut"),T("survey.check"));
+            Heading(T("survey.cross"));
+            Rule(0,Art.Graben,T("survey.shallow"),T("survey.wade",
+                ("cm",wading.Shallow/10000d),("cost",wading.ShallowCost)));
+            Rule(1,Art.Tauwetter,T("survey.deep"),T("survey.limit",
+                ("cm",wading.Limit/10000d),("cost",wading.DeepCost)));
+            Rule(2,Art.Mauer,T("missionView.retaining.wall"),T("survey.wall"));
+            Note(T("survey.note"));
         }
 
         void IcePage()

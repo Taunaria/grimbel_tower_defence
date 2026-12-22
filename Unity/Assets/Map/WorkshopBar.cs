@@ -224,6 +224,8 @@ namespace Grimbel.Map
             var board=view.Board;
             bool home=game.IsHome,guest=coop is { Host:false };
             Header(game,board,grid,toggle,home ? T("workshopBar.home.village") : board.Separate ? (view.LocalVillage==0 ? T("workshopBar.miefburg") : T("workshopBar.mushroom.village")) : T("workshopBar.the.last.gap"),view.LocalVillage);
+            waterBook=game.Construction.Water!=null;
+            if(waterBook) wading=game.Mission.Rules.Wading;
             BookContext(home ? BookMode.Home : BookMode.Classic,coop,board.Initial);
             Connection(coop,home,view.SaveOrLoad);
             if (coop==null && returnHome==null)
@@ -279,7 +281,10 @@ namespace Grimbel.Map
                     shields.Add(new Rect(left+339,y,653,43));
                     Panel(left+339,y,653,43);
                     Button(left+344,y+3,238,37,T("workshopBar.more.earthworks"),()=>more=true);
-                    Label(left+588,y+10,398,T("workshopBar.soil.free.reserved.fill", ("free", earth.Free), ("reserved", earth.Reserved), ("fill", earth.FreeFill)),16,Paper,true,true);
+                    if(tool==WorkKind.Trench && view.BrushTool is Brush.Graben or Brush.Planieren)
+                        EarthControls(view,y);
+                    else Label(left+588,y+10,398,T("workshopBar.soil.free.reserved.fill", ("free", earth.Free), ("reserved", earth.Reserved), ("fill", earth.FreeFill)),16,Paper,true,true);
+                    if(Survey!=null) SurveyPanel(view);
                     extraTools=()=>{
                         var tools=new[] { Brush.Abtragen,Brush.Aufschütten,Brush.Erdwall,Brush.Rampe,Brush.Planieren,Brush.Glätten,Brush.Füllung,Brush.Stützmauer };
                         for(int i=0;i<tools.Length;i++)

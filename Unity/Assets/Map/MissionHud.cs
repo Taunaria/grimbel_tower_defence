@@ -418,6 +418,15 @@ namespace Grimbel.Map
                 if (outline) Diamond(outer,Ink);
                 Diamond(radius,color);
             }
+#if GTD_G7
+            if (Survey!=null)
+            {
+                SurveyMap(map,plants);
+                Overlay(game);
+                Trim();
+                return;
+            }
+#endif
             if (!game.IsHome && (paths || Diagnostic))
             foreach (var kind in new[]{AttackerKind.Walker,AttackerKind.Climber})
             {

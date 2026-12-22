@@ -194,6 +194,14 @@ namespace Grimbel.Map
             Require(view.Game.Paused && view.Game.Step == 0 && view.Game.Seed == 758 && view.Game.Mission.Cauldron == 3 &&
                 view.Game.Construction.Free.Equals(new Materials(6, 2)), "initial state");
 
+#if GTD_G7
+            if (Environment.GetCommandLineArgs().Contains("-surveyOnly"))
+            {
+                yield return CheckSurvey();
+                Application.Quit(0);
+                yield break;
+            }
+#endif
             if (Environment.GetCommandLineArgs().Contains("-settingsOnly"))
             {
                 yield return CheckSettings(initial);
@@ -348,7 +356,7 @@ namespace Grimbel.Map
                         if (tick == 471) view.Hud.BookKey(KeyCode.RightArrow);
                         if (tick == 475)
                         {
-                            view.Hud.CheckBook(2,Mathf.Min(Screen.width/1220f,Screen.height/720f)<.95f ? 0 : 1);
+                            view.Hud.CheckBook(view.Game.Construction.Water==null ? 2 : 3,Mathf.Min(Screen.width/1220f,Screen.height/720f)<.95f ? 0 : 1);
                             view.Hud.BookKey(KeyCode.LeftArrow);
                             view.Hud.BookKey(KeyCode.Escape);
                         }

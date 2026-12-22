@@ -716,3 +716,42 @@ settings.DownArrow	Werkstatt · Einstellungen · DownArrow	Down
 settings.window	Anzeigemodus	Windowed
 settings.mode	Anzeigemodus und Auflösung	{mode} {resolution}
 settings.restoreFailed	Anzeige nicht wiederhergestellt	Check window size
+survey.width	G11	Width {n} m
+survey.depth	G11	Depth {cm} cm
+survey.level	G11	Target {cm} cm
+survey.failed	G11	Preview unavailable
+survey.busy	G11	Checking routes and water …
+survey.partial	G11	Work incomplete
+survey.title	G11	What will change
+survey.balance	G11	Cut {out} · Fill {in}
+survey.soil	G11	Soil {free} / {held} / {need}
+survey.fill	G11	Fill {free} / {held} / {need}
+survey.support	G11	× Support needed ({n} edges)
+survey.inlet	G11	Inlet in {seconds:0.#} s
+survey.finish	G11	Built in {seconds:0.#} s
+survey.wet	G11	+{seconds:0.#} s · {n} wet tiles
+survey.closed	G11	blocked
+survey.same	G11	unchanged
+survey.changed	G11	new route
+survey.detour	G11	detour
+survey.walk	G11	Walkers · {route}
+survey.climb	G11	Climbers · {route}
+survey.sites	G11	× Sites affected · {n}
+survey.safe	G11	Return route open
+survey.lost	G11	× Return route interrupted
+survey.legend	G11	Dashed · forecast routes
+survey.earth	G11	Terrain
+survey.cut	G11	Opening the channel
+survey.check	G11	Check the way home before cutting through the last strip of earth.
+survey.cross	G11	Who can get back?
+survey.shallow	G11	Shallow water
+survey.wade	G11	Wading up to {cm:0.#} cm costs {cost} extra points. The deepest spot between tile centres counts.
+survey.deep	G11	Deep water
+survey.limit	G11	Above that, up to {cm:0.#} cm, add {cost} points. Deeper water blocks even climbers.
+survey.wall	G11	Only a finished support on the right edge allows a steeper slope. Build from the high side to the low side.
+survey.note	G11	A detour for the enemy can cut off your own worksite.
+survey.stock	G11	Free / Reserved / Needed
+survey.workers	G11	Arrows · Work and return
+survey.longer	G11	Return takes longer
+survey.uncertain	G11	Return still uncertain
+survey.pause	G11	Calculating · Pause for details

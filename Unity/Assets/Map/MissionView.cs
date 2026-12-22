@@ -39,7 +39,6 @@ namespace Grimbel.Map
         private bool previousBackground;
 #if GTD_G7
         MissionEarth terrain;
-        string earthLabel;
         internal MissionEarth Earth => terrain?.Game==Game ? terrain : null;
         internal Brush BrushTool { get; private set; }
         internal void ChooseEarth(Brush brush)
@@ -63,7 +62,9 @@ namespace Grimbel.Map
                 T("missionView.stone.s.work", ("stone", Slopes.Stone), ("seconds", Slopes.Ticks*.1)),true);
         }
 
-        internal bool PlaceEarth(Brush brush,params int[] cells)
+        internal bool PlaceEarth(Brush brush,params int[] cells) => PlaceMeasured(brush,cells,0);
+
+        bool PlaceMeasured(Brush brush,int[] cells,int measure)
         {
             if(Earth==null || Game.Mission.Finished) return false;
             if(brush==Brush.Stützmauer)
@@ -78,48 +79,18 @@ namespace Grimbel.Map
                 return true;
             }
             MissionEarth.Quote quote;
-            try { quote=Earth.Preview(brush,cells); }
+            try { quote=Earth.Preview(brush,cells,measure); }
             catch(System.IO.InvalidDataException e) { noticeText=Words.Reason(e); return false; }
             int id=++nextId;
             Earth.Reserve(id,quote);
             if(Game.Paused) selected=id;
             else pendingSelection=id;
-            foreach(var part in quote.Parts)
-                Send(new WorkCommand { OrderId=id, Action=WorkAction.Add, Kind=WorkKind.Terrain,
-                    Cell=part.Cell, WorkSteps=part.Work, Priority=1 },MissionEarth.ToolId(brush));
+            foreach(var command in quote.Commands(id)) Send(command,quote.Focus);
             Preview();
             hud.Builder.Offer(BuilderEvent.Build);
             return true;
         }
 
-        (string,string,bool) EarthOffer()
-        {
-            if(BrushTool==Brush.Stützmauer) return SupportOffer(proposal);
-            string label=T("missionView.earth.tiles", ("tool", BrushName(BrushTool)), ("count", proposal.Length));
-            if(proposal.Length==0) return (BrushName(BrushTool),Earth.Error ?? noticeText?.Invoke() ?? T("missionView.only.finished.excavation.is.available"),false);
-            if(estimate==null || estimateStep!=Game.Step || estimateOrders!=nextId)
-            {
-                estimateStep=Game.Step;
-                estimateOrders=nextId;
-                forecastRoute=null;
-                try
-                {
-                    var quote=Earth.Preview(BrushTool,proposal);
-                    var open=quote.Parts.Where(p=>Game.Construction.SlopeBlock(p.Cell,p.Profile)==null).ToArray();
-                    forecastRoute=Game.Mission.Forecast(open.Select(p=>(p.Cell,p.Height,p.Trench)));
-                    string bill=T("missionView.soil", ("cost", quote.Cost), ("yield", quote.Yield));
-                    if(quote.FillCost+quote.FillYield>0) bill+=T("missionView.fill", ("cost", quote.FillCost), ("yield", quote.FillYield));
-                    label=T("missionView.earth.bill", ("tool", BrushName(BrushTool)), ("bill", bill));
-                    estimate=open.Length==quote.Parts.Length ? T("missionView.s.work", ("seconds", quote.Parts.Sum(p=>p.Work)*.1)) :
-                        quote.Parts.Any(p=>Game.Construction.SlopeBlock(p.Cell,p.Profile)==WorkState.TooSteep)
-                        ? T("missionView.too.steep.level.first") : T("missionView.waiting.for.retaining.wall");
-                    if (proposal.Contains(SurfaceWater.Outlet)) label+=T("missionView.drainage");
-                    earthLabel=label;
-                }
-                catch(System.IO.InvalidDataException e) { estimate=Words.Reason(e)(); }
-            }
-            return (forecastRoute!=null ? earthLabel : label,estimate,forecastRoute!=null);
-        }
 #endif
         ITerrainOrders Prediction()
         {
@@ -476,7 +447,11 @@ namespace Grimbel.Map
             hud.Keys.Clear();
             tool=kind;
 #if GTD_G7
+            ClearSurvey();
             BrushTool=Brush.Graben;
+            depth=3;
+            breadth=1;
+            level=6;
 #endif
             forecastRoute=null;
             stroke.Clear();
@@ -491,7 +466,12 @@ namespace Grimbel.Map
         {
             if (proposal.Length==0 || proposal.Any(i=>!Available(tool,i))) return;
 #if GTD_G7
-            if (tool==WorkKind.Trench && Earth!=null) PlaceEarth(BrushTool,proposal);
+            if (tool==WorkKind.Trench && Earth!=null)
+            {
+                if(BrushTool!=Brush.Stützmauer && !SurveyReady) return;
+                if(!PlaceMeasured(BrushTool,Footprint(),Measure)) return;
+                ClearSurvey();
+            }
             else
 #endif
                 Place(tool,proposal);
@@ -841,6 +821,10 @@ namespace Grimbel.Map
                         if (!stroke.Contains(cell)) stroke.Add(cell);
                     }
                 }
+#if GTD_G7
+                if (dragging && Earth!=null && !proposal.SequenceEqual(stroke))
+                    MarkEarth(stroke.ToArray());
+#endif
                 if (dragging && Input.GetMouseButtonUp(0))
                 {
                     dragging=false;
@@ -904,6 +888,9 @@ namespace Grimbel.Map
             hud.Keys.Refresh(Game,Board,Coop?.Role ?? "Solo");
             bool visitor=Game.IsHome && !Coop.Host;
             var offer=visitor || Game.Mission?.Finished==true ? ("","",false) : Offer();
+#if GTD_G7
+            hud.Survey=Earth!=null && !Game.Mission.Finished && tool==WorkKind.Trench && proposal.Length>0 ? Survey : null;
+#endif
             hud.Units=models.Attackers;
             hud.Draw(this,jobs,selected,tool,grid,offer.Item1,offer.Item2,offer.Item3,Choose,Confirm,
                 id=>selected=id,ToggleGrid,Primary,parkedHome==null ? null : SwitchVillage);
@@ -920,6 +907,7 @@ namespace Grimbel.Map
                 Application.runInBackground = previousBackground;
             }
 #if GTD_G7
+            ClearSurvey();
             terrain?.Hide();
 #endif
             look?.Dispose();
