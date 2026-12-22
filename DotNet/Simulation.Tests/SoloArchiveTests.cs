@@ -21,6 +21,67 @@ public sealed class SoloArchiveTests : IDisposable
     string FileIn(SoloArchive.Entry entry,string file) =>
         Path.Combine(root,"Solo",entry.Owner,entry.Party,entry.Id,file);
 
+    SoloArchive.Campaign Village(SoloArchive store) => new(store,h=>JsonSerializer.Serialize(h,json),
+        s=>JsonSerializer.Deserialize<HomeVillage>(s,json));
+
+    [Fact]
+    public void VillageSurvivesQueuedAndCompletedWorkWithoutChangingMissionOrVisit()
+    {
+        var store=Open();
+        Assert.Throws<InvalidDataException>(()=>Village(store));
+        store.Apply(0,"Fips",0);
+        var entry=store.Save(party,game.Capture(),new byte[]{7});
+        string visit=Path.Combine(root,"home-1.json");
+        File.WriteAllText(visit,"visit");
+        var home=Village(store);
+        int cell=LastGap.Cell(16,8);
+        Assert.Equal(new Materials(60,20),home.Game.Construction.Free);
+        Assert.Equal(OrderResult.Accepted,CoopOrders.Submit(home.Game,null,CoopOrders.Host,
+            new CoopRequest { Action=WorkAction.Add, Kind=WorkKind.Wall, Cells=new[]{cell} }));
+        home.Save();
+        home=Village(Open());
+        Assert.Single(home.Game.Capture().Pending);
+        home.Game.Paused=false;
+        home.Game.Advance(SimulationTime.StepDuration*1000);
+        home.Save();
+        var snapshot=JsonSerializer.Serialize(home.Game.Capture(),json);
+        store=Open();
+        store.Apply(1,"Fips",1);
+        Assert.Equal(new Materials(60,20),Village(store).Game.Construction.Free);
+        Assert.Empty(store.List());
+        store.Apply(0,"Knolle",2);
+        var restored=Village(Open());
+        Assert.True(restored.Game.Construction.IsWall(cell));
+        Assert.Equal(new Materials(54,18),restored.Game.Construction.Free);
+        Assert.Equal(snapshot,JsonSerializer.Serialize(restored.Game.Capture(),json));
+        Assert.Equal(entry.Id,Assert.Single(store.List()).Id);
+        Assert.Equal(new byte[]{7},store.Picture(entry));
+        Assert.Equal("visit",File.ReadAllText(visit));
+    }
+
+    [Fact]
+    public void VillageRejectsWrongOwnerAndNeverReplacesDamagedOrChangedBytes()
+    {
+        var store=Open();
+        store.Apply(0,"Fips",0);
+        var home=Village(store);
+        string FileName() => Path.Combine(root,"Solo",store.Active.Id,"campaign.home");
+        string first=FileName();
+        store.Apply(1,"Fips",0);
+        Assert.Throws<InvalidDataException>(home.Save);
+        Directory.CreateDirectory(Path.GetDirectoryName(FileName()));
+        File.Copy(first,FileName());
+        Assert.Throws<InvalidDataException>(()=>Village(store));
+        store.Apply(0,"Fips",0);
+        File.WriteAllText(first,"{");
+        Assert.Throws<InvalidDataException>(home.Save);
+        Assert.Throws<InvalidDataException>(()=>Village(Open()));
+        Assert.Equal("{",File.ReadAllText(first));
+        File.Delete(first);
+        Assert.Throws<FileNotFoundException>(home.Save);
+        Assert.False(File.Exists(first));
+    }
+
     [Fact]
     public void EqualNamesHaveSeparatePicturesAndGamesAfterRestart()
     {

@@ -184,7 +184,7 @@ namespace Grimbel.Map
             Choose(WorkKind.Wall);
             hover = -1;
             noticeText=null;
-            Board = Game.IsHome ? CoopOrders.Project(Coop.Current.Snapshot) : Game.Construction.Capture();
+            Board = Game.IsHome ? CoopOrders.Project(Coop?.Current.Snapshot ?? Game.Capture()) : Game.Construction.Capture();
             Plants.Begin(game);
             land.Display(LastGap.Load(Board.Map),newWorld:true);
 #if GTD_G7
@@ -232,6 +232,8 @@ namespace Grimbel.Map
 #if GTD_G7
             if (kind==WorkKind.Trench && Earth!=null) return PlaceEarth(Brush.Graben,cells);
 #endif
+            if (campaign!=null)
+                return VillageOrder(new CoopRequest { Action=WorkAction.Add, Kind=kind, Cells=cells });
             if (Game.Mission.Finished || cells.Length == 0 || cells.Distinct().Count() != cells.Length ||
                 cells.Any(c => !Available(kind,c)))
             {
@@ -253,6 +255,11 @@ namespace Grimbel.Map
             if (Coop != null)
             {
                 Request(new CoopRequest { Action = action, OrderId = selected });
+                return;
+            }
+            if (campaign!=null)
+            {
+                VillageOrder(new CoopRequest { Action=action, OrderId=selected });
                 return;
             }
             Send(new WorkCommand { Action = action, OrderId = selected,
@@ -553,7 +560,7 @@ namespace Grimbel.Map
             var stock=Board.Stock(LocalVillage);
             if (order.Cost.Stone>stock.Stone || order.Cost.Wood>stock.Wood)
             {
-                MaterialBlocked=Coop!=null;
+                MaterialBlocked=Coop!=null || campaign!=null;
                 int stone=Math.Max(0,order.Cost.Stone-stock.Stone);
                 int wood=Math.Max(0,order.Cost.Wood-stock.Wood);
                 string missing=T("missionView.missing.stone.wood", ("stone", stone), ("wood", wood));
@@ -594,7 +601,7 @@ namespace Grimbel.Map
 
         internal void OpenNetwork()
         {
-            if (session != null || Network != null) return;
+            if (session != null || Network != null || campaign!=null) return;
             SelectLook(Look.A);
             previousBackground = Application.runInBackground;
             Application.runInBackground = true;
@@ -722,7 +729,7 @@ namespace Grimbel.Map
         public void Update()
         {
             if (NetworkScreen()) { models.Audio?.Reset(); return; }
-            CheckAutoSave();
+            if (campaign==null) CheckAutoSave();
             bool inSolo=hud.SoloOpen;
             bool modal=hud.ReadOverlay();
             if (!modal && CanUseSolo && (Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.F5) || Input.GetKeyDown(KeyCode.F9)))
@@ -732,7 +739,7 @@ namespace Grimbel.Map
                 modal=true;
             }
             if (!modal) ReadViewKeys();
-            if (session == null && !modal && Input.GetKeyDown(KeyCode.N))
+            if (session == null && campaign==null && !modal && Input.GetKeyDown(KeyCode.N))
             {
                 OpenNetwork();
                 return;
@@ -760,7 +767,7 @@ namespace Grimbel.Map
                     hud.Builder.Offer(BuilderEvent.Shortage);
             }
             if (parkedHome != null) session.Pump(parkedHome, Adopt);
-            bool visitor=Game.IsHome && !Coop.Host;
+            bool visitor=Game.IsHome && Coop is { Host:false };
             if (!modal)
             {
                 if (session is { Visit:true, Host:true } && Input.GetKeyDown(KeyCode.H))
@@ -885,8 +892,8 @@ namespace Grimbel.Map
             }
             var jobs = Board.Sections.Where(s=>s.Order.Village==LocalVillage && !s.Removed && s.State!=WorkState.Cancelled).GroupBy(s=>s.Order.OrderId).ToArray();
             if (!jobs.Any(j=>j.Key==selected)) selected = jobs.LastOrDefault()?.Key ?? 0;
-            hud.Keys.Refresh(Game,Board,Coop?.Role ?? "Solo");
-            bool visitor=Game.IsHome && !Coop.Host;
+            hud.Keys.Refresh(Game,Board,Coop?.Role ?? (campaign!=null ? archive.Active.Id : "Solo"));
+            bool visitor=Game.IsHome && Coop is { Host:false };
             var offer=visitor || Game.Mission?.Finished==true ? ("","",false) : Offer();
 #if GTD_G7
             hud.Survey=Earth!=null && !Game.Mission.Finished && tool==WorkKind.Trench && proposal.Length>0 ? Survey : null;
@@ -911,6 +918,7 @@ namespace Grimbel.Map
             terrain?.Hide();
 #endif
             look?.Dispose();
+            Application.wantsToQuit-=SaveVillage;
             session?.Dispose();
             Plants.Dispose();
             models.Dispose();

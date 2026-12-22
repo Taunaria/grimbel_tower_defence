@@ -755,3 +755,8 @@ survey.workers	G11	Arrows · Work and return
 survey.longer	G11	Return takes longer
 survey.uncertain	G11	Return still uncertain
 survey.pause	G11	Calculating · Pause for details
+home.return	Heimatdorf · eigenes Profil	Save & return   Esc
+home.hint	Heimatdorf · eigenes Profil	Choose a free building site in the village.
+home.read	Heimatdorf · eigenes Profil	Unable to open the village. Your save is unchanged.
+home.write	Heimatdorf · eigenes Profil	Save failed. Your village is still open. Check the save location and try again.
+home.profile	Heimatdorf · eigenes Profil	{name}’s village

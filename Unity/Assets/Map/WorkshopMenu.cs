@@ -9,7 +9,7 @@ namespace Grimbel.Map
 {
     internal sealed partial class MissionHud
     {
-        readonly MenuFlow flow=new();
+        MenuFlow flow=new();
         readonly List<(string id,Rect area)> menuTargets=new();
         readonly List<(int slot,string label,Action run)> options=new();
         int menuSize=100, draftSize;
@@ -101,7 +101,8 @@ namespace Grimbel.Map
         {
             menuTargets.Clear();
             flow.BeginLayout();
-            if (pendingSettings!=null) DrawSettings();
+            if (flow.Top==MenuPage.HomeError) DrawVillageError();
+            else if (pendingSettings!=null) DrawSettings();
             else if (flow.Top==MenuPage.Dialog) DrawConfirmation();
             else if (SoloOpen) DrawSolo();
             else

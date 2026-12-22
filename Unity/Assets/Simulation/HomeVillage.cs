@@ -25,6 +25,18 @@ namespace Grimbel.Simulation
                 cell != Construction.Home + LastGap.Width;
         }
 
+        // JsonUtility can expand a null inline class into an empty object. Only
+        // strip that placeholder in the village format, never a playable mission.
+        public static GameSimulation RestoreSerialized(HomeVillage save)
+        {
+            if (save == null) throw new InvalidDataException("Leerer Spielstand");
+            var snapshot = save.Village;
+            if (snapshot?.RuleVersion == HomeVillage.Rules && snapshot.Mission is { Cauldron: 0, Wave: 0 } m
+                && m.Phase == MissionPhase.Planning && !(m.Commands?.Length > 0) && !(m.Attackers?.Length > 0))
+                snapshot.Mission = null;
+            return save.Restore();
+        }
+
         public GameSimulation Restore()
         {
             if (Village?.Construction == null || Village.Mission != null || Seals == null ||

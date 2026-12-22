@@ -209,6 +209,13 @@ namespace Grimbel.Map
                 yield break;
             }
 
+            if (Environment.GetCommandLineArgs().Contains("-homeOnly"))
+            {
+                yield return CheckCampaignHome(initial);
+                Application.Quit(0);
+                yield break;
+            }
+
             if (Environment.GetCommandLineArgs().Contains("-soloOnly"))
             {
                 yield return CheckSolo();

@@ -67,18 +67,81 @@ namespace Grimbel.Map
             var next=new List<Profile>(profiles);
             if (index==next.Count) next.Add(profile);
             else next[index]=profile;
-            Directory.CreateDirectory(root);
-            string temp=Roster+"."+NewId();
-            try
-            {
-                File.WriteAllLines(temp,new[]{profile.Id}.Concat(next.Select(p=>p.Id+"|"+p.Figure+"|"+p.Name)));
-                if (File.Exists(Roster)) File.Replace(temp,Roster,null);
-                else File.Move(temp,Roster);
-            }
-            finally { if (File.Exists(temp)) File.Delete(temp); }
+            Publish(Roster,temp=>File.WriteAllLines(temp,new[]{profile.Id}.Concat(next.Select(p=>p.Id+"|"+p.Figure+"|"+p.Name))),
+                File.Exists(Roster));
             profiles.Clear();
             profiles.AddRange(next);
             Active=profile;
+        }
+
+        static void Publish(string target,Action<string> write,bool replace)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            string temp=target+"."+NewId();
+            try
+            {
+                write(temp);
+                if (replace) File.Replace(temp,target,null);
+                else File.Move(temp,target);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+        }
+
+        // One campaign per profile. Keep the existing HomeVillage payload and bind its
+        // checksum to the immutable profile ID. No party ID or mission preview is involved.
+        internal sealed class Campaign
+        {
+            readonly SoloArchive archive;
+            readonly string owner, path;
+            readonly Func<HomeVillage,string> serialize;
+            readonly Func<string,HomeVillage> deserialize;
+            readonly string[] seals;
+            byte[] original;
+            public GameSimulation Game { get; }
+            public int SealCount => seals.Length;
+
+            public Campaign(SoloArchive archive,Func<HomeVillage,string> serialize,Func<string,HomeVillage> deserialize)
+            {
+                this.archive=archive;
+                this.serialize=serialize;
+                this.deserialize=deserialize;
+                owner=archive.Active?.Id ?? throw new InvalidDataException();
+                path=Path.Combine(archive.root,owner,"campaign.home");
+                try { original=File.ReadAllBytes(path); }
+                catch (FileNotFoundException) { }
+                catch (DirectoryNotFoundException) { }
+                if (original==null)
+                {
+                    Game=HomeVillage.Create();
+                    seals=Array.Empty<string>();
+                    Save();
+                    return;
+                }
+                int split=Array.IndexOf(original,(byte)'\n');
+                if (split<0) throw new InvalidDataException();
+                var payload=original.Skip(split+1).ToArray();
+                if (Encoding.ASCII.GetString(original,0,split)!=Checksum(payload)) throw new InvalidDataException();
+                var home=deserialize(Encoding.UTF8.GetString(payload));
+                Game=HomeVillage.RestoreSerialized(home);
+                seals=home.Seals;
+            }
+
+            string Checksum(byte[] bytes) => Digest(owner+"/campaign/",bytes);
+
+            public void Save()
+            {
+                if (archive.Active?.Id!=owner) throw new InvalidDataException();
+                string json=serialize(HomeVillage.Capture(Game,seals));
+                HomeVillage.RestoreSerialized(deserialize(json));
+                byte[] next=Encoding.UTF8.GetBytes(Checksum(Encoding.UTF8.GetBytes(json))+"\n"+json);
+                Publish(path,temp=>{
+                    File.WriteAllBytes(temp,next);
+                    // Never replace a deleted, damaged or externally changed village.
+                    if (original!=null && !File.ReadAllBytes(path).SequenceEqual(original))
+                        throw new InvalidDataException();
+                },original!=null);
+                original=next;
+            }
         }
 
         public sealed class Entry
@@ -108,8 +171,13 @@ namespace Grimbel.Map
 
         static string Digest(Entry entry,byte[] content)
         {
+            return Digest(entry.Owner+"/"+entry.Party+"/"+entry.Id+"/",content);
+        }
+
+        static string Digest(string scope,byte[] content)
+        {
             using var sha=SHA256.Create();
-            byte[] prefix=Encoding.UTF8.GetBytes(entry.Owner+"/"+entry.Party+"/"+entry.Id+"/");
+            byte[] prefix=Encoding.UTF8.GetBytes(scope);
             sha.TransformBlock(prefix,0,prefix.Length,prefix,0);
             sha.TransformFinalBlock(content,0,content.Length);
             return Convert.ToBase64String(sha.Hash);

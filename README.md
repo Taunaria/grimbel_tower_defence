@@ -117,6 +117,30 @@ neuesten Teststand und vergleicht den Baufortschritt nach Laden der
 Sicherung. Die Bilder liegen unter `LastGap/Profile-*.jpg` und
 `LastGap/Saves-*.jpg`. Im Protokoll muss „Solo check passed“ stehen.
 
+### Eigenes Heimatdorf
+
+**F5 → Heimatdorf** öffnet das Dorf des aktiven Profils. Beim ersten
+Besuch stehen 60 Stein und 20 Holz bereit. Ein freies Feld wählen,
+**Mauer bauen** bestätigen und mit der Leertaste die Arbeiter starten.
+**Esc** schließt zuerst offene Dialoge. Im Dorf speichert Esc auch
+noch ausstehende Aufträge und kehrt zum fokussierten Menüeintrag zurück.
+Bei einem Schreibfehler bleibt das Dorf zum erneuten Versuch geöffnet.
+Ein unlesbarer Stand wird nicht ersetzt.
+
+Für das Hauptmenü (#1073) im bestehenden `MissionHud` den Aufruf
+`() => OpenCampaignHome(view)` als Aktion eines `Control` registrieren.
+Der lokale `MissionView` bleibt dabei erhalten. Beispiel in
+`SoloMenu.cs` unter `DrawLocalGame`, Einstieg in `CampaignHome.cs`.
+Ohne aktives Profil öffnet sich die Profilwahl. Pro Profil liegt ein
+Kampagnendorf unter `Solo/<Profil-ID>/campaign.home`. Der eigenständige
+Koop-Besuchsstand `home-1.json` hat keine Profilzuordnung und bleibt separat.
+
+Im Mac-Prüfbuild zweimal `-checkLastGap -homeOnly` bei 1280 × 720
+ausführen, beim zweiten Start zusätzlich `-verifyHome`. Zwei verschiedene
+Logdateien im **selben, anfangs leeren Testordner** verwenden. Der zweite
+Lauf beschädigt gezielt das dort erzeugte Testdorf B. Beide Logs müssen
+„Campaign home passed“ melden. Bilder liegen in `LastGap/Home-*.jpg`.
+
 ### Texte ergänzen
 
 1. Im Ordner `Unity/Assets/Resources/Language/` die UTF-8-Tabellen

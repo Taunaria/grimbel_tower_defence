@@ -68,7 +68,7 @@ namespace Grimbel.Map
             bool home=mode==BookMode.Home, weather=mode==BookMode.Weather;
             Cover(home ? T("book.home.village") : weather ? T("book.weather.trial") :
                     T("book.the.last.gap"),
-                home ? T("book.watch.the.host.s.village") :
+                home ? T(reader==Reader.Solo ? "home.hint" : "book.watch.the.host.s.village") :
                 weather ? T("book.watch.the.crossing.at.the") :
                     T("book.protect.the.cauldron.for.two"));
             Heading(visitor ? T("book.visiting") : weather ? T("book.follow.the.route") :
@@ -98,7 +98,7 @@ namespace Grimbel.Map
                 T("book.pick.a.tool.check.the"));
             Rule(2,Art.Bauplatz,T("book.buildings"),
                 T("book.tab.and.shift.tab.cycle",("key",Shortcut(4)),("tower",Shortcut(3))));
-            Note(home ? T("book.press.h.for.the.mission") :
+            Note(home ? T(reader==Reader.Solo ? "home.return" : "book.press.h.for.the.mission") :
                 T("book.use.routes.in.the.gear"));
         }
     }

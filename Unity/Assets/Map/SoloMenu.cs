@@ -219,6 +219,7 @@ namespace Grimbel.Map
             Control("load",new Rect(x+49,y+239,405,78),T("solo.load"),OpenList);
             Control("restart",new Rect(x+49,y+328,405,78),T("solo.restart"),()=>
                 Ask(T("missionView.discard.game.and.restart"),soloView.Restart));
+            Control("home",new Rect(x+49,y+417,405,78),T("workshopBar.home.village"),()=>OpenCampaignHome(soloView));
             if (!soloView.OwnsMission)
             {
                 soloMessage ??= "solo.other";

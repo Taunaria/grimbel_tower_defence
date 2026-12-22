@@ -228,7 +228,7 @@ namespace Grimbel.Map
             if(waterBook) wading=game.Mission.Rules.Wading;
             BookContext(home ? BookMode.Home : BookMode.Classic,coop,board.Initial);
             Connection(coop,home,view.SaveOrLoad);
-            if (coop==null && returnHome==null)
+            if (!home && coop==null && returnHome==null)
             {
                 menuItems+=()=>Option(2,T("workshopBar.network.game.n"),view.OpenNetwork);
                 if (view.CanUseSolo) menuItems+=()=>Option(3,T("solo.title"),()=>OpenSolo(view,MenuFlow.Page.Solo));
@@ -239,8 +239,17 @@ namespace Grimbel.Map
                 menuItems+=()=>Option(4,T("workshopBar.leave.game"),view.LeaveNetwork);
             if (home)
             {
-                Label(left+290,16,205,T("workshopBar.seals", ("count", coop.Current.Seals.Length)),18,Gold,true);
-                if (!guest) Button(left+510,10,212,37,T("workshopBar.to.mission.h"),view.SwitchVillage);
+                Label(left+290,16,205,T("workshopBar.seals", ("count", view.VillageSeals)),18,Gold,true);
+                if (coop==null)
+                {
+                    Button(left+510,10,212,37,T("home.return"),()=>leaveVillage());
+                    if (keys.Cell<0)
+                    {
+                        Panel(left+5,61,469,43);
+                        Label(left+18,70,442,T("home.profile",("name",view.LocalSaves.Active.Name)),17,Paper,true,true);
+                    }
+                }
+                else if (!guest) Button(left+510,10,212,37,T("workshopBar.to.mission.h"),view.SwitchVillage);
                 else
                 {
                     menuItems+=()=>Option(1,T("workshopBar.field.guide.f"),OpenBook);
@@ -257,7 +266,7 @@ namespace Grimbel.Map
                 if (view.SaveError!=null) Label(left+10,68,430,view.SaveError,15,Coral,true);
             }
 #if GTD_V5
-            else if (coop==null)
+            else if (!home && coop==null)
                 menuItems+=()=>Option(4,T("workshopBar.play.terrain"),()=>Ask(T("workshopBar.discard.game.and.start.terrain"),
                     ()=>camera.GetComponent<GapView>().GroundRequested=true));
 #endif
@@ -312,7 +321,7 @@ namespace Grimbel.Map
                     Label(x+10,dock+72,333,T("workshopBar.cannot.build.missing.materials"),15,Ink,true,true);
                 }
                 else if (Settings.hints) Label(x+10,dock+72,333,tool==WorkKind.Trench ? T("workshopBar.drag.across.empty.tiles") :
-                    game.Construction.IsWall(Gap) ? T("workshopBar.gap.closed") : T("workshopBar.gap.open"),15,Ink,false,true);
+                    home && coop==null ? T("home.hint") : game.Construction.IsWall(Gap) ? T("workshopBar.gap.closed") : T("workshopBar.gap.open"),15,Ink,false,true);
                 Jobs(jobs,selected,select,view.Change,jobName,coop,game.Construction);
             }
             if (guest) Label(left+1010,dock+43,191,T("workshopBar.host.sets.time"),17,Soft,true,true);

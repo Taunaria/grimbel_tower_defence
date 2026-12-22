@@ -287,6 +287,11 @@ namespace Grimbel.Map
                 ReadMenu(down,modifier ?? UnityEngine.Input.GetKey);
                 return true;
             }
+            if (!Modal && leaveVillage!=null && down(KeyCode.Escape))
+            {
+                leaveVillage();
+                return true;
+            }
             if (!Modal && (down(KeyCode.O) || gearFocus && down(KeyCode.Return)))
             {
                 OpenWorkshop();

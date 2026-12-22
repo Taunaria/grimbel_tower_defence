@@ -261,25 +261,13 @@ namespace Grimbel.Map
             }
         }
 
-        // JsonUtility can expand a null inline class into an empty object. Only
-        // strip that placeholder in the village format, never a playable mission.
-        private static GameSimulation RestoreHome(HomeVillage save)
-        {
-            if (save == null) throw new InvalidDataException("Leerer Spielstand");
-            var snapshot = save.Village;
-            if (snapshot?.RuleVersion == HomeVillage.Rules && snapshot.Mission is { Cauldron: 0, Wave: 0 } m
-                && m.Phase == MissionPhase.Planning && !(m.Commands?.Length > 0) && !(m.Attackers?.Length > 0))
-                snapshot.Mission = null;
-            return save.Restore();
-        }
-
         private void Restore(string json, Action<State, GameSimulation> replace)
         {
             var state = JsonUtility.FromJson<State>(json);
             if (string.IsNullOrEmpty(state?.Epoch)) throw new InvalidDataException("Kein Koop-Spielstand");
             GameSimulation game;
             if (Visit)
-                game = RestoreHome(new HomeVillage { Village = state.Snapshot, Seals = state.Seals });
+                game = HomeVillage.RestoreSerialized(new HomeVillage { Village = state.Snapshot, Seals = state.Seals });
             else
             {
                 if (state.Snapshot?.Mission?.Rules == null || state.Snapshot.Mission.Rules.ThawStep != ThawStep)
@@ -347,7 +335,7 @@ namespace Grimbel.Map
                 if (Visit)
                 {
                     var save = JsonUtility.FromJson<HomeVillage>(File.ReadAllText(savePath));
-                    var game = RestoreHome(save);
+                    var game = HomeVillage.RestoreSerialized(save);
                     Reset(game);
                     Current.Seals = save.Seals;
                     Current.Event = "coop.homeLoaded";
