@@ -117,6 +117,7 @@ namespace Grimbel.Map
                 soloView.BindFirstProfile();
                 BackMenu();
                 if (AtMain && flow.Top==MenuPage.Solo) RefreshModePreview();
+                else if (flow.Top==MenuPage.Campaigns) RefreshCampaignProgress();
             }
             catch (Exception ex) when (SoloArchive.FileError(ex)) { soloMessage="solo.writeError"; }
         }
@@ -199,12 +200,14 @@ namespace Grimbel.Map
                 MenuPage.Profiles=>"solo.profiles", MenuPage.Saves=>"solo.saves",
                 MenuPage.Backups=>"solo.backups", MenuPage.FreePlay=>"modes.free",
                 MenuPage.Challenges=>"modes.challenges", MenuPage.Endless=>"modes.endless",
-                MenuPage.Lessons=>"modes.lessons", _=>"solo.title"
+                MenuPage.Lessons=>"modes.lessons",
+                MenuPage.Campaigns=>"campaign.choose", MenuPage.Region=>"campaign.region",
+                MenuPage.Briefing=>"campaign.briefing", MenuPage.Market=>"campaign.market", _=>"solo.title"
             };
             MenuText(new Rect(x+184,y+30,742,77),T(title),28,Paper,true);
             Control("language",new Rect(x+936,y+37,172,62),
                 T(Current.Language=="de" ? "language.english" : "language.german"),Switch);
-            Paint(Art.Pergament,x+480,y+126,643,382);
+            if (!IsCampaignPage) Paint(Art.Pergament,x+480,y+126,643,382);
             if (soloArchive!=null)
             {
                 if (flow.Top==MenuPage.Profiles) DrawProfiles(x,y);
@@ -214,11 +217,12 @@ namespace Grimbel.Map
                     else DrawLocalGame(x,y);
                 }
                 else if (IsModePage) DrawModePage(x,y);
+                else if (IsCampaignPage) DrawCampaignPage(x,y);
                 else DrawSlots(x,y);
             }
             if (soloMessage!=null)
                 MenuText(new Rect(x+50,y+508,1060,65),T(soloMessage),17,Gold);
-            Control("back",new Rect(x+43,y+578,305,74),T("missionHud.back.esc"),BackMenu);
+            Control("back",new Rect(x+43,y+578,305,74),T(IsCampaignPage ? CampaignBackKey : "missionHud.back.esc"),BackMenu);
         }
 
         void DrawLocalGame(float x,float y)

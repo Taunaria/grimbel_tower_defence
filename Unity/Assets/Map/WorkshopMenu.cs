@@ -79,7 +79,7 @@ namespace Grimbel.Map
             return label;
         }
 
-        void Control(string id,Rect area,string value,Action run,bool primary=false)
+        void Control(string id,Rect area,string value,Action run,bool primary=false,bool selectionMark=true)
         {
             bool selected=flow.Selection==id, hover=area.Contains(cursor);
             var label=MenuText(new Rect(area.x+18,area.y,area.width-36,area.height),
@@ -89,7 +89,7 @@ namespace Grimbel.Map
             if (hover && held) label.rectTransform.anchoredPosition+=Vector2.down*2;
             Paint(selected ? Art.Aktion : primary ? Art.Start : hover ? Art.Schild : Art.Tafel,
                 area.x,area.y,area.width,area.height,hover && held ? Color.gray : Color.white);
-            if (selected)
+            if (selected && selectionMark)
                 Box(area.x+31,area.center.y-8,12,12,Ink).rectTransform.localRotation=Quaternion.Euler(0,0,45);
             flow.Register(id,run);
             menuTargets.Add((id,area));

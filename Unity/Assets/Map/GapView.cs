@@ -91,7 +91,7 @@ namespace Grimbel.Map
             Open();
             if (!GetComponent<AudioListener>()) gameObject.AddComponent<AudioListener>();
             StartMission();
-            if (!comparison && Mission.CanUseSolo && (!Isolated || Environment.GetCommandLineArgs().Any(arg=>arg is "-miefburgOnly" or "-modesOnly")))
+            if (!comparison && Mission.CanUseSolo && (!Isolated || Environment.GetCommandLineArgs().Any(arg=>arg is "-miefburgOnly" or "-modesOnly" or "-campaignOnly")))
                 Mission.OpenMainMenu();
         }
 

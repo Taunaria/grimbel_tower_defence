@@ -35,7 +35,7 @@ namespace Grimbel.Map
         readonly string freeMap=LastGap.Id;
         string freeGoal, campaignProblem;
         int difficulty, challenge, lesson;
-        int? campaignSeals;
+        int? campaignCompleted;
 
         bool IsModePage => flow.Top is MenuPage.FreePlay or MenuPage.Challenges or MenuPage.Endless or MenuPage.Lessons;
 
@@ -50,8 +50,8 @@ namespace Grimbel.Map
         void RefreshModePreview()
         {
             campaignProblem=null;
-            campaignSeals=null;
-            try { campaignSeals=SoloArchive.Campaign.Preview(soloArchive,JsonUtility.FromJson<HomeVillage>); }
+            campaignCompleted=null;
+            try { if (soloArchive.Active!=null) campaignCompleted=soloArchive.ReadCampaignProgress().Completed; }
             catch (Exception ex) when (SoloArchive.FileError(ex))
             {
                 campaignProblem="modes.campaignUnreadable";
@@ -62,7 +62,7 @@ namespace Grimbel.Map
         {
             void Row(int index,string id,string key,Action action) =>
                 Control(id,new Rect(x+50,y+125+index*63,398,58),T(key),action);
-            Row(0,"campaign","modes.campaign",()=>flow.Select("campaign"));
+            Row(0,"campaign","modes.campaign",OpenCampaignSelection);
             Row(1,"free","modes.free",()=>PushMenu(MenuPage.FreePlay,"difficulty"));
             Row(2,"challenges","modes.challenges",()=>PushMenu(MenuPage.Challenges,"bridge","bridge"));
             Row(3,"endless","modes.endless",()=>PushMenu(MenuPage.Endless,"back"));
@@ -77,8 +77,8 @@ namespace Grimbel.Map
             if (active!=null)
                 MenuText(new Rect(x+517,y+334,568,42),active.Name,20,Ink,true);
             string campaign=campaignProblem!=null ? T(campaignProblem) :
-                campaignSeals.HasValue ? T("modes.campaignProgress",("count",campaignSeals.Value)) : T("modes.campaignEmpty");
-            MenuText(new Rect(x+518,y+379,566,108),campaign+"\n"+T("modes.campaignUnavailable"),18,Ink);
+                campaignCompleted.HasValue ? T("campaign.progress",("count",campaignCompleted.Value)) : T("modes.campaignEmpty");
+            MenuText(new Rect(x+518,y+379,566,108),campaign,18,Ink);
             Control("profiles",new Rect(x+386,y+578,346,74),T("solo.profiles"),OpenProfiles);
         }
 

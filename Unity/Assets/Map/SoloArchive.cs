@@ -162,6 +162,39 @@ namespace Grimbel.Map
             }
         }
 
+        string CampaignProgressPath(Profile owner) => Path.Combine(root, owner.Id, "campaign.progress");
+
+        public CampaignProgress ReadCampaignProgress()
+        {
+            var owner = Active ?? throw new InvalidDataException("No active profile.");
+            return ReadCampaignProgress(CampaignProgressPath(owner));
+        }
+
+        static CampaignProgress ReadCampaignProgress(string path)
+        {
+            try { return CampaignProgress.Load(File.ReadAllLines(path)); }
+            catch (FileNotFoundException) { return new CampaignProgress(); }
+            catch (DirectoryNotFoundException) { return new CampaignProgress(); }
+        }
+
+        public void RecordCampaignResult(string mission, MissionPhase phase) =>
+            ChangeCampaignProgress(current => current.ApplyResult(mission, phase));
+
+        public void VisitCampaignMarket() => ChangeCampaignProgress(current => current.VisitMarket());
+
+        void ChangeCampaignProgress(Func<CampaignProgress, CampaignProgress> update)
+        {
+            var owner = Active ?? throw new InvalidDataException("No active profile.");
+            var path = CampaignProgressPath(owner);
+            // Serialize campaign updates for this profile, including across local player processes.
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            using var guard = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            bool exists = File.Exists(path);
+            var current = ReadCampaignProgress(path);
+            var next = update(current);
+            if (next != current) Publish(path, temp => File.WriteAllLines(temp, next.Save()), exists);
+        }
+
         public sealed class Entry
         {
             public readonly string Owner, Party, Id;

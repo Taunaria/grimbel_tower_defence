@@ -803,3 +803,33 @@ modes.roadsDetail	Solo mode selection	Plan a path to the building site.
 modes.defendDetail	Solo mode selection	Prepare the cauldron defenses.
 modes.unavailable	Solo mode selection	This mode has no playable scenario yet.
 modes.startFailed	Solo mode selection	Could not start free play.
+campaign.choose	Campaign menu	Choose a campaign
+campaign.chapter	Campaign menu	Miefburg Runs Dry
+campaign.future	Campaign menu	Misty Moor and Troll Mountains are planned for later.
+campaign.progress	Campaign menu	{count} of 3 missions completed
+campaign.region	Campaign menu	Region map
+campaign.toRegion	Campaign menu	To the region map
+campaign.toBriefing	Campaign menu	Open briefing
+campaign.briefing	Campaign menu	Mission briefing
+campaign.last.bubble.name	Campaign menu	The Last Bubble
+campaign.last.bubble.goal	Campaign menu	Defend the village cauldron against the attackers.
+campaign.last.bubble.reward	Campaign menu	Unlocks the old mill.
+campaign.old.mill.name	Campaign menu	There Goes the Brook
+campaign.old.mill.goal	Campaign menu	Guide water to the mill wheel while protecting the village cauldron.
+campaign.old.mill.reward	Campaign menu	Reward: sluice blueprint and the route to the finale.
+campaign.fill.the.cauldron.name	Campaign menu	To the Brim
+campaign.fill.the.cauldron.goal	Campaign menu	Fill the cauldron and defend it to the end.
+campaign.fill.the.cauldron.reward	Campaign menu	Reward: the chapter is complete.
+campaign.open	Campaign menu	Unlocked
+campaign.complete	Campaign menu	Completed
+campaign.locked	Campaign menu	Locked
+campaign.prerequisite	Campaign menu	Complete the previous mission first.
+campaign.notPlayable	Campaign menu	This campaign mission is not yet playable.
+campaign.market	Campaign menu	Miller’s market
+campaign.flour	Campaign menu	Flour sack · Visit the miller
+campaign.miller	Campaign menu	The miller is back!
+campaign.millerText	Campaign menu	The wheel is turning again. The first sack of flour is waiting at the market.
+campaign.explore	Campaign menu	Explore the village
+campaign.readError	Campaign menu	The campaign progress could not be loaded.
+campaign.writeError	Campaign menu	The market visit could not be saved.
+campaign.millRunning	Campaign menu	The mill is turning again

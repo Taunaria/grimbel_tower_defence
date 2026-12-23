@@ -195,6 +195,12 @@ namespace Grimbel.Map
                 Application.Quit(0);
                 yield break;
             }
+            if (Environment.GetCommandLineArgs().Contains("-campaignOnly"))
+            {
+                yield return CheckCampaignMenu(initial);
+                Application.Quit(0);
+                yield break;
+            }
             if (Environment.GetCommandLineArgs().Contains("-modesOnly"))
             {
                 yield return CheckSoloModes(initial);

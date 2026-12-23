@@ -6,7 +6,7 @@ namespace Grimbel.Map
     // One frame per open page. Controls belong only to the last rendered top page.
     internal sealed class MenuFlow
     {
-        internal enum Page { Workshop, TextSize, Preview, Dialog, Solo, Profiles, Saves, Backups, Settings, Bind, Conflict, Display, Discard, HomeError, Main, FreePlay, Challenges, Endless, Lessons }
+        internal enum Page { Workshop, TextSize, Preview, Dialog, Solo, Profiles, Saves, Backups, Settings, Bind, Conflict, Display, Discard, HomeError, Main, FreePlay, Challenges, Endless, Lessons, Campaigns, Region, Briefing, Market }
 
         sealed class Frame
         {

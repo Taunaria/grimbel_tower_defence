@@ -803,3 +803,33 @@ modes.roadsDetail	Solo mode selection	Plane einen Weg zum Bauplatz.
 modes.defendDetail	Solo mode selection	Bereite die Verteidigung des Kessels vor.
 modes.unavailable	Solo mode selection	Für diesen Modus fehlt noch die spielbare Aufgabe.
 modes.startFailed	Solo mode selection	Das freie Spiel konnte nicht gestartet werden.
+campaign.choose	Campaign menu	Kampagne wählen
+campaign.chapter	Campaign menu	Miefburg sitzt auf dem Trockenen
+campaign.future	Campaign menu	Nebelmoor und Trollberge folgen später.
+campaign.progress	Campaign menu	{count} von 3 Missionen abgeschlossen
+campaign.region	Campaign menu	Regionskarte
+campaign.toRegion	Campaign menu	Zur Regionskarte
+campaign.toBriefing	Campaign menu	Zur Vorbereitung
+campaign.briefing	Campaign menu	Missionsvorbereitung
+campaign.last.bubble.name	Campaign menu	Das letzte Blubbern
+campaign.last.bubble.goal	Campaign menu	Verteidige den Dorfkessel gegen die Angreifer.
+campaign.last.bubble.reward	Campaign menu	Schaltet die alte Mühle frei.
+campaign.old.mill.name	Campaign menu	Da fehlt doch ein Bach
+campaign.old.mill.goal	Campaign menu	Leite Wasser zum Mühlrad und beschütze dabei den Dorfkessel.
+campaign.old.mill.reward	Campaign menu	Belohnung: Schleusenbauplan und Weg zum Finale.
+campaign.fill.the.cauldron.name	Campaign menu	Bis zum Rand
+campaign.fill.the.cauldron.goal	Campaign menu	Fülle den Kessel und verteidige ihn bis zum Ende.
+campaign.fill.the.cauldron.reward	Campaign menu	Belohnung: Das Kapitel ist abgeschlossen.
+campaign.open	Campaign menu	Freigeschaltet
+campaign.complete	Campaign menu	Abgeschlossen
+campaign.locked	Campaign menu	Gesperrt
+campaign.prerequisite	Campaign menu	Zuerst den vorherigen Auftrag abschließen.
+campaign.notPlayable	Campaign menu	Diese Kampagnenmission ist noch nicht spielbar.
+campaign.market	Campaign menu	Markt beim Müller
+campaign.flour	Campaign menu	Mehlsack · Zum Müller
+campaign.miller	Campaign menu	Der Müller ist zurück!
+campaign.millerText	Campaign menu	Das Rad läuft wieder. Am Markt liegt der erste Sack Mehl bereit.
+campaign.explore	Campaign menu	Dorf erkunden
+campaign.readError	Campaign menu	Der Kampagnenfortschritt konnte nicht geladen werden.
+campaign.writeError	Campaign menu	Der Marktbesuch konnte nicht gespeichert werden.
+campaign.millRunning	Campaign menu	Die Mühle läuft wieder
