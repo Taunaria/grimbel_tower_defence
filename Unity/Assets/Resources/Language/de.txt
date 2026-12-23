@@ -763,6 +763,8 @@ home.profile	Heimatdorf · eigenes Profil	Dorf von {name}
 main.title	Miefburg · Hauptmenü	Hauptmenü
 main.start	Miefburg · Hauptmenü	Neue Partie
 main.continue	Miefburg · Hauptmenü	Weiterspielen
+main.continueDetails	Miefburg	{profile} · {mission} · {date:d}
+main.language	Miefburg	{language} ▼
 main.quit	Miefburg · Hauptmenü	Spiel beenden
 main.quitPrompt	Miefburg · Hauptmenü	Spiel wirklich beenden?
 main.discard	Miefburg · Hauptmenü	Zum Hauptmenü zurückkehren? Ungesicherte Fortschritte gehen verloren.

@@ -141,10 +141,11 @@ namespace Grimbel.Map
             if (!logo) logo=Illustration("LogoC1");
             Box(x,y,368,223,Color.white).sprite=logo;
             float row=y+226;
-            void Sign(string id,string key,MainSign sign,Action run,string subtitle=null)
+            string fullProfile=null;
+            void Sign(string id,string key,MainSign sign,Action run)
             {
                 bool primary=sign==MainSign.Continue;
-                var area=new Rect(primary ? x-6 : x,row,primary ? 376 : 364,primary ? 78 : sign==MainSign.Quit ? 62 : 54);
+                var area=new Rect(primary ? x-6 : x,row,primary ? Mathf.Max(390, 390*MenuScale) : 364,primary ? 78 : sign==MainSign.Quit ? 62 : 54);
                 var label=MenuText(area,T(key),primary ? 31 : 28,new Color32(255,244,198,255),true);
                 area.width=Mathf.Max(area.width,Mathf.Ceil(label.preferredWidth)+130);
                 bool over=area.Contains(cursor);
@@ -160,12 +161,30 @@ namespace Grimbel.Map
                 }
                 Plank(4,new Color(0,0,0,.76f));
                 Plank(lift,down ? new Color(.8f,.75f,.7f) : Color.white);
-                float detail=subtitle==null ? 0 : 28;
+                float detail=primary ? 28 : 0;
                 label.rectTransform.anchoredPosition=new Vector2(area.x+103,-row-lift);
                 label.rectTransform.sizeDelta=new Vector2(area.width-130,area.height-detail);
-                if (subtitle!=null)
-                    MenuText(new Rect(area.x+103,row+lift+area.height-detail,area.width-130,detail-3),
-                        subtitle,16,Paper,true);
+                if (primary)
+                {
+                    string Details(string profile) => T("main.continueDetails",("profile",profile),
+                        ("mission",T("workshopBar.the.last.gap")),("date",latest.Utc.ToLocalTime()));
+                    var line=new Rect(area.x+94,row+lift+area.height-detail,area.width-114,detail-3);
+                    string full=Details(mainProfile);
+                    var summary=MenuText(line,full,16,Paper,true);
+                    summary.horizontalOverflow=HorizontalWrapMode.Overflow;
+                    if (summary.preferredWidth>line.width)
+                    {
+                        if (over || flow.Focus==id) fullProfile=mainProfile;
+                        for (int length=mainProfile.Length-1;length>=0;length--)
+                        {
+                            summary.text=Details(mainProfile.Substring(0,length).TrimEnd()+"…");
+                            if (summary.preferredWidth<=line.width) break;
+                        }
+                        // Preserve the date and mission at large text settings.
+                        while (summary.preferredWidth>line.width && summary.fontSize>1)
+                            summary.fontSize--;
+                    }
+                }
                 flow.Register(id,run);
                 menuTargets.Add((id,area));
                 row+=area.height+5;
@@ -180,21 +199,31 @@ namespace Grimbel.Map
             Sign("quit","main.quit",MainSign.Quit,AskQuit);
             signCount=menuTargets.Count;
             SignShadows(texts);
-            Control("language",new Rect(width-174,6,164,50),
-                T(Current.Language=="de" ? "language.english" : "language.german"),Switch);
+            DrawMainLanguage();
             if (mainError!=null)
-            {
-                Control("recover",new Rect(width-560,96,540,118),T(mainError),
+                Control("recover",new Rect(x,row+4,364,54),T(mainError),
                     ()=>OpenSolo(mainView,MenuPage.Saves));
-            }
-            else if (mainProfile!=null)
+            if (fullProfile!=null)
             {
-                string info=mainProfile;
-                if (latest!=null)
-                    info+=" · "+T("solo.title")+" · "+T("workshopBar.the.last.gap")+"\n"+
-                        T("solo.time",("time",latest.Utc.ToLocalTime()));
-                Control("profile",new Rect(409,6,Mathf.Min(width*.6f-409,358),64),info,()=>OpenSolo(mainView,MenuPage.Profiles));
+                Paint(Art.Tafel,x,height-40,Mathf.Min(width-210,550),36);
+                MenuText(new Rect(x+10,height-40,Mathf.Min(width-230,530),36),fullProfile,16,Paper);
             }
+        }
+        void DrawMainLanguage()
+        {
+            string language=T(Current.Language=="de" ? "language.german" : "language.english");
+            var label=MenuText(new Rect(),T("main.language",("language",language)),18,Paper);
+            label.horizontalOverflow=HorizontalWrapMode.Overflow;
+            float boardWidth=Mathf.Max(138,Mathf.Ceil(label.preferredWidth)+36);
+            float boardHeight=Mathf.Max(40,Mathf.Ceil(label.preferredHeight)+12);
+            var area=new Rect(width-boardWidth-16,height-boardHeight-10,boardWidth,boardHeight);
+            bool hover=area.Contains(cursor);
+            bool down=hover && pressedSign=="language";
+            Paint(hover ? Art.Schild : Art.Tafel,area.x,area.y,area.width,area.height,down ? Color.gray : Color.white);
+            label.rectTransform.anchoredPosition=new Vector2(area.x+18,-area.y-(down ? 2 : 0));
+            label.rectTransform.sizeDelta=new Vector2(area.width-36,area.height);
+            flow.Register("language",Switch);
+            menuTargets.Add(("language",area));
         }
     }
 }

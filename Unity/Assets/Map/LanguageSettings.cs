@@ -9,6 +9,19 @@ namespace Grimbel.Map
         const string Preference="Grimbel.TextLanguage";
         static string system;
         static bool isolated;
+#if GRIMBEL_PLAYTEST
+        static bool checkLanguagePersistence;
+#endif
+        static string LanguagePreference
+        {
+            get
+            {
+#if GRIMBEL_PLAYTEST
+                if (checkLanguagePersistence) return Preference+".Playtest";
+#endif
+                return Preference;
+            }
+        }
         internal static bool Isolated => isolated;
         internal static void PreviewLanguage(string code) => Current.Select(code,system);
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -21,11 +34,15 @@ namespace Grimbel.Map
             system=CultureInfo.CurrentCulture.Name;
             if (system.Length==0)
                 system=Application.systemLanguage==SystemLanguage.English ? "en" : "de";
-            string saved=PlayerPrefs.GetString(Preference);
 #if GRIMBEL_PLAYTEST
             var args=Environment.GetCommandLineArgs();
             isolated=Array.Exists(args,s=>s.StartsWith("-check",StringComparison.Ordinal));
-            if (isolated) saved=Array.IndexOf(args,"-english")>=0 ? "en" : "de";
+            checkLanguagePersistence=isolated && Array.IndexOf(args,"-miefburgLanguagePersistence")>=0;
+#endif
+            string saved=PlayerPrefs.GetString(LanguagePreference);
+#if GRIMBEL_PLAYTEST
+            if (isolated && !checkLanguagePersistence)
+                saved=Array.IndexOf(args,"-english")>=0 ? "en" : "de";
 #endif
             catalog.Select(saved,system);
             return catalog;
@@ -64,8 +81,10 @@ namespace Grimbel.Map
         {
             string next=Current.Language=="de" ? "en" : "de";
             Current.Select(next,system);
-            if (isolated) return;
-            PlayerPrefs.SetString(Preference,next);
+#if GRIMBEL_PLAYTEST
+            if (isolated && !checkLanguagePersistence) return;
+#endif
+            PlayerPrefs.SetString(LanguagePreference,next);
             PlayerPrefs.Save();
         }
     }

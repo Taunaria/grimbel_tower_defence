@@ -763,6 +763,8 @@ home.profile	Heimatdorf · eigenes Profil	{name}’s village
 main.title	Miefburg · Hauptmenü	Main menu
 main.start	Miefburg · Hauptmenü	New game
 main.continue	Miefburg · Hauptmenü	Continue
+main.continueDetails	Miefburg	{profile} · {mission} · {date:d}
+main.language	Miefburg	{language} ▼
 main.quit	Miefburg · Hauptmenü	Quit game
 main.quitPrompt	Miefburg · Hauptmenü	Quit the game?
 main.discard	Miefburg · Hauptmenü	Return to the main menu? Unsaved progress will be lost.

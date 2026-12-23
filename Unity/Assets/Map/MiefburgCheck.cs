@@ -45,6 +45,22 @@ namespace Grimbel.Map
         IEnumerator CheckMiefburg(string initial)
         {
             var hud=view.Hud;
+            var args=Environment.GetCommandLineArgs();
+            if (args.Contains("-miefburgLanguagePersistence"))
+            {
+                if (args.Contains("-writeMiefburgLanguage"))
+                {
+                    if (Words.Current.Language=="en") hud.ClickMenu("language");
+                    view.Frame();
+                    hud.ClickMenu("language");
+                    view.Frame();
+                    hud.CheckMenuLayout(MenuPage.Main,"language");
+                }
+                Require(Words.Current.Language=="en","saved language after switch or process restart");
+                Debug.Log(args.Contains("-writeMiefburgLanguage") ?
+                    "Miefburg language saved: en" : "Miefburg language restored: en");
+                yield break;
+            }
             var store=view.LocalSaves;
             void Press(string id)
             {
@@ -99,7 +115,7 @@ namespace Grimbel.Map
             Root("network");
             Require(JsonUtility.ToJson(view.Game.Capture())==initial,"main changed game");
             Press("home");
-            hud.TypeName("Fips");
+            hud.TypeName("WWWWWWWWWWWWWWWW");
             Press("apply");
             Root("home");
             Press("home");
@@ -138,19 +154,30 @@ namespace Grimbel.Map
             hud.CheckMenuLayout(MenuPage.Dialog,"confirm");
             Key(KeyCode.Return);
             Root("solo");
-            Press("profile");
+            Press("solo");
+            Press("profiles");
             Press("new");
-            hud.TypeName("Fips");
+            hud.TypeName("WWWWWWWWWWWWWWWW");
             Press("apply");
+            Back();
+            Root("solo");
             Require(!hud.OffersContinue,"same name other profile");
-            Press("profile");
+            Press("solo");
+            Press("profiles");
             Press("profile0");
             Press("apply");
+            Back();
+            Root("solo");
             Require(hud.OffersContinue,"restored profile");
             view.OpenMainMenu();
             foreach (var code in new[]{"de","en"})
             {
-                if (Words.Current.Language!=code) Press("language");
+                if (Words.Current.Language!=code)
+                {
+                    Press("language");
+                    Root("language");
+                    Require(Words.Current.Language==code,"language changes immediately");
+                }
                 view.OpenMainMenu();
                 yield return rendered;
                 Root("continue");
@@ -172,6 +199,7 @@ namespace Grimbel.Map
             File.WriteAllText(file,"{");
             Press("continue");
             Require(hud.AtMain && !hud.OffersContinue && view.Game==before,"changed file");
+            Root("solo");
             yield return rendered;
             Capture("Miefburg-damaged");
             view.OpenMainMenu();
