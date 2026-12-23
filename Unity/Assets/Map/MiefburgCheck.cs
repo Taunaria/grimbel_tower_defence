@@ -78,6 +78,14 @@ namespace Grimbel.Map
             Root("solo");
             hud.CheckMainArt();
             Capture("Miefburg-empty");
+            Words.Current.Expanded=true;
+            hud.CheckSoloSize(125);
+            yield return rendered;
+            Root("solo");
+            Capture("Miefburg-empty-125");
+            Words.Current.Expanded=false;
+            hud.CheckSoloSize(100);
+            yield return rendered;
             hud.PointAtSign("book",false);
             yield return rendered;
             Capture("Miefburg-hover");
@@ -186,6 +194,7 @@ namespace Grimbel.Map
                 hud.CheckSoloSize(125);
                 yield return rendered;
                 Root("continue");
+                Capture("Miefburg-"+code+"-125");
                 Words.Current.Expanded=false;
                 hud.CheckSoloSize(100);
                 view.Frame();

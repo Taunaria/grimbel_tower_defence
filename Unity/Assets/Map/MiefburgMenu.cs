@@ -145,8 +145,9 @@ namespace Grimbel.Map
             void Sign(string id,string key,MainSign sign,Action run)
             {
                 bool primary=sign==MainSign.Continue;
-                var area=new Rect(primary ? x-6 : x,row,primary ? Mathf.Max(390, 390*MenuScale) : 364,primary ? 78 : sign==MainSign.Quit ? 62 : 54);
-                var label=MenuText(area,T(key),primary ? 31 : 28,new Color32(255,244,198,255),true);
+                var area=new Rect(primary ? x-6 : x,row,primary ? Mathf.Max(390, 390*MenuScale) : 364,primary ? 88 : sign==MainSign.Quit ? 62 : 54);
+                var label=MenuText(area,T(key),primary ? 36 : 33,new Color32(255,244,198,255),true);
+                label.horizontalOverflow=HorizontalWrapMode.Overflow;
                 area.width=Mathf.Max(area.width,Mathf.Ceil(label.preferredWidth)+130);
                 bool over=area.Contains(cursor);
                 bool down=over && pressedSign==id;
@@ -205,8 +206,10 @@ namespace Grimbel.Map
                     ()=>OpenSolo(mainView,MenuPage.Saves));
             if (fullProfile!=null)
             {
-                Paint(Art.Tafel,x,height-40,Mathf.Min(width-210,550),36);
-                MenuText(new Rect(x+10,height-40,Mathf.Min(width-230,530),36),fullProfile,16,Paper);
+                float top=Mathf.Max(height-40,row);
+                float footerHeight=height-top-4;
+                Paint(Art.Tafel,x,top,Mathf.Min(width-210,550),footerHeight);
+                MenuText(new Rect(x+10,top,Mathf.Min(width-230,530),footerHeight),fullProfile,16,Paper);
             }
         }
         void DrawMainLanguage()
