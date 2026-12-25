@@ -106,7 +106,7 @@ namespace Grimbel.Map
 
     // Two standalone players. Files synchronize evidence capture only. Discovery, lobby,
     // start, collision and resume all use the ordinary sockets and UI actions.
-    public sealed class LanCheck : MonoBehaviour
+    public sealed partial class LanCheck : MonoBehaviour
     {
         readonly WaitForEndOfFrame rendered=new();
         MissionView view;
@@ -799,6 +799,13 @@ namespace Grimbel.Map
             yield return null;
             yield return rendered;
             Debug.Log($"LanCheck {role} language={Words.Current.Language}");
+#if GTD_G7
+            if (args.Contains("-checkLanEarth"))
+            {
+                yield return CheckEarth(host,args.Contains("-splitVillages"));
+                yield break;
+            }
+#endif
             if (Environment.GetCommandLineArgs().Contains("-checkLanSave"))
             {
                 yield return CheckRestart(host,Environment.GetCommandLineArgs().Contains("-resumeSave"));

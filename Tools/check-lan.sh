@@ -22,7 +22,13 @@ run_pair() {
     return "$result"
 }
 
-if [[ ${2:-} == --continue || ${2:-} == --saves || ${2:-} == --profiles ]]; then
+if [[ ${2:-} == --earth ]]; then
+    run_pair shared- -checkLanEarth
+    cmp "$output/host-shared.txt" "$output/guest-shared.txt"
+    run_pair separate- -checkLanEarth -splitVillages
+    cmp "$output/host-separate.txt" "$output/guest-separate.txt"
+    echo "LAN earth passed"
+elif [[ ${2:-} == --continue || ${2:-} == --saves || ${2:-} == --profiles ]]; then
     run_pair reference- -checkLanSave
     if [[ ${2:-} == --continue ]]; then
         manual=$(find "$output/Lan" -name '*.gtd' ! -name 'auto-*')

@@ -94,6 +94,7 @@ coop.read	Koop · Statusmeldung	Nur Ansicht
 coop.saved	Koop · Statusmeldung	Gespeichert
 coop.seal	Koop · Statusmeldung	Neues Siegel erhalten
 coop.shortage	Koop · Statusmeldung	abgelehnt · Material fehlt
+coop.changed	Koop · Statusmeldung	Gelände geändert · neu markieren
 coop.stale	Koop · Statusmeldung	abgelehnt · alter Spielstand
 coop.unknown	Alte oder unbekannte Spielversion	Unbekannte Meldung
 coopSession.disconnected.input.discarded	CoopSession	Getrennt · Eingabe verworfen

@@ -16,6 +16,7 @@ namespace Grimbel.Map
         internal readonly List<(int high,int foot)> Supports=new();
         internal readonly HashSet<int> Steep=new();
         internal readonly MissionEarth.Quote Quote;
+        internal readonly int Revision;
         internal readonly long Step;
         internal readonly int Sequence;
         internal readonly bool Short;
@@ -26,6 +27,7 @@ namespace Grimbel.Map
         internal EarthSurvey(MissionEarth earth,MissionEarth.Quote quote,int id,int sequence)
         {
             Quote=quote;
+            Revision=earth.Revision;
             Sequence=sequence;
             Step=earth.Game.Step;
             foreach(var part in quote.Parts)

@@ -108,7 +108,7 @@ namespace Grimbel.Map
             string lastPlayed = null, Action<string> rememberPlayed = null, string profilePath = null)
         {
             this.profilePath = profilePath;
-            Version = "8-profile-" + version;
+            Version = "9-earth-" + version;
             this.catalog = catalog ?? LanMap.Playable;
             this.next = next ?? new Random().Next;
             this.lastPlayed = lastPlayed;

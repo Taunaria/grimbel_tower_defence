@@ -16,11 +16,11 @@ namespace Grimbel.Map
     // One section covers exactly nine columns and never splits a storage tile.
     // Quotes hold no live handles to the editor. Re-capture at the worker's tick
     // so unrelated edits on the same tile do not invalidate each other.
-    internal sealed partial class MissionEarth : ISlopeOrders, IWaterGround
+    internal sealed partial class MissionEarth : ICoopTerrain, IWaterGround
     {
         internal sealed class Section
         {
-            public int Cell, Height, Measure, Taken, Returned, FillTaken, FillReturned;
+            public int Village, Cell, Height, Measure, Taken, Returned, FillTaken, FillReturned;
             public SoilProfile Profile;
             public readonly byte[] Bed=new byte[9];
             public bool Trench;
@@ -57,10 +57,19 @@ namespace Grimbel.Map
         public int HeightAt(int x,int z) => heights[x,z];
         public SoilProfile Current(int cell) => profiles[cell];
         public SoilProfile Target(int id,int cell) => held[(id,cell)].Profile;
-        internal int Fill { get; private set; } = 36;
-        internal int FreeFill => Fill-held.Values.Sum(p=>p.FillTaken);
-        internal int Soil { get; private set; }
-        internal int Reserved => held.Values.Sum(p=>p.Taken);
+        internal const int InitialFill=36;
+        readonly int[] fillStock={InitialFill,0}, soilStock=new int[2];
+        internal string Viewer;
+        internal bool Lan => Viewer!=null;
+        int Local => CoopOrders.Village(Game.Allies,Viewer);
+        internal int Fill => fillStock[Local];
+        internal int FreeFill => FreeFilling(Local);
+        internal int Soil => soilStock[Local];
+        internal int Reserved => ReservedSoil(Local);
+        int ReservedSoil(int village) => held.Values.Where(p=>p.Village==village).Sum(p=>p.Taken);
+        internal int FreeFilling(int village) => fillStock[village]-held.Values.Where(p=>p.Village==village).Sum(p=>p.FillTaken);
+        internal int FreeSoil(int village) => soilStock[village]-ReservedSoil(village);
+        internal int Revision => Game.Construction.TerrainRevision;
         internal int Free => Soil-Reserved;
         Func<string> failure;
         internal string Error => failure?.Invoke();
@@ -84,10 +93,11 @@ namespace Grimbel.Map
             return cells;
         }
 
-        internal MissionEarth(MissionRules rules=null,byte[,,] cells=null)
+        internal MissionEarth(MissionRules rules=null,byte[,,] cells=null,bool separate=false,CoopSeat allies=default)
         {
             volume=new GroundVolume(cells ?? (start??=Load(basis)));
-            Game=GameSimulation.CreateMission(758,new Materials(6,2),rules,earth:this);
+            if(separate) fillStock[1]=InitialFill;
+            Game=GameSimulation.CreateMission(758,new Materials(6,2),rules,separate,allies,this);
             for(int i=0;i<Count;i++) profiles[i]=new SoilProfile(Project(i,null,heights,materials));
         }
 
@@ -118,9 +128,11 @@ namespace Grimbel.Map
         }
 
         // Old solo archives have no material layers. Reconstruct them in isolation.
-        internal static MissionEarth Restore(SimulationSnapshot saved)
+        internal static MissionEarth Restore(SimulationSnapshot saved,bool lan=false)
         {
-            var earth=new MissionEarth(saved.Mission.Rules);
+            var earth=new MissionEarth(saved.Mission.Rules,null,saved.Construction.Separate,saved.Allies);
+            if(lan)
+                earth.Viewer=CoopOrders.Host;
             var restored=GameSimulation.Restore(saved,LastGapMission.Version,earth);
             var commands=saved.Mission.Commands.Concat(saved.Pending).ToArray();
             if (restored.Construction.Water==null) throw new InvalidDataException();
@@ -135,11 +147,13 @@ namespace Grimbel.Map
                     if (work.Kind==WorkKind.Terrain && work.Action==WorkAction.Add)
                     {
                         var (tool,measure)=Decode(command.Focus);
-                        var part=earth.Preview(tool,new[]{work.Cell},measure).Parts[0];
+                        var part=earth.Preview(tool,new[]{work.Cell},measure,village:work.Village).Parts[0];
+                        part.Village=work.Village;
                         if (part.Work!=work.WorkSteps) throw new InvalidDataException();
                         earth.names[work.OrderId]=tool;
                         earth.held.Add((work.OrderId,work.Cell),part);
                     }
+                    if(work.Action==WorkAction.Cancel && lan) earth.Cancel(work.OrderId);
                     earth.Game.Schedule(command);
                 }
                 earth.AdvanceTo(saved.Step);
@@ -265,21 +279,45 @@ namespace Grimbel.Map
             return part;
         }
 
-        internal Quote Preview(Brush tool,int[] cells,int measure=0,bool inspect=false)
+        internal Quote Preview(Brush tool,int[] cells,int measure=0,bool inspect=false,int village=0)
         {
             if(cells.Length==0 || cells.Distinct().Count()!=cells.Length || cells.Any(c=>!Available(c,tool)))
                 throw Problem("missionEarth.tile.protected.or.occupied");
             var quote=new Quote { Tool=tool, Parts=cells.Select(c=>Plan(tool,c,measure)).ToArray() };
             if(inspect) return quote;
-            if(quote.FillCost>FreeFill) throw Problem("missionEarth.need.more.fill", ("amount", quote.FillCost-FreeFill));
-            if(quote.Cost>Free) throw Problem("missionEarth.need.more.soil", ("amount", quote.Cost-Free));
+            if(quote.FillCost>FreeFilling(village)) throw Problem("missionEarth.need.more.fill", ("amount", quote.FillCost-FreeFilling(village)));
+            if(quote.Cost>FreeSoil(village)) throw Problem("missionEarth.need.more.soil", ("amount", quote.Cost-FreeSoil(village)));
             return quote;
         }
 
-        internal void Reserve(int id,Quote quote)
+        OrderResult ICoopTerrain.Reserve(CoopRequest request,int id,int village,out WorkCommand[] orders,out string focus)
+        {
+            orders=null;
+            focus=null;
+            try
+            {
+                var tool=request.Kind==WorkKind.Trench ? Brush.Graben : Decode(request.Tool).tool;
+                if(request.Kind==WorkKind.Terrain && ToolId(tool)!=request.Tool) return OrderResult.Invalid;
+                if(request.Cells.Any(c=>!Available(c,tool))) return OrderResult.Occupied;
+                if(request.Kind==WorkKind.Terrain && request.TerrainRevision!=Revision) return OrderResult.Changed;
+                var quote=Preview(tool,request.Cells,request.Measure,inspect:true);
+                if(quote.Cost>FreeSoil(village) || quote.FillCost>FreeFilling(village)) return OrderResult.Insufficient;
+                orders=quote.Commands(id).ToArray();
+                focus=quote.Focus;
+                Reserve(id,quote,village);
+                return OrderResult.Accepted;
+            }
+            catch(InvalidDataException) { return OrderResult.Invalid; }
+        }
+
+        internal void Reserve(int id,Quote quote,int village=0)
         {
             names.Add(id,quote.Tool);
-            foreach(var part in quote.Parts) held.Add((id,part.Cell),part);
+            foreach(var part in quote.Parts)
+            {
+                part.Village=village;
+                held.Add((id,part.Cell),part);
+            }
             failure=null;
         }
 
@@ -312,8 +350,8 @@ namespace Grimbel.Map
                     throw Problem("missionEarth.tile.changed.replan");
                 heights=h;
                 materials=m;
-                Soil+=part.Returned-part.Taken;
-                Fill+=part.FillReturned-part.FillTaken;
+                soilStock[part.Village]+=part.Returned-part.Taken;
+                fillStock[part.Village]+=part.FillReturned-part.FillTaken;
                 profiles[cell]=part.Profile;
                 held.Remove((orderId,cell));
                 height=part.Height;
@@ -343,8 +381,9 @@ namespace Grimbel.Map
             if((quote.Tool==Brush.Glätten && (held.Count>0 || quote.Parts.Length>1)) ||
                 held.Keys.Any(k=>names[k.id]==Brush.Glätten))
             {
-                var isolated=Restore(state);
-                isolated.Reserve(id,isolated.Preview(quote.Tool,quote.Parts.Select(p=>p.Cell).ToArray(),quote.Parts[0].Measure));
+                var isolated=Restore(state,Lan);
+                isolated.Viewer=Viewer;
+                isolated.Reserve(id,isolated.Preview(quote.Tool,quote.Parts.Select(p=>p.Cell).ToArray(),quote.Parts[0].Measure,village:Local),Local);
                 copy=isolated.Game;
             }
             else
@@ -354,8 +393,12 @@ namespace Grimbel.Map
                 copy=ground.Simulation=GameSimulation.Restore(state,Game.RuleVersion,ground);
             }
             foreach(var command in quote.Commands(id))
-                copy.Schedule(new PlanCommand { Step=copy.Step+1, Order=sequence++, Author="Spieler",
-                    Settlement="Dorf", Focus=quote.Focus, Work=command });
+            {
+                var work=command;
+                work.Village=Local;
+                copy.Schedule(new PlanCommand { Step=copy.Step+1, Order=sequence++, Author=Viewer ?? "Spieler",
+                    Settlement=state.Construction.Separate ? "Dorf "+(Local+1) : "Dorf", Focus=quote.Focus, Work=work });
+            }
             return copy;
         }
 
@@ -382,7 +425,7 @@ namespace Grimbel.Map
             }
         }
 
-        internal ITerrainOrders Prediction()
+        public ITerrainOrders Prediction()
         {
             var copy=new Forecast { Profiles=(SoilProfile[])profiles.Clone(), Heights=(byte[,])heights.Clone() };
             foreach(var entry in held) copy.Parts.Add(entry.Key,entry.Value);

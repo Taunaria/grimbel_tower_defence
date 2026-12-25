@@ -170,7 +170,7 @@ namespace Grimbel.Map
                 string state=part.Remnant ? T("workshopBar.ruins") : T("workshopBar.retaining.wall");
                 Label(x+49,y+10,393,T("workshopBar.support.location", ("state", state), ("x", c.Cell%LastGap.Width), ("y", c.Cell/LastGap.Width), ("toX", c.Foot%LastGap.Width), ("toY", c.Foot/LastGap.Width)),16,Paper,true,true);
                 if(live.Loaded(part)) Label(x+445,y+10,244,T("workshopBar.supports.slope.level.first"),16,Gold,true,true);
-                else Button(x+480,y+4,200,36,T("workshopBar.remove.support"),()=>change(WorkAction.Dismantle));
+                else if(coop==null || owner==coop.Role) Button(x+480,y+4,200,36,T("workshopBar.remove.support"),()=>change(WorkAction.Dismantle));
                 return;
             }
             bool edit=part.State!=WorkState.Done && (coop==null || owner==coop.Role);

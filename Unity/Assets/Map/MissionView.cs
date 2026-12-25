@@ -39,7 +39,7 @@ namespace Grimbel.Map
         private bool previousBackground;
 #if GTD_G7
         MissionEarth terrain;
-        internal MissionEarth Earth => terrain?.Game==Game ? terrain : null;
+        internal MissionEarth Earth => Game?.Construction?.Earth as MissionEarth;
         internal Brush BrushTool { get; private set; }
         internal void ChooseEarth(Brush brush)
         {
@@ -67,6 +67,14 @@ namespace Grimbel.Map
         bool PlaceMeasured(Brush brush,int[] cells,int measure)
         {
             if(Earth==null || Game.Mission.Finished) return false;
+            if(Coop?.Room!=null)
+            {
+                bool support=brush==Brush.Stützmauer;
+                Request(new CoopRequest { Action=WorkAction.Add, Kind=support ? WorkKind.Support : WorkKind.Terrain,
+                    Cells=cells, Tool=support ? null : MissionEarth.ToolId(brush), Measure=measure,
+                    TerrainRevision=Survey?.Revision ?? Earth.Revision, Epoch=epoch });
+                return true;
+            }
             if(brush==Brush.Stützmauer)
             {
                 if(!SupportOffer(cells).Item3) return false;
@@ -136,6 +144,15 @@ namespace Grimbel.Map
             }
             if (session==null) StartSoloParty();
 #if GTD_G7
+            if (session?.Room is { } room)
+            {
+                Earth?.Hide();
+                var ground=new MissionEarth(room.Options.Rules(),separate:room.Lineup.Separate,allies:room.Lineup.Allies)
+                    { Viewer=session.Role };
+                session.Reset(ground.Game);
+                DisplayGame(ground.Game);
+                return;
+            }
             if (session==null)
             {
                 terrain?.Hide();
@@ -282,7 +299,9 @@ namespace Grimbel.Map
         private void ShowOrders()
         {
             var before = Board.Sections.Length;
-            Board = CoopOrders.Project(Coop.Current.Snapshot);
+            Board = CoopOrders.Project(Coop.Current.Snapshot,Game.Construction.Earth as ICoopTerrain);
+            sequence = Coop.Current.Snapshot.Pending.Length;
+            nextId = Board.Sections.Select(s=>s.Order.OrderId).DefaultIfEmpty().Max();
             if (Board.Sections.Length > before)
             {
                 models.Interrupt();
@@ -316,6 +335,20 @@ namespace Grimbel.Map
                 selected = 0;
                 elapsedTicks = 0;
             }
+#if GTD_G7
+            if (game.Construction.Earth is MissionEarth ground)
+            {
+                if (ground!=Earth)
+                {
+                    Earth?.Hide();
+                    ClearSurvey();
+                    ground.Show(land);
+                }
+                else if (!state.Snapshot.Construction.Map.SequenceEqual(Board.Map))
+                    land.Present(LastGap.Load(state.Snapshot.Construction.Map));
+            }
+            else
+#endif
             if (!state.Snapshot.Construction.Map.SequenceEqual(Board.Map))
                 land.Display(LastGap.Load(state.Snapshot.Construction.Map));
             if (Game.Step!=game.Step) elapsedTicks=0;
@@ -405,6 +438,11 @@ namespace Grimbel.Map
                 var change = Game.Advance(step)[0];
                 if (pendingSelection!=0) { selected=pendingSelection; pendingSelection=0; }
                 Board = Game.Construction.Capture();
+                if (Coop?.Room != null)
+                {
+                    sequence=0;
+                    nextId=Board.Sections.Select(s=>s.Order.OrderId).DefaultIfEmpty().Max();
+                }
 #if GTD_G7
                 if (Earth != null && (Game.Construction.Water.Changed || change.CompletedSections.Count > 0))
                     land.Present(LastGap.Load(Board.Map));
@@ -639,6 +677,9 @@ namespace Grimbel.Map
         void EndParty()
         {
             if (session?.Room == null) return;
+#if GTD_G7
+            Earth?.Hide();
+#endif
             session.Dispose();
             session = null;
             DisplayGame(solo);
@@ -770,6 +811,7 @@ namespace Grimbel.Map
                 if (Network != null && !Network.Online)
                 {
                     hud.Reset();
+                    Choose(WorkKind.Wall);
                     models.Audio?.Reset();
                     hud.DrawNetwork(Network, CloseNetwork);
                     return;
@@ -930,7 +972,7 @@ namespace Grimbel.Map
             }
 #if GTD_G7
             ClearSurvey();
-            terrain?.Hide();
+            Earth?.Hide();
 #endif
             look?.Dispose();
             Application.wantsToQuit-=SaveVillage;

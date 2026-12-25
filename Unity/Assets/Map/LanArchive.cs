@@ -39,6 +39,7 @@ namespace Grimbel.Map
         public PartnerStrength Strength;
         public PartnerStyle Style;
         public SimulationSnapshot Snapshot;
+        public string Ground;
         public int Walking, Shot;
     }
 
@@ -46,7 +47,7 @@ namespace Grimbel.Map
     // save is a barrier: the caller may now release control or close the room.
     internal sealed class LanArchive
     {
-        const int Schema = 1;
+        const int Schema = 2;
         const int Slots = 5;
         readonly string root, version, title, options;
         readonly LanLineup lineup;
@@ -211,7 +212,11 @@ namespace Grimbel.Map
                         : slot.Owner != roster[i].Owner || slot.Manager != roster[i].Manager))
                     throw new InvalidDataException("Andere Besetzung oder Dorfwahl");
             }
+#if GTD_G7
+            game = MissionEarth.RestoreLan(save.Snapshot,save.Ground);
+#else
             game = GameSimulation.Restore(save.Snapshot, LastGapMission.Version);
+#endif
             return save;
         }
 
@@ -382,14 +387,14 @@ namespace Grimbel.Map
             return saved;
         }
 
-        public void Save(SimulationSnapshot snapshot, int walking, int shot, SaveReason reason, string name = null)
+        public void Save(SimulationSnapshot snapshot, int walking, int shot, SaveReason reason, string name = null, string ground = null)
         {
             bool auto = reason != SaveReason.Manual;
             if (!auto && (string.IsNullOrWhiteSpace(name) || name.Length > 24))
                 throw new ArgumentException("Bitte einen Namen eingeben.");
             var save = new LanSave { Schema=Schema, GameVersion=version, Party=Party, Title=title,
                 Options=options, Seats=seats, Strength=lineup.Partner.Strength, Style=lineup.Partner.Style,
-                Snapshot=snapshot, Walking=walking, Shot=shot };
+                Snapshot=snapshot, Ground=ground, Walking=walking, Shot=shot };
             // Include pending commands and pause changes, even within the same step.
             string fingerprint = auto ? Hash(Encoding.UTF8.GetBytes(encode(save))) : null;
             if (auto && fingerprint == lastAuto && File.Exists(lastPath))

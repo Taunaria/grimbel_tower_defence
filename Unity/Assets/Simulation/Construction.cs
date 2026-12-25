@@ -26,8 +26,9 @@ namespace Grimbel.Simulation
         public Materials Free => stocks[0];
         public bool Separate => stocks.Length == 2;
         private int VillageOf(int worker) => Separate ? worker : 0;
-        internal ITerrainOrders Earth { get; private set; }
+        public ITerrainOrders Earth { get; private set; }
         public SurfaceWater Water => map.Water;
+        public int TerrainRevision => map.Revision;
 
         internal void AttachTerrain(ITerrainOrders orders)
         {
@@ -501,7 +502,7 @@ namespace Grimbel.Simulation
                 {
                     if (!Earth.TryConfirm(order.OrderId, order.Cell, out int height, out bool trench))
                     {
-                        Apply(new WorkCommand { Action = WorkAction.Cancel, OrderId = order.OrderId });
+                        Apply(new WorkCommand { Action = WorkAction.Cancel, OrderId = order.OrderId, Village = order.Village });
                         for (int j = 0; j < workers.Length; j++)
                             if (workers[j].Section >= 0 && sections[workers[j].Section].Closed)
                                 workers[j] = Idle(workers[j].Cell);

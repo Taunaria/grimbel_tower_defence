@@ -12,7 +12,7 @@ namespace Grimbel.Map
         [Serializable]
         internal sealed class State
         {
-            public string Epoch;
+            public string Epoch, Ground;
             public SimulationSnapshot Snapshot;
             public int Walking, Shot = -1;
             public string HostResult, GuestResult;
@@ -24,6 +24,9 @@ namespace Grimbel.Map
         public readonly bool Host;
         public readonly int ThawStep;
         public readonly bool Visit;
+#if GTD_G7
+        MissionEarth guestGround;
+#endif
         private bool unreadable;
         private readonly CoopLink link;
         internal readonly LanRoom Room;
@@ -94,7 +97,7 @@ namespace Grimbel.Map
             if (Archive == null) return false;
             try
             {
-                Archive.Save(Current.Snapshot, Current.Walking, Current.Shot, reason, name);
+                Archive.Save(Current.Snapshot, Current.Walking, Current.Shot, reason, name, Current.Ground);
                 SaveErrorKey = null;
                 Current.Event = reason == SaveReason.Manual ? "coop.saved" : "coop.autosaved";
                 dirty = true;
@@ -131,7 +134,7 @@ namespace Grimbel.Map
 
         void SetLoaded(LanSave save)
         {
-            Current = new State { Epoch=Guid.NewGuid().ToString("N"), Snapshot=save.Snapshot,
+            Current = new State { Epoch=Guid.NewGuid().ToString("N"), Snapshot=save.Snapshot, Ground=save.Ground,
                 Walking=save.Walking, Shot=save.Shot, Event="coop.loaded" };
             dirty = true;
             SaveErrorKey = ErrorKey = null;
@@ -141,13 +144,23 @@ namespace Grimbel.Map
         {
             if (Current.Snapshot != null) Archive?.NewParty();
             SaveErrorKey = null;
-            Current = new State { Epoch = Host ? Guid.NewGuid().ToString("N") : null, Snapshot = game.Capture() };
+            Current = new State { Epoch = Host ? Guid.NewGuid().ToString("N") : null };
+            Capture(game);
             dirty = Host;
+        }
+
+        void Capture(GameSimulation game)
+        {
+            Current.Snapshot = game.Capture();
+#if GTD_G7
+            if (Room != null && game.Construction.Earth is MissionEarth earth)
+                Current.Ground = earth.Packet();
+#endif
         }
 
         public void Publish(GameSimulation game, int walking, int shot)
         {
-            Current.Snapshot = game.Capture();
+            Capture(game);
             Current.Walking = walking;
             Current.Shot = shot;
             dirty = true;
@@ -166,6 +179,7 @@ namespace Grimbel.Map
                 OrderResult.Insufficient => Shortage,
                 OrderResult.NotOwner => "coop.owner",
                 OrderResult.Stale => "coop.stale",
+                OrderResult.Changed => "coop.changed",
                 _ => "coop.invalid"
             };
             if (Room != null) Current.Event = null;
@@ -175,7 +189,7 @@ namespace Grimbel.Map
                 Current.HostResult = message;
             }
             else Current.GuestResult = message;
-            Current.Snapshot = game.Capture();
+            Capture(game);
             dirty = true;
         }
 
@@ -183,7 +197,7 @@ namespace Grimbel.Map
         {
             if (unreadable) return;
             ErrorKey = null;
-            request.Epoch = Current.Epoch;
+            request.Epoch ??= Current.Epoch;
             if (Host) Decide(game, Role, request);
             else if (!Connected) ErrorKey = "coopSession.disconnected.input.discarded";
             else if (outgoing != null) ErrorKey = "coopSession.please.resend.your.order";
@@ -272,9 +286,29 @@ namespace Grimbel.Map
             {
                 if (state.Snapshot?.Mission?.Rules == null || state.Snapshot.Mission.Rules.ThawStep != ThawStep)
                     throw new InvalidDataException("Keine Koop-Mission");
-                game = GameSimulation.Restore(state.Snapshot, LastGapMission.Version);
-                if (game.Allies != (Room?.Lineup.Allies ?? default))
+                if (state.Snapshot.Allies != (Room?.Lineup.Allies ?? default) ||
+                    state.Snapshot.Construction?.Separate != (Room?.Lineup.Separate ?? false))
                     throw new InvalidDataException("Dorfwahl passt nicht zur Partie.");
+#if GTD_G7
+                if (Room != null)
+                {
+                    bool same = Current.Epoch == state.Epoch && Current.Ground == state.Ground &&
+                        Current.Snapshot?.Mission?.Commands?.Length == state.Snapshot.Mission.Commands?.Length &&
+                        Current.Snapshot?.Pending?.Length == state.Snapshot.Pending?.Length;
+                    try
+                    {
+                        game = MissionEarth.RestoreLan(state.Snapshot,state.Ground,same ? guestGround : null);
+                        guestGround = (MissionEarth)game.Construction.Earth;
+                        guestGround.Viewer = CoopOrders.Guest;
+                    }
+                    catch (Exception ex) when (LanArchive.FileError(ex))
+                    {
+                        throw new InvalidDataException("Incompatible LAN terrain.",ex);
+                    }
+                }
+                else
+#endif
+                    game = GameSimulation.Restore(state.Snapshot, LastGapMission.Version);
             }
             if (Host)
             {

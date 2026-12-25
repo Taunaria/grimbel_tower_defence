@@ -94,6 +94,7 @@ coop.read	Koop · Statusmeldung	View only
 coop.saved	Koop · Statusmeldung	Saved
 coop.seal	Koop · Statusmeldung	New seal earned
 coop.shortage	Koop · Statusmeldung	declined · missing materials
+coop.changed	Koop · Statusmeldung	Terrain changed · select again
 coop.stale	Koop · Statusmeldung	declined · outdated save
 coop.unknown	Alte oder unbekannte Spielversion	Unknown event
 coopSession.disconnected.input.discarded	CoopSession	Disconnected · input discarded

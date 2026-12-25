@@ -350,7 +350,7 @@ zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
   belegt einen Platz, dieselbe Kombination am selben Gebäude löst ihn.
   Alt+Ziffer ruft das Ziel auf. Die Zuordnung gilt lokal pro Rolle und
   Spielvariante für den jeweiligen Bauplatz. Sie bleibt beim Ausbau erhalten.
-- Im Einzelspiel öffnet **Weitere Erdarbeiten** die Werkzeuge Abtragen,
+- Im Einzelspiel und im LAN öffnet **Weitere Erdarbeiten** die Werkzeuge Abtragen,
   Aufschütten, Erdwall, Rampe, Planieren und Glätten. Wie beim Graben
   Felder anklicken oder mit Richtungswechseln ziehen, dann bestätigen.
   Das Ufer ist erreichbar, der See und feste Bauplätze bleiben geschützt.
@@ -360,7 +360,7 @@ zeigt den erwarteten Fußweg bei einer verfügbaren Bauvorschau.
   Glätten bezieht Nachbarhöhen ein. Die Vorschau zeigt Zu- und Abgänge
   sowie die reine Arbeitszeit für einen Goblin. Nur fertiger Aushub ist
   verfügbar. Abbruch erhält fertige Abschnitte und löst den Rest der
-  Reservierung. LAN und Heimatdorf behalten ihre bisherigen Regeln.
+  Reservierung. Im Heimatdorf gelten weiterhin die bisherigen Regeln.
 - Der automatische Playerlauf mit `-checkLastGap` prüft auch den Übergang
   über die Kachelgrenze bei (14,7), das Ufer und Abbrüche (`G7 PASS`).
   Nach Graben, Erdwall, Rampe, Uferdurchstich und Planieren vergleicht
@@ -737,6 +737,27 @@ Erwartet werden Exitcode 0, die Bestätigung im Log und neun Bilder in
 um. Der Kletterer kommt durch. Mit Balliste bleibt der kurze Weg offen.
 Am Ende bleiben 2/3 bzw. 3/3 Kesselpunkte, ohne Auftrag 0/3.
 Nach jedem Ergebnis prüft die App den Neustart gegen den ersten Spielstand.
+
+### Erdarbeiten im LAN-Koop (G13)
+
+In „Die letzte Lücke“ startet jedes Dorf mit 36 Einheiten Füllmaterial.
+Bei einem gemeinsamen Dorf teilen sich beide diesen Vorrat. **Füllung**
+kostet 18 pro Feld. Ein Abbruch vor Arbeitsbeginn gibt die Reservierung frei.
+Beide Seiten brauchen die neue LAN-Version. Ältere LAN-Spielstände (Format 1)
+bleiben auf der Festplatte, lassen sich aber nicht in Format 2 laden.
+
+Mit beiden Lagerarten prüfen. Der Gastgeber gräbt von (14,7) über (14,8)
+nach (13,8). Nach Fertigstellung pausieren und auf beiden Seiten gleichzeitig
+bei (15,8) graben. Ein Auftrag wird angenommen, der andere mit Begründung
+abgelehnt. Nach Fertigstellung erhält das zuständige Dorf einmal 27 Erde.
+Beim Zufluss pausieren, speichern und laden. Der Gast verbindet sich mit
+**F8** erneut. Pegel, Wege und Baustellen müssen bei gleichem Spielstand
+übereinstimmen. Der automatische Vergleich startet zwei lokale Mac-Player
+und legt die Bilder und Zustandsprotokolle im ausgegebenen Ordner ab.
+
+```sh
+bash Tools/check-lan.sh "$PWD/Unity/Builds/Grimbel.app" --earth
+```
 
 ### LAN-Partie speichern und laden
 

@@ -13,16 +13,43 @@ namespace Grimbel.Map
         // On L5 the only non-soil layers are placed fill. Keep even buried fill.
         const string GroundFormat="GTD/L5/1/full-cells/1/earth/1";
 
+        const string LanFormat="GTD/L5/1/full-cells/1/lan/1";
+
+        // A LAN packet already carries its clock in the enclosing snapshot. Keep
+        // the ground payload stable between edits, even while water is flowing.
+        internal string Packet() => Convert.ToBase64String(CaptureGround(0,0));
+
+        internal static GameSimulation RestoreLan(SimulationSnapshot saved,string packet,MissionEarth reuse=null)
+        {
+            if(string.IsNullOrEmpty(packet) || saved?.Construction==null || saved.Mission?.Rules==null)
+                throw new InvalidDataException("Missing LAN terrain.");
+            if(reuse!=null)
+            {
+                // Only used on the guest after checking epoch, payload and order log.
+                var game=GameSimulation.Restore(saved,LastGapMission.Version,reuse);
+                if(reuse.Revision!=game.Construction.TerrainRevision || game.Construction.Water==null)
+                    throw new InvalidDataException("Inconsistent LAN terrain.");
+                reuse.Game=game;
+                return game;
+            }
+            return Restore(saved,Convert.FromBase64String(packet),out _,out _,true).Game;
+        }
+
         internal byte[] CaptureGround(long elapsed,int walking)
         {
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
-            writer.Write(GroundFormat);
-            writer.Write(Game.Step);
+            writer.Write(Lan ? LanFormat : GroundFormat);
+            writer.Write(Lan ? (long)Revision : Game.Step);
             writer.Write(elapsed);
             writer.Write(walking);
-            writer.Write(Soil);
-            writer.Write(Fill);
+            writer.Write(soilStock[0]);
+            writer.Write(fillStock[0]);
+            if(Game.Construction.Separate)
+            {
+                writer.Write(soilStock[1]);
+                writer.Write(fillStock[1]);
+            }
             for(int i=0;i<SurfaceWater.Size;i++)
             {
                 int x=i%SurfaceWater.Columns, z=i/SurfaceWater.Columns, mask=0;
@@ -39,6 +66,7 @@ namespace Grimbel.Map
             {
                 writer.Write(pair.Key.id);
                 writer.Write(pair.Key.cell);
+                if(Lan) writer.Write(pair.Value.Village);
                 writer.Write(pair.Value.Taken);
                 writer.Write(pair.Value.FillTaken);
                 writer.Write(pair.Value.Bed);
@@ -46,19 +74,23 @@ namespace Grimbel.Map
             return stream.ToArray();
         }
 
-        internal static MissionEarth Restore(SimulationSnapshot saved,byte[] record,out long elapsed,out int walking)
+        internal static MissionEarth Restore(SimulationSnapshot saved,byte[] record,out long elapsed,out int walking,bool lan=false)
         {
             elapsed=walking=0;
             if(record==null) return Restore(saved);
             using var reader=new BinaryReader(new MemoryStream(record));
-            if(reader.ReadString()!=GroundFormat || reader.ReadInt64()!=saved.Step)
+            if(reader.ReadString()!=(lan ? LanFormat : GroundFormat)) throw new InvalidDataException("Incompatible terrain.");
+            var map=LastGap.Load(saved.Construction.Map);
+            if(reader.ReadInt64()!=(lan ? map.Revision : saved.Step))
                 throw new InvalidDataException("Incompatible terrain.");
             elapsed=reader.ReadInt64();
             walking=reader.ReadInt32();
             if(elapsed<0 || elapsed>=SimulationTime.StepDuration.Ticks || walking<0 || walking>saved.Step)
                 throw new InvalidDataException("Invalid mission clock.");
             int soil=reader.ReadInt32(), fill=reader.ReadInt32();
-            var map=LastGap.Load(saved.Construction.Map);
+            bool separate=saved.Construction.Separate;
+            int otherSoil=separate ? reader.ReadInt32() : 0;
+            int otherFill=separate ? reader.ReadInt32() : 0;
             if(map.Water==null) throw new InvalidDataException();
             var masks=new int[SurfaceWater.Size];
             int last=-1;
@@ -73,7 +105,7 @@ namespace Grimbel.Map
 
             var basis=new LastGap();
             var cells=(byte[,,])(start??=Load(basis)).Clone();
-            int available=0, remaining=36;
+            int available=0, remaining=InitialFill*(separate ? 2 : 1);
             for(int i=0;i<masks.Length;i++)
             {
                 int x=i%SurfaceWater.Columns,z=i/SurfaceWater.Columns,cell=Cell(x/3,z/3);
@@ -91,10 +123,15 @@ namespace Grimbel.Map
                     if(value==2) remaining--;
                 }
             }
-            if(soil!=available || fill!=remaining || soil<0 || fill<0)
+            if((long)soil+otherSoil!=available || (long)fill+otherFill!=remaining || soil<0 || fill<0 || otherSoil<0 || otherFill<0)
                 throw new InvalidDataException("Invalid earth balance.");
 
-            var earth=new MissionEarth(saved.Mission.Rules,cells) { Soil=soil, Fill=fill };
+            var earth=new MissionEarth(saved.Mission.Rules,cells);
+            if(lan) earth.Viewer=CoopOrders.Host;
+            earth.soilStock[0]=soil;
+            earth.fillStock[0]=fill;
+            earth.soilStock[1]=otherSoil;
+            earth.fillStock[1]=otherFill;
             earth.Game=GameSimulation.Restore(saved,LastGapMission.Version,earth);
             for(int cell=0;cell<Count;cell++)
             {
@@ -115,16 +152,18 @@ namespace Grimbel.Map
                 .Select(s=>s.Order).Concat(saved.Pending.Select(c=>c.Work));
             foreach(var work in open.Where(w=>w.Kind==WorkKind.Terrain && w.Action==WorkAction.Add))
             {
+                if(lan && saved.Pending.Any(c=>c.Work.Action==WorkAction.Cancel && c.Work.OrderId==work.OrderId)) continue;
                 var key=(work.OrderId,work.Cell);
                 if(!orders.TryGetValue(key,out var spec)) throw new InvalidDataException("Missing terrain order.");
                 // A smoothing quote reads neighbours that may have changed since ordering.
                 // Recreate that original read set, never silently reprice an old quote.
                 if(spec.tool==Brush.Glätten)
                 {
-                    earth=Restore(saved);
+                    earth=Restore(saved,lan);
                     break;
                 }
-                var part=earth.Preview(spec.tool,new[]{work.Cell},spec.measure).Parts[0];
+                var part=earth.Preview(spec.tool,new[]{work.Cell},spec.measure,village:work.Village).Parts[0];
+                part.Village=work.Village;
                 if(work.WorkSteps!=part.Work) throw new InvalidDataException();
                 earth.held.Add(key,part);
             }
