@@ -1,0 +1,42 @@
+wave.title	KAM-C	Wellenübung
+wave.West	KAM-C	Westen
+wave.East	KAM-C	Osten
+wave.North	KAM-C	Norden
+wave.South	KAM-C	Süden
+wave.Foot	KAM-C	Fußvolk
+wave.Climber	KAM-C	Kletterer
+wave.Newt	KAM-C	Molchleute
+wave.Captain	KAM-C	Anführer
+wave.Feierabendgoblin	KAM-C	Feierabendgoblin
+wave.Baumeister	KAM-C	Baumeister
+wave.Obermiefmeister	KAM-C	Obermiefmeister
+wave.team	KAM-C	{players} Sp. · {workers} Arbeiter
+wave.stock	KAM-C	Vorrat {stock} %
+wave.wave	KAM-C	Welle {wave}  ·  Kessel {life}  ·  Abgewehrt {count}
+wave.ready	KAM-C	Angriff in {time} s
+wave.waiting	KAM-C	gesperrt · {time} s
+wave.active	KAM-C	Angriff
+wave.clear	KAM-C	Wellen geschafft
+wave.Victory	KAM-C	Sieg
+wave.Defeat	KAM-C	Niederlage
+wave.pause	KAM-C	Pause
+wave.play	KAM-C	Start
+wave.next	KAM-C	Zur Welle
+wave.wall	KAM-C	Mauerlücke
+wave.flow	KAM-C	Zulauf {flow}/{min} · {time}/{hold} s
+wave.filled	KAM-C	Kessel voll
+wave.fled	KAM-C	Grumms vertrieben
+wave.Rocks	KAM-C	Felswurf
+wave.Breach	KAM-C	Durchbruch
+wave.Charge	KAM-C	Sturm
+wave.boss	KAM-C	{phase} · {targets} Ziele · {time} s Warnung
+wave.exit	KAM-C	Zurück
+wave.reset	KAM-C	Neustart
+wave.hint	KAM-C	Zugang sperren oder öffnen · Gegner anklicken zum Schießen · Übung ohne Fortschritt
+wave.sample	KAM-C	Testgelände · Teamgröße simuliert
+wave.blocked	KAM-C	Gesperrt
+wave.open	KAM-C	Offen
+wave.restartHint	KAM-C	Auswahl startet neu
+wave.left	KAM-C	{count} ausstehend
+wave.ended	KAM-C	beendet
+wave.repelled	KAM-C	Abgewehrt

@@ -138,7 +138,15 @@ namespace Grimbel.Map
             MenuText(new Rect(x+525,y+144,565,70),MissionText(mission,"name"),28,Ink,true);
             MenuText(new Rect(x+525,y+217,565,146),MissionText(mission,"goal"),22,Ink);
             MenuText(new Rect(x+525,y+369,565,106),MissionText(mission,"reward"),22,Ink,true);
-            MenuText(new Rect(x+440,y+574,675,81),T("campaign.notPlayable"),20,Paper);
+            MenuText(new Rect(x+390,y+574,380,81),T("campaign.notPlayable"),16,Paper);
+            Control("waves",new Rect(x+782,y+578,336,74),WaveDrill.Title,()=>OpenWaves(mission),true);
+        }
+
+        internal void OpenWaves(string mission)
+        {
+            var land = camera.GetComponent<GapView>();
+            if (!land || !land.enabled || land.Mission?.Coop != null) return;
+            camera.gameObject.AddComponent<WaveDrill>().Open(land, canvas, mission);
         }
 
         void DrawMarket(float x, float y)

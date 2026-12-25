@@ -32,6 +32,21 @@ public class SurfaceWaterTests(ITestOutputHelper log)
     static GameSimulation Start(Ground ground) =>
         GameSimulation.CreateMission(758, new Materials(6,2), new MissionRules { BuildSeconds=300 }, earth:ground);
 
+    [Fact]
+    public void FinalWaterSnapshotIsPublishedOnceBeforeSleeping()
+    {
+        var game=Start(new Ground());
+        var before=game.Construction.Capture().Map;
+        game.Paused=false;
+        game.Advance(SimulationTime.StepDuration);
+        var asleep=game.Construction.Capture().Map;
+        Assert.False(before.SequenceEqual(asleep));
+        Assert.True(game.Construction.Water.Changed);
+        game.Advance(SimulationTime.StepDuration);
+        Assert.False(game.Construction.Water.Changed);
+        Assert.Equal(asleep,game.Construction.Capture().Map);
+    }
+
     static void Queue(GameSimulation game, Ground ground, int tick, int cell, int height = 3,
         Func<int,int,int> profile = null)
     {

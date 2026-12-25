@@ -91,8 +91,27 @@ namespace Grimbel.Map
             Open();
             if (!GetComponent<AudioListener>()) gameObject.AddComponent<AudioListener>();
             StartMission();
+            if (Environment.GetCommandLineArgs().Contains("-campaignWaves")
+#if GRIMBEL_PLAYTEST
+                || Environment.GetCommandLineArgs().Contains("-checkWaves")
+#endif
+                )
+            {
+                Mission.Hud.OpenWaves(CampaignProgress.Blubbern);
+                return;
+            }
             if (!comparison && Mission.CanUseSolo && (!Isolated || Environment.GetCommandLineArgs().Any(arg=>arg is "-miefburgOnly" or "-modesOnly" or "-campaignOnly")))
                 Mission.OpenMainMenu();
+        }
+
+        // Isolated rehearsal. Never replace the player's map or advance its clock.
+        internal GapView TrainingBoard()
+        {
+            var board = gameObject.AddComponent<GapView>();
+            board.enabled = false;
+            board.highland = highland;
+            board.Open();
+            return board;
         }
 
         public void StartMission()

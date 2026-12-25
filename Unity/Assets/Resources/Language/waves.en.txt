@@ -1,0 +1,42 @@
+wave.title	KAM-C	Wave practice
+wave.West	KAM-C	West
+wave.East	KAM-C	East
+wave.North	KAM-C	North
+wave.South	KAM-C	South
+wave.Foot	KAM-C	Infantry
+wave.Climber	KAM-C	Climbers
+wave.Newt	KAM-C	Newts
+wave.Captain	KAM-C	Captain
+wave.Feierabendgoblin	KAM-C	Off-duty Goblin
+wave.Baumeister	KAM-C	Master Builder
+wave.Obermiefmeister	KAM-C	Stinkmeister
+wave.team	KAM-C	{players} P · {workers} workers
+wave.stock	KAM-C	Stock {stock}%
+wave.wave	KAM-C	Wave {wave}  ·  Cauldron {life}  ·  Repelled {count}
+wave.ready	KAM-C	Attack in {time}s
+wave.waiting	KAM-C	blocked · {time}s
+wave.active	KAM-C	Attack
+wave.clear	KAM-C	Waves cleared
+wave.Victory	KAM-C	Victory
+wave.Defeat	KAM-C	Defeat
+wave.pause	KAM-C	Pause
+wave.play	KAM-C	Play
+wave.next	KAM-C	Skip to wave
+wave.wall	KAM-C	Wall gap
+wave.flow	KAM-C	Flow {flow}/{min} · {time}/{hold}s
+wave.filled	KAM-C	Cauldron full
+wave.fled	KAM-C	Grumms fled
+wave.Rocks	KAM-C	Rock throw
+wave.Breach	KAM-C	Breach
+wave.Charge	KAM-C	Charge
+wave.boss	KAM-C	{phase} · {targets} targets · {time}s warning
+wave.exit	KAM-C	Back
+wave.reset	KAM-C	Restart
+wave.hint	KAM-C	Toggle an entrance · Click attackers to fire · Practice does not award progress
+wave.sample	KAM-C	Training ground · Simulated team size
+wave.blocked	KAM-C	Blocked
+wave.open	KAM-C	Open
+wave.restartHint	KAM-C	Selection restarts
+wave.left	KAM-C	{count} pending
+wave.ended	KAM-C	finished
+wave.repelled	KAM-C	Repelled

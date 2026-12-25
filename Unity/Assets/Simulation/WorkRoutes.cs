@@ -28,6 +28,11 @@ namespace Grimbel.Simulation
             Build(new SortedSet<(int, int)> { (0, destination) }, climbing ? board.ClimbCost : board.ExitCost);
         }
 
+        internal WorkRoutes(int destination, Func<int,int,int> price)
+        {
+            Build(new SortedSet<(int, int)> { (0, destination) }, price);
+        }
+
         public WorkRoutes(Construction board, WorkCommand order)
         {
             int site = order.Cell;

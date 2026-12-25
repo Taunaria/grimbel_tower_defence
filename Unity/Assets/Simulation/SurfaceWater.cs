@@ -132,6 +132,9 @@ namespace Grimbel.Simulation
             Array.Clear(east, 0, Size);
             Array.Clear(north, 0, Size);
             for (int step = 0; step < Substeps; step++) Flow();
+            // Going to sleep clears the previous fluxes and changes the v3 snapshot
+            // even at constant levels. Publish that final tick to the terrain view.
+            Changed |= !moving;
         }
 
         private void Flow()
