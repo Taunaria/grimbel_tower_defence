@@ -835,3 +835,10 @@ campaign.explore	Campaign menu	Explore the village
 campaign.readError	Campaign menu	The campaign progress could not be loaded.
 campaign.writeError	Campaign menu	The market visit could not be saved.
 campaign.millRunning	Campaign menu	The mill is turning again
+loading.map	Loading · Map requested	Loading map…
+loading.resume	Loading · Solo save requested	Loading saved game…
+loading.failed	Loading · Solo load failure	The saved game could not be loaded.
+loading.wisdom	Loading · Optional advice heading	Grimbel wisdom
+loading.wisdom.gate	Loading · Gate and beam, measure in the right order	Measure the gate first. The beam can wait.
+loading.wisdom.goat	Loading · Goat testing the beam without permission	The goat volunteered to test the beam. Nobody asked.
+loading.wisdom.level	Loading · Builder blames the terrain for a crooked beam	The beam is level. The valley’s crooked.

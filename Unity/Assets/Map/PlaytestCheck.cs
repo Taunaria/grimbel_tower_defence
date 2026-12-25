@@ -189,6 +189,12 @@ namespace Grimbel.Map
             output = Path.Combine(Path.GetDirectoryName(Application.consoleLogPath), "LastGap");
             Directory.CreateDirectory(output);
             string initial = JsonUtility.ToJson(view.Game.Capture());
+            if (Environment.GetCommandLineArgs().Contains("-loadingOnly"))
+            {
+                yield return CheckSoloLoading(initial);
+                Application.Quit(0);
+                yield break;
+            }
             if (Environment.GetCommandLineArgs().Contains("-miefburgOnly"))
             {
                 yield return CheckMiefburg(initial);

@@ -64,12 +64,11 @@ namespace Grimbel.Map
 
         void ContinueSolo()
         {
-            try { mainView.LoadSolo(latest); }
-            catch (Exception ex) when (SoloArchive.FileError(ex) || ex is UnityException)
-            {
+            var entry=latest;
+            mainView.ShowSoloLoad("loading.resume",()=>mainView.PrepareSoloRestore(entry),()=>{
                 latest=null;
                 mainError="main.missing";
-            }
+            });
         }
 
         void MainBook()
@@ -89,6 +88,7 @@ namespace Grimbel.Map
         static Sprite Illustration(string name)
         {
             var texture=Resources.Load<Texture2D>("A2/"+name);
+            if (!texture) throw new UnityException("Missing A2 texture: "+name);
             return Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),Vector2.one*.5f,100,0,SpriteMeshType.FullRect);
         }
 
@@ -100,7 +100,10 @@ namespace Grimbel.Map
             var size=miefburg.rect.size;
             size*=Mathf.Max(width/size.x,height/size.y);
             // Crop more from the wooded left on 16:10 to keep the signpost visible.
-            Box((width-size.x)*.72f,(height-size.y)*.5f,size.x,size.y,Color.white).sprite=miefburg;
+            float x=(width-size.x)*.72f, y=(height-size.y)*.5f;
+            Box(x,y,size.x,size.y,Color.white).sprite=miefburg;
+            if (!book && flow.Top==MenuPage.Main)
+                DrawMainBuilderBlink(x,y,size);
             if (book || flow.Top!=MenuPage.Main) Box(0,0,width,height,new Color(0,0,0,.52f));
             if (book) DrawBook();
             else DrawMenu();

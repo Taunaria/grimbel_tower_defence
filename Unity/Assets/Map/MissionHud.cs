@@ -503,6 +503,7 @@ namespace Grimbel.Map
         {
             CancelSettings();
             CloseSolo();
+            ReleaseLoadArt();
             if (miefburg) GapView.Release(miefburg);
             if (logo) GapView.Release(logo);
             foreach (var sign in mainSigns) if (sign) GapView.Release(sign);

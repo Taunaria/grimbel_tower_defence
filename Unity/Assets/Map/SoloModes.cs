@@ -8,20 +8,25 @@ namespace Grimbel.Map
 {
     public sealed partial class MissionView
     {
-        internal void StartFreePlay(string map, string goal, MissionRules rules)
+        internal Action PrepareFreePlay(string map, string goal, MissionRules rules)
         {
             if (!CanUseSolo || LocalSaves.Active==null || map!=LastGap.Id || goal!="cauldron")
                 throw new InvalidOperationException();
 #if GTD_G7
             var next=new MissionEarth(rules);
-            terrain?.Hide();
-            terrain=next;
             var game=next.Game;
 #else
             var game=GameSimulation.CreateMission(758,new Materials(6,2),rules);
 #endif
-            StartSoloParty();
-            DisplayGame(game);
+            return ()=>
+            {
+#if GTD_G7
+                terrain?.Hide();
+                terrain=next;
+#endif
+                StartSoloParty();
+                DisplayGame(game);
+            };
         }
     }
 
@@ -113,8 +118,10 @@ namespace Grimbel.Map
                     }
                     else
                         Control("start",new Rect(x+744,y+578,368,74),T("modes.start"),()=>{
-                            try { soloView.StartFreePlay(freeMap,freeGoal,new MissionRules { BuildSeconds=protectionSeconds[difficulty] }); }
-                            catch (Exception ex) when (SoloArchive.FileError(ex) || ex is UnityException) { soloMessage="modes.startFailed"; }
+                            var rules=new MissionRules { BuildSeconds=protectionSeconds[difficulty] };
+                            string map=freeMap, goal=freeGoal;
+                            soloView.ShowSoloLoad("loading.map",()=>soloView.PrepareFreePlay(map,goal,rules),
+                                ()=>soloMessage="modes.startFailed");
                         },true);
                     break;
                 case MenuPage.Challenges:

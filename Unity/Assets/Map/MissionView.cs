@@ -731,6 +731,7 @@ namespace Grimbel.Map
 
         public void Update()
         {
+            if (hud.ShowingLoad) { Frame(); return; }
             if (NetworkScreen()) { models.Audio?.Reset(); return; }
             if (hud.AtMain)
             {
@@ -880,6 +881,7 @@ namespace Grimbel.Map
         string renderedLanguage;
         public void Frame()
         {
+            if (hud.ShowingLoad) { hud.DrawLoad(); return; }
             if (hud.AtMain) { hud.DrawMainLayer(); return; }
             if (renderedLanguage!=Words.Current.Language)
             {

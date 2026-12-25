@@ -85,6 +85,7 @@ namespace Grimbel.Map
             Press("random");
             Press("random");
             Press("start");
+            yield return AwaitSoloLoad();
             Require(!hud.Modal && view.OwnsMission && view.Game.Mission.Rules.BuildSeconds==180,"wrong launch rules");
             view.Restart();
             Require(view.Game.Mission.Rules.BuildSeconds==180,"restart lost selected difficulty");

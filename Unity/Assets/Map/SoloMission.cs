@@ -91,7 +91,9 @@ namespace Grimbel.Map
             done(saved);
         }
 
-        internal void LoadSolo(SoloArchive.Entry entry)
+        internal void LoadSolo(SoloArchive.Entry entry) => PrepareSoloRestore(entry)();
+
+        internal Action PrepareSoloRestore(SoloArchive.Entry entry)
         {
             if (!CanUseSolo) throw new InvalidOperationException();
             var restored=LocalSaves.Load(entry,out var record);
@@ -104,21 +106,27 @@ namespace Grimbel.Map
 #if GTD_G7
             var ground=MissionEarth.Restore(snapshot,record,out long ticks,out int walking);
             restored=ground.Game;
-            terrain?.Hide();
-            terrain=ground;
 #endif
-            soloOwner=entry.Owner;
-            soloParty=entry.Party;
-            DisplayGame(restored);
-            nextId=last;
-            sequence=next;
-            priority=Math.Max(1,orders.Select(c=>c.Work.Priority).DefaultIfEmpty().Max());
+            int savedPriority=Math.Max(1,orders.Select(c=>c.Work.Priority).DefaultIfEmpty().Max());
+            return ()=>
+            {
 #if GTD_G7
-            elapsedTicks=ticks;
-            walkingSteps=walking;
+                terrain?.Hide();
+                terrain=ground;
 #endif
-            if (restored.Paused && !restored.Mission.Finished && snapshot.Pending.Length>0) Preview();
-            Frame();
+                soloOwner=entry.Owner;
+                soloParty=entry.Party;
+                DisplayGame(restored);
+                nextId=last;
+                sequence=next;
+                priority=savedPriority;
+#if GTD_G7
+                elapsedTicks=ticks;
+                walkingSteps=walking;
+#endif
+                if (restored.Paused && !restored.Mission.Finished && snapshot.Pending.Length>0) Preview();
+                Frame();
+            };
         }
     }
 }

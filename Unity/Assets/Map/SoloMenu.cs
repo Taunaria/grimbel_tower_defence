@@ -152,12 +152,12 @@ namespace Grimbel.Map
 
         void LoadSelected()
         {
-            try { soloView.LoadSolo(selectedSave); }
-            catch (Exception ex) when (SoloArchive.FileError(ex))
-            {
-                selectedSave.Broken=true;
+            var entry=selectedSave;
+            soloView.ShowSoloLoad("loading.resume",()=>soloView.PrepareSoloRestore(entry),()=>{
+                entry.Broken=true;
                 ClearPictures();
-            }
+                soloMessage="loading.failed";
+            });
         }
 
         Sprite SlotPicture(SoloArchive.Entry entry)

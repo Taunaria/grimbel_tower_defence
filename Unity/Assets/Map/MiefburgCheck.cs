@@ -142,6 +142,7 @@ namespace Grimbel.Map
             Press("solo");
             Press("free");
             Press("start");
+            yield return AwaitSoloLoad();
             Require(!hud.Modal && view.OwnsMission && hud.MainStyleCleared,"new game and camera restoration");
             string party=Guid.NewGuid().ToString("N");
             var preview=File.ReadAllBytes(Path.Combine(output,"Miefburg-empty.jpg"));
@@ -201,12 +202,14 @@ namespace Grimbel.Map
             }
             var before=view.Game;
             Key(KeyCode.Return);
+            yield return AwaitSoloLoad();
             Require(!hud.Modal && view.Game!=before && view.Game.Step==step && view.OwnsMission,"direct solo");
             view.OpenMainMenu();
             before=view.Game;
             string file=Path.Combine(Path.GetDirectoryName(Application.consoleLogPath),"Solo",saved.Owner,saved.Party,saved.Id,"game.json");
             File.WriteAllText(file,"{");
             Press("continue");
+            yield return AwaitSoloLoad();
             Require(hud.AtMain && !hud.OffersContinue && view.Game==before,"changed file");
             Root("solo");
             yield return rendered;
@@ -220,6 +223,7 @@ namespace Grimbel.Map
             Press("recover");
             Press("backups");
             Press("play");
+            yield return AwaitSoloLoad();
             Require(!hud.Modal && view.Game.Step==0 && view.OwnsMission,"explicit backup");
             Debug.Log($"Miefburg passed {Screen.width}x{Screen.height} {Application.buildGUID}");
         }

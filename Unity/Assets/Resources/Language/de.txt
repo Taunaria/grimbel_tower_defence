@@ -835,3 +835,10 @@ campaign.explore	Campaign menu	Dorf erkunden
 campaign.readError	Campaign menu	Der Kampagnenfortschritt konnte nicht geladen werden.
 campaign.writeError	Campaign menu	Der Marktbesuch konnte nicht gespeichert werden.
 campaign.millRunning	Campaign menu	Die Mühle läuft wieder
+loading.map	Loading · Map requested	Karte wird geladen …
+loading.resume	Loading · Solo save requested	Spielstand wird geladen …
+loading.failed	Loading · Solo load failure	Der Spielstand konnte nicht geladen werden.
+loading.wisdom	Loading · Optional advice heading	Grimbel-Weisheit
+loading.wisdom.gate	Loading · Gate and beam, measure in the right order	Erst das Tor messen. Dann den Balken.
+loading.wisdom.goat	Loading · Goat testing the beam without permission	Die Ziege prüft die Tragkraft. Ungefragt.
+loading.wisdom.level	Loading · Builder blames the terrain for a crooked beam	Der Balken ist gerade. Das Tal hängt schief.
